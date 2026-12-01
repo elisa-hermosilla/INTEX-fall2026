@@ -1,0 +1,58 @@
+<%#
+  Opening of every admin page: head, sidebar and the start of <main>.
+  Locals: title, section (which sidebar item is active), styles, wide.
+  The sidebar is a <details> element so it collapses to a "Menu" button on
+  phones without any JavaScript; CSS keeps it open on desktop.
+%>
+<%- include('../../partials/head', { title: title + ' - SRCA Admin', noindex: true, styles: ['/css/admin.css'].concat(locals.styles || []) }) %>
+<%
+  const section = locals.section || '';
+  const counts = locals.navCounts || {};
+  const item = (key, href, iconName, label, badge) =>
+    `<li><a href="${href}" ${section === key ? 'aria-current="page"' : ''}>${icon(iconName)}<span>${label}</span>${badge ? `<span class="badge">${badge}<span class="visually-hidden"> waiting</span></span>` : ''}</a></li>`;
+%>
+<a class="skip-link" href="#main">Skip to main content</a>
+<div class="staff-layout">
+  <aside class="sidebar">
+    <details open>
+      <summary>
+        <span class="sidebar-brand"><%- include('../../partials/logo', { onDark: true, name: 'SRCA Admin', sub: 'Solomon Rise & Care' }) %></span>
+        <span class="sidebar-menu-label"><%- icon('menu', { size: 18 }) %> Menu</span>
+      </summary>
+      <nav aria-label="Admin">
+        <ul>
+          <%- item('dashboard', '/admin', 'bar-chart', 'Dashboard') %>
+          <%- item('inquiries', '/admin/inquiries', 'mail', 'Inquiries', counts.inquiries) %>
+          <%- item('entries', '/admin/entries', 'list', 'Field entries', counts.entries) %>
+          <%- item('site', '/admin/site', 'pencil', 'Site management') %>
+          <%- item('stories', '/admin/stories', 'image', 'Stories and consent') %>
+          <%- item('updates', '/admin/updates', 'send', 'Donor updates') %>
+          <%- item('university', '/admin/university', 'graduation-cap', 'University board') %>
+        </ul>
+        <% if (user.isAdmin) { %>
+          <p class="sidebar-group" id="nav-access">Access</p>
+          <ul aria-labelledby="nav-access">
+            <%- item('users', '/admin/users', 'users', 'Users') %>
+            <%- item('roles', '/admin/roles', 'shield', 'Roles and permissions') %>
+            <%- item('projects', '/admin/data/projects', 'map-pin', 'Projects') %>
+            <%- item('data', '/admin/data', 'database', 'Manage data') %>
+            <%- item('ai', '/admin/ai', 'sparkle', 'AI accuracy') %>
+            <%- item('audit', '/admin/audit', 'clock', 'Audit log') %>
+          </ul>
+        <% } %>
+      </nav>
+      <div class="sidebar-user">
+        <span class="initials" aria-hidden="true"><%= user.initials %></span>
+        <div>
+          <strong><%= user.name %></strong><br>
+          <%= user.roleLabels.join(', ') %> &middot;
+          <form class="inline-form" method="post" action="/sign-out">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="link-button" type="submit">Sign out</button>
+          </form>
+        </div>
+      </div>
+    </details>
+  </aside>
+  <main id="main" class="staff-main">
+    <%- include('../../partials/flash') %>

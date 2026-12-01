@@ -8,8 +8,10 @@
   --ink: #0E3038;
   --ink-muted: #46606A;
   --border: #D3E2EA;
+  --border-strong: #6F8A95; /* form control outlines: 3:1 against white */
   --accent: #007F86;
   --accent-text: #FFFFFF;
+  --link: #006C73; /* text links: 4.5:1 or better on both canvas and white */
   --accent-band: #006C73;
   --accent-dark: #0B4A52;
   --accent-tint: #CDEFF0;
@@ -18,6 +20,9 @@
   --cta-text: #0E3038; /* dark text on orange to meet WCAG AA */
   --placeholder: #E3EEF5;
   --focus: #0B4A52;
+  --danger: #8F2E1B;
+  --danger-bg: #FBE3DC;
+  --highlight: #FFF1CC;
 
   /* Status pills (background / text) */
   --status-new-bg: #DCEFEC;        --status-new-text: #0E3F45;
@@ -39,13 +44,14 @@
 
   /* Shape */
   --radius-control: 8px;
+  --radius-card: 10px;
   --radius-dialog: 12px;
+  --shadow-overlay: 0 8px 24px rgba(14, 48, 56, 0.16); /* menus and dialogs only */
 
-  /* Type. Young Serif and Work Sans get self-hosted when the site is built;
-     until then the fallbacks apply. The field app uses the system font only. */
-  --font-display: "Young Serif", Georgia, "Times New Roman", serif;
-  --font-body: "Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-system: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Type (from the font hand-off): Georgia for h1, h2 and metric figures,
+     the device's system sans-serif for everything else. No font downloads. */
+  --font-display: Georgia, serif;
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);

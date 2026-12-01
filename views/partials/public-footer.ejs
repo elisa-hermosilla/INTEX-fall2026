@@ -1,0 +1,46 @@
+<%# Public site footer (from the mock-ups) and the closing tags. Locals: scripts (array of extra deferred scripts), legalStatus. %>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <p class="brand brand-footer"><%- include('logo', { onDark: true, name: 'Solomon Rise & Care Association' }) %></p>
+      <p class="small">A non-profit charitable association in the Solomon Islands, established 2025.</p>
+    </div>
+    <nav aria-label="About">
+      <h2>About</h2>
+      <ul>
+        <li><a href="/about#mission">Our mission</a></li>
+        <li><a href="/about#focus-areas">Focus areas</a></li>
+        <li><a href="/about#board">Board and leadership</a></li>
+        <li><a href="/about#partners">Partners</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Info">
+      <h2>Info</h2>
+      <ul>
+        <li><a href="/info#impact-map">Impact map</a></li>
+        <li><a href="/info#key-results">Key results</a></li>
+        <li><a href="/info#stories">Stories</a></li>
+        <li><a href="/info#our-businesses">Our businesses</a></li>
+        <li><a href="/info#accountability">Accountability</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Get involved">
+      <h2>Get involved</h2>
+      <ul>
+        <li><a href="/get-involved?type=donor#inquiry-form">Donations</a></li>
+        <li><a href="/get-involved?type=business#inquiry-form">Partners</a></li>
+        <li><a href="/get-involved#university-projects">University projects</a></li>
+        <li><a href="/contact">Contact</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="container footer-bottom">
+    <p>&copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
+    <p><a href="/privacy">Privacy policy</a> &middot; <a href="/sign-in">Staff login</a></p>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<% (locals.scripts || []).forEach(function (src) { %><script src="<%= src %>" defer></script>
+<% }) %>
+</body>
+</html>

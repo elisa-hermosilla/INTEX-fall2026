@@ -1,0 +1,8 @@
+<%# Closing of every admin page. Locals: scripts (array of extra deferred scripts). %>
+  </main>
+</div>
+<script src="/js/admin.js" defer></script>
+<% (locals.scripts || []).forEach(function (src) { %><script src="<%= src %>" defer></script>
+<% }) %>
+</body>
+</html>

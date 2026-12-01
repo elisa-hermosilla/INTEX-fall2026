@@ -1,0 +1,6 @@
+<%#
+  The one place the logo is referenced. To swap in the real logo, replace the
+  files in public/brand/ (icon.svg, icon-white.svg); nothing else changes.
+  Locals: onDark (true on teal backgrounds), sub (small second line), name.
+%><img class="logo-mark" src="/brand/<%= locals.onDark ? 'icon-white.svg' : 'icon.svg' %>" alt="" width="40" height="40">
+<span class="brand-text"><%= locals.name || 'Solomon Rise & Care' %><% if (locals.sub) { %><small><%= sub %></small><% } %></span>

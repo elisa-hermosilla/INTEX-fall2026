@@ -16,10 +16,25 @@
     "migrate:make": "knex migrate:make"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
+    "@aws-sdk/client-s3": "^3.1182.0",
+    "@aws-sdk/client-sesv2": "^3.1182.0",
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
+    "connect-pg-simple": "^10.0.0",
     "dotenv": "^18.0.10",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
     "knex": "^3.3.0",
-    "pg": "^8.23.1"
+    "leaflet": "^1.9.4",
+    "markdown-it": "^15.0.3",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
   }
 }
