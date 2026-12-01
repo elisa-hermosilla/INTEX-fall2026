@@ -1,0 +1,225 @@
+<%#
+  One team's application: proposal, rubric scoring, decision, milestones and
+  progress reports. Locals: application, criteria, reviewers, average,
+  maxScore, myScores, hasScored, scoreErrors, milestones, committed,
+  milestoneErrors, milestoneValues.
+%>
+<%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
+<%
+  const canWrite = user.can.can_publish;
+  const undecided = ['submitted', 'under_review'].includes(application.status);
+  const approved = application.status === 'approved';
+  const scoreErrorKeys = Object.keys(scoreErrors);
+  const milestoneErrorKeys = Object.keys(milestoneErrors);
+  const mErr = (name) => milestoneErrors[name] ? `<span class="field-error" id="m-${name}-error">${escapeHtml(milestoneErrors[name])}</span>` : '';
+  const fundingLeft = application.total_funding === null ? null : Number(application.total_funding) - committed;
+%>
+<p class="crumbs"><a href="/admin/university">University board</a> / <a href="/admin/university/problems/<%= application.problem_id %>"><%= application.problem_title %></a> / <%= application.team_name %></p>
+<div class="page-head">
+  <div>
+    <h1><%= application.team_name %></h1>
+    <p><%= application.university %><% if (application.program) { %>, <%= application.program %><% } %> &middot; applied <%= fmtDate(application.submitted_at) %></p>
+  </div>
+  <span class="pill <%= pillClass(application.status) %>"><%= application.status_label %></span>
+</div>
+
+<div class="cols cols-main-rail">
+  <div class="stack">
+    <section class="card">
+      <h2>Proposal</h2>
+      <p class="quote"><%= application.proposal %></p>
+    </section>
+
+    <section class="card" id="scoring">
+      <h2>Rubric scores</h2>
+      <% if (reviewers.length === 0) { %>
+        <p class="muted">Nobody has scored this application yet.</p>
+      <% } else { %>
+        <div class="table-wrap" role="region" aria-label="Scores by reviewer" tabindex="0">
+          <table>
+            <thead>
+              <tr><th>Criterion</th><th class="num">Max</th><% reviewers.forEach(function (r) { %><th class="num"><%= r.name %></th><% }) %></tr>
+            </thead>
+            <tbody>
+              <% criteria.forEach(function (c) { %>
+                <tr>
+                  <td><%= c.name %></td>
+                  <td class="num"><%= c.max_points %></td>
+                  <% reviewers.forEach(function (r) { const s = r.byCriterion[c.id]; %>
+                    <td class="num"><%= s ? s.score : '' %><% if (s && s.comment) { %><br><span class="small muted"><%= s.comment %></span><% } %></td>
+                  <% }) %>
+                </tr>
+              <% }) %>
+              <tr>
+                <th scope="row">Total</th>
+                <td class="num"><strong><%= maxScore %></strong></td>
+                <% reviewers.forEach(function (r) { %><td class="num"><strong><%= r.total %></strong></td><% }) %>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Average of <%= reviewers.length %> reviewer<%= reviewers.length === 1 ? '' : 's' %>: <strong><%= average %> of <%= maxScore %></strong></p>
+      <% } %>
+
+      <% if (canWrite && undecided) { %>
+        <h3><%= hasScored ? 'Change your scores' : 'Score this application' %></h3>
+        <% if (scoreErrorKeys.length) { %>
+          <div class="error-summary" role="alert">
+            <h2>Please fix <%= scoreErrorKeys.length === 1 ? 'this score' : 'these scores' %></h2>
+            <ul><% scoreErrorKeys.forEach(function (k) { %><li><%= scoreErrors[k] %></li><% }) %></ul>
+          </div>
+        <% } %>
+        <form method="post" action="/admin/university/applications/<%= application.id %>/score" novalidate data-once>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <% criteria.forEach(function (c) { const v = myScores[c.id] || { score: '', comment: '' }; %>
+            <div class="score-row <%= scoreErrors[c.id] ? 'has-error' : '' %>">
+              <div>
+                <label for="score_<%= c.id %>"><%= c.name %></label>
+                <span class="hint" id="score_<%= c.id %>-hint"><%= c.description %></span>
+                <span class="score-input">
+                  <input id="score_<%= c.id %>" name="score_<%= c.id %>" type="number" inputmode="numeric" min="0" max="<%= c.max_points %>" step="1" value="<%= v.score %>" required aria-describedby="score_<%= c.id %>-hint score_<%= c.id %>-max">
+                  <span id="score_<%= c.id %>-max">of <%= c.max_points %></span>
+                </span>
+              </div>
+              <div>
+                <label for="comment_<%= c.id %>">Comment <span class="opt">(optional)</span></label>
+                <input id="comment_<%= c.id %>" name="comment_<%= c.id %>" type="text" maxlength="2000" value="<%= v.comment %>">
+              </div>
+            </div>
+          <% }) %>
+          <button class="button" type="submit"><%= hasScored ? 'Save my scores' : 'Submit my scores' %></button>
+        </form>
+      <% } %>
+    </section>
+
+    <section class="card" id="milestones">
+      <h2>Milestones and funding</h2>
+      <% if (!approved) { %>
+        <p class="muted">Milestones are agreed after the application is approved.</p>
+      <% } else { %>
+        <p class="muted">
+          <%= fmtMoney(committed) %> assigned across <%= milestones.length %> milestone<%= milestones.length === 1 ? '' : 's' %><% if (fundingLeft !== null) { %>; total funding for this problem is <%= fmtMoney(application.total_funding) %><% } %>.
+          Funds can be released only after a milestone's progress report is accepted.
+        </p>
+        <% if (milestones.length === 0) { %><p>No milestones yet. Add the first one below.</p><% } %>
+        <% milestones.forEach(function (m) { %>
+          <div class="note">
+            <div class="row row-between">
+              <strong><%= m.title %></strong>
+              <% if (m.released_at) { %><span class="pill pill-success">Funds released</span>
+              <% } else if (m.hasAcceptedReport) { %><span class="pill pill-new">Ready to release</span>
+              <% } else if (m.hasWaitingReport) { %><span class="pill pill-pending">Report to review</span>
+              <% } else { %><span class="pill pill-closed">Waiting for report</span><% } %>
+            </div>
+            <p class="small muted"><%= fmtMoney(m.amount) %> &middot; <%= m.due_date ? `due ${fmtDate(m.due_date)}` : 'no due date' %><% if (m.released_at) { %> &middot; released <%= fmtDate(m.released_at) %> by <%= m.released_by_name %><% } %></p>
+
+            <% m.reports.forEach(function (r) { %>
+              <div class="card report">
+                <p class="small muted">Progress report sent <%= fmtDateTime(r.submitted_at) %><% if (r.accepted_at) { %> &middot; accepted <%= fmtDate(r.accepted_at) %> by <%= r.accepted_by_name %><% } %></p>
+                <p class="quote"><%= r.summary %></p>
+                <% if (r.file_key) { %><p><a href="/admin/university/reports/<%= r.id %>/file"><%- icon('file') %> Open the attached PDF</a></p><% } %>
+                <% if (!r.accepted_at && canWrite) { %>
+                  <form method="post" action="/admin/university/reports/<%= r.id %>/accept">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="button button-small" type="submit"><%- icon('check') %> Accept report</button>
+                  </form>
+                <% } %>
+              </div>
+            <% }) %>
+
+            <% if (canWrite && !m.released_at) { %>
+              <div class="button-row">
+                <form method="post" action="/admin/university/milestones/<%= m.id %>/release" data-confirm="Mark <%= fmtMoney(m.amount) %> as released for this milestone? This cannot be undone.">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="button button-small" type="submit" <%= m.hasAcceptedReport ? '' : 'disabled aria-describedby=release-hint-' + m.id %>>Release funds</button>
+                </form>
+                <% if (!m.hasAcceptedReport) { %><span class="small muted" id="release-hint-<%= m.id %>">Accept the progress report first.</span><% } %>
+                <% if (m.reports.length === 0) { %>
+                  <form method="post" action="/admin/university/milestones/<%= m.id %>/delete" data-confirm="Remove this milestone? It has no report and no funds released.">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="link-button" type="submit">Remove milestone</button>
+                  </form>
+                <% } %>
+              </div>
+            <% } %>
+          </div>
+        <% }) %>
+
+        <% if (canWrite) { %>
+          <h3>Add a milestone</h3>
+          <% if (milestoneErrorKeys.length) { %>
+            <div class="error-summary" role="alert">
+              <h2>The milestone was not added</h2>
+              <ul><% milestoneErrorKeys.forEach(function (k) { %><li><%= milestoneErrors[k] %></li><% }) %></ul>
+            </div>
+          <% } %>
+          <form method="post" action="/admin/university/applications/<%= application.id %>/milestones" novalidate data-once>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="field <%= milestoneErrors.title ? 'has-error' : '' %>">
+              <label for="m-title">Title</label>
+              <input id="m-title" name="title" type="text" maxlength="200" value="<%= milestoneValues.title %>" required>
+              <%- mErr('title') %>
+            </div>
+            <div class="form-grid">
+              <div class="field <%= milestoneErrors.due_date ? 'has-error' : '' %>">
+                <label for="m-due">Due date <span class="opt">(optional)</span></label>
+                <input id="m-due" name="due_date" type="date" value="<%= milestoneValues.due_date %>">
+                <%- mErr('due_date') %>
+              </div>
+              <div class="field <%= milestoneErrors.amount ? 'has-error' : '' %>">
+                <label for="m-amount">Amount in US dollars</label>
+                <input id="m-amount" name="amount" type="number" inputmode="decimal" min="0" step="0.01" value="<%= milestoneValues.amount %>" required>
+                <%- mErr('amount') %>
+              </div>
+            </div>
+            <button class="button button-outline" type="submit"><%- icon('plus') %> Add milestone</button>
+          </form>
+        <% } %>
+      <% } %>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>Team</h2>
+      <dl class="dl">
+        <dt>Team lead</dt><dd><a href="/admin/contacts/<%= application.contact_id %>"><%= application.first_name %> <%= application.last_name %></a></dd>
+        <dt>Email</dt><dd><%= application.email %></dd>
+        <dt>University</dt><dd><%= application.university %></dd>
+        <dt>Program</dt><dd><%= application.program || 'Not stated' %></dd>
+        <dt>Students</dt><dd><%= application.team_size || 'Not stated' %></dd>
+      </dl>
+      <p class="hint">No list of students is stored, to keep personal data to a minimum.</p>
+    </section>
+
+    <% if (canWrite) { %>
+      <section class="card">
+        <h2>Decision</h2>
+        <% if (undecided) { %>
+          <p>Score the application first. Approving emails the team lead a private link for progress reports.</p>
+          <div class="button-row">
+            <form method="post" action="/admin/university/applications/<%= application.id %>/decision" data-confirm="Approve team <%= application.team_name %>? The team lead will be emailed their private progress-report link.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="approve">
+              <button class="button" type="submit" <%= reviewers.length ? '' : 'disabled' %>><%- icon('check') %> Approve</button>
+            </form>
+            <form method="post" action="/admin/university/applications/<%= application.id %>/decision" data-confirm="Decline team <%= application.team_name %>? No email is sent automatically.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="decision" value="decline">
+              <button class="button button-danger" type="submit"><%- icon('x') %> Decline</button>
+            </form>
+          </div>
+        <% } else if (approved) { %>
+          <p>Approved. The team lead has a private link for progress reports.</p>
+          <form method="post" action="/admin/university/applications/<%= application.id %>/link" data-confirm="Email a new private link to <%= application.email %>? The old link will stop working.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="button button-outline" type="submit"><%- icon('mail') %> Send a new link</button>
+          </form>
+        <% } else { %>
+          <p>This application was declined.</p>
+        <% } %>
+      </section>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

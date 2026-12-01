@@ -1,0 +1,16 @@
+<%# Confirmation (or plain error) after an unsubscribe link is opened. Locals: title, ok. %>
+<%- include('../partials/head', { title: title, noindex: true, styles: ['/css/public.css'] }) %>
+<%- include('../partials/public-header') %>
+<main id="main" class="container section">
+  <% if (ok) { %>
+    <h1 class="page-title">You are unsubscribed</h1>
+    <p class="lead">We will not send you any more SRCA updates. Thank you for following our work.</p>
+    <p>Changed your mind? Tick the newsletter box on the <a href="/get-involved#inquiry-form">Get involved form</a> at any time.</p>
+  <% } else { %>
+    <h1 class="page-title">This link is not valid</h1>
+    <p class="lead">We could not use this unsubscribe link. It may have been cut short when it was copied.</p>
+    <p>Open the link in your most recent SRCA email again, or <a href="/contact">contact us</a> and we will remove you by hand.</p>
+  <% } %>
+  <p><a class="button button-outline" href="/">Go to the home page</a></p>
+</main>
+<%- include('../partials/public-footer') %>

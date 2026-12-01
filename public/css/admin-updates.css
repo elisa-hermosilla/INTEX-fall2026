@@ -1,0 +1,123 @@
+/* Donor updates, AI accuracy and university board screens (admin). */
+
+.form-narrow {
+  max-width: 44rem;
+}
+
+.update-preview h2 {
+  font-size: 1.5rem;
+  margin-top: var(--space-4);
+}
+
+.update-preview h1 {
+  font-size: 1.8rem;
+}
+
+/* A figure put in from the data: links to its source entries. */
+.figure-link {
+  font-weight: 750;
+  background: var(--accent-tint);
+  border-radius: 4px;
+  padding: 0 3px;
+  text-decoration-thickness: 1px;
+}
+
+mark.raw-number {
+  color: var(--danger);
+}
+
+.figure-table code {
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.email-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-4);
+  margin: 0 0 var(--space-3);
+}
+
+.rule {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: var(--space-4) 0;
+}
+
+details summary {
+  cursor: pointer;
+  font-weight: 650;
+  min-height: 32px;
+}
+
+/* Score inputs sit beside their maximum. */
+.score-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.score-row:last-of-type {
+  border-bottom: 0;
+}
+
+.score-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.score-input input {
+  width: 6rem;
+}
+
+@media (min-width: 720px) {
+  .score-row {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.big-number {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.results-doc {
+  overflow-x: auto;
+}
+
+.results-doc h1 {
+  font-size: 1.6rem;
+}
+
+.section-gap {
+  margin-top: var(--space-6);
+}
+
+.report {
+  margin-top: var(--space-3);
+}
+
+/* Columns holding wide tables must be allowed to shrink, so the table
+   scrolls inside its own region instead of widening the whole page. */
+.cols > *,
+.stack > * {
+  min-width: 0;
+}
+
+@media (max-width: 1099px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

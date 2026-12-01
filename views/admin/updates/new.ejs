@@ -1,0 +1,52 @@
+<%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
+<% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
+<p class="crumbs"><a href="/admin/updates">Donor updates</a> / New update</p>
+<div class="page-head">
+  <div>
+    <h1>New donor update</h1>
+    <p>Choose the period. Only approved field entries dated inside it are counted.</p>
+  </div>
+</div>
+
+<% if (Object.keys(errors).length) { %>
+  <div class="error-summary" role="alert">
+    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
+    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
+  </div>
+<% } %>
+
+<form class="card form-narrow" method="post" action="/admin/updates" novalidate data-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field <%= errors.title ? 'has-error' : '' %>">
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" maxlength="200" value="<%= values.title %>" required aria-describedby="title-hint">
+    <span class="hint" id="title-hint">Used as the email subject, for example "SRCA update: September to November 2026".</span>
+    <%- err('title') %>
+  </div>
+  <div class="form-grid">
+    <div class="field <%= errors.start ? 'has-error' : '' %>">
+      <label for="start">First day</label>
+      <input id="start" name="start" type="date" value="<%= values.start %>" required>
+      <%- err('start') %>
+    </div>
+    <div class="field <%= errors.end ? 'has-error' : '' %>">
+      <label for="end">Last day</label>
+      <input id="end" name="end" type="date" value="<%= values.end %>" required>
+      <%- err('end') %>
+    </div>
+  </div>
+  <details class="field">
+    <summary>What happens when I create it?</summary>
+    <ol>
+      <li>The figures are calculated from approved entries and saved, each with the entries behind it.</li>
+      <li>The AI drafts the words. It is given figure names only, never the numbers, and stories with people's names removed.</li>
+      <li>You edit the draft. Nothing is sent until you approve it and choose Send.</li>
+    </ol>
+    <p class="small muted">If the AI service is unavailable you still get the figures and an empty text box to write in.</p>
+  </details>
+  <div class="button-row">
+    <button class="button" type="submit"><%- icon('sparkle') %> Create draft</button>
+    <a class="button button-outline" href="/admin/updates">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

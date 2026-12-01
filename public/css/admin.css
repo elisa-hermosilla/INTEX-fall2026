@@ -277,6 +277,14 @@
 .cols {
   display: grid;
   gap: var(--space-5);
+  /* One column that can shrink, so a wide table scrolls inside its own
+     region instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cols > *,
+.stack > * {
+  min-width: 0;
 }
 
 @media (min-width: 1100px) {

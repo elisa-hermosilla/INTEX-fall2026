@@ -1,0 +1,22 @@
+/* Public university project pages. */
+
+.section-form {
+  margin-top: var(--space-6);
+}
+
+.card dl {
+  margin: 0 0 var(--space-4);
+}
+
+.card dd {
+  margin: 0;
+}
+
+main ol {
+  padding-left: 1.3rem;
+  max-width: 46rem;
+}
+
+main ol li {
+  margin-bottom: var(--space-2);
+}

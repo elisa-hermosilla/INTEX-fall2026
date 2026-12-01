@@ -66,8 +66,10 @@ function csrfLocals(req, res, next) {
 function csrfProtect(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   if (!req.session || !req.session.userId) return next();
-  // The field app API is protected by a custom header instead (see routes/app).
-  if (req.path.startsWith('/app/api/')) return next();
+  // Only staff actions need the token: the admin site and sign-out. Public
+  // forms change nothing on behalf of the signed-in user, and the field app
+  // API is protected by a custom header instead (see routes/app).
+  if (!req.path.startsWith('/admin/') && req.path !== '/sign-out') return next();
   const sent = (req.body && req.body._csrf) || req.query._csrf || req.get('x-csrf-token');
   if (sameToken(sent, req.session.csrf)) return next();
   return res.status(403).render('error', {
