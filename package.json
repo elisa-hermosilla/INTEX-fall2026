@@ -13,7 +13,9 @@
     "db:setup": "node src/db/setup.js",
     "db:check": "node src/db/check.js",
     "migrate": "knex migrate:latest",
-    "migrate:make": "knex migrate:make"
+    "migrate:make": "knex migrate:make",
+    "db:seed": "node src/db/seed.js",
+    "brand:placeholders": "node scripts/make-brand-placeholders.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
