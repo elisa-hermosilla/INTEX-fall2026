@@ -1,0 +1,39 @@
+<%#
+  Version history with Restore. Locals: history (newest first), base (URL
+  prefix for the POST actions), canEdit.
+  Restoring makes an old version the new draft; nothing goes live until it
+  is published.
+%>
+<section class="card">
+  <h2>Version history</h2>
+  <% if (history.length === 0) { %>
+    <p class="muted">No changes yet. The first time you save, the current version is kept here so it can be restored.</p>
+  <% } %>
+  <ul class="item-list version-list">
+    <% history.forEach(function (v) { %>
+      <li class="row row-between">
+        <div>
+          <% if (v.status === 'draft') { %>
+            <strong>Draft</strong>, <%= fmtDateTime(v.created_at) %> &middot; <%= v.created_name %>
+          <% } else { %>
+            <strong>v<%= v.version_no %></strong>, <%= fmtDate(v.published_at || v.created_at) %> &middot; <%= v.published_name || v.created_name %>
+            <% if (v.status === 'published') { %><span class="pill pill-success">Published</span><% } %>
+          <% } %>
+        </div>
+        <% if (v.status === 'draft') { %>
+          <% if (canEdit) { %>
+            <form method="post" action="<%= base %>/discard" data-confirm="Discard this draft? The published version stays as it is.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="link-button" type="submit">Discard draft</button>
+            </form>
+          <% } else { %><span class="muted">Current</span><% } %>
+        <% } else if (canEdit) { %>
+          <form method="post" action="<%= base %>/restore/<%= v.id %>">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="link-button" type="submit">Restore<span class="visually-hidden"> version <%= v.version_no %></span></button>
+          </form>
+        <% } %>
+      </li>
+    <% }) %>
+  </ul>
+</section>

@@ -1,0 +1,12 @@
+// Public site routes. Each file below owns one part of the site.
+
+const express = require('express');
+
+const router = express.Router();
+
+router.use(require('./pages')); // hub pages and detail pages
+router.use(require('./forms')); // inquiry form and contact quick message
+router.use(require('./university')); // university project pages, apply form, progress reports
+router.use(require('./updates')); // donor update unsubscribe links
+
+module.exports = router;

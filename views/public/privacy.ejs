@@ -1,0 +1,26 @@
+<%# Privacy policy. Locals: body (Markdown). The cookie list below is always shown, whatever the policy text says. %>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
+<%- include('../partials/public-header') %>
+<main id="main">
+  <section class="band band-intro">
+    <div class="container story">
+      <h1 class="page-title">Privacy policy</h1>
+      <div class="prose"><%- md(body) %></div>
+
+      <h2 class="h2-small" id="cookies">Cookies this site uses</h2>
+      <p>We use only the cookies the site needs to work. There are no advertising or tracking cookies, so there is no cookie banner.</p>
+      <div class="table-wrap" role="region" aria-label="Cookies" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Cookie</th><th scope="col">Who gets it</th><th scope="col">What it is for</th><th scope="col">How long it lasts</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">srca.sid</th><td>Staff who sign in</td><td>Keeps a staff member signed in.</td><td>8 hours without activity on the admin site; about 30 days in the field app</td></tr>
+            <tr><th scope="row">srca.td</th><td>Staff who choose &ldquo;Trust this device&rdquo;</td><td>Skips the emailed sign-in code on that device.</td><td>30 days</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">Visitors who do not sign in get no cookies. The field app keeps its language setting and unsent entries in the phone&rsquo;s own storage, not in a cookie.</p>
+      <p>Questions about your information? <a href="/contact">Contact us</a>.</p>
+    </div>
+  </section>
+</main>
+<%- include('../partials/public-footer') %>

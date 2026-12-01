@@ -1,0 +1,335 @@
+<%#
+  The field app shell: one small page that the service worker caches.
+  It contains no user data and no visible text of its own. Screens are the
+  <template> blocks below; app.js copies one into <main> and fills it from
+  the phone's own database, so every screen works the same with or without
+  signal. All words come from the strings files (data-t="key").
+%><!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SRCA field app</title>
+  <meta name="description" content="Record project results for Solomon Rise &amp; Care Association, with or without signal.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#006C73">
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="icon" href="/brand/favicon.ico" sizes="32x32">
+  <link rel="apple-touch-icon" href="/brand/icon-192.png">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body class="field">
+  <header class="app-header">
+    <img src="/brand/icon-white.svg" alt="" width="36" height="36">
+    <span class="app-title">SRCA</span>
+    <span class="net-pill" id="net-pill" role="status"></span>
+  </header>
+
+  <p class="toast" id="toast" role="status" hidden></p>
+  <main id="screen" tabindex="-1"></main>
+
+  <nav class="field-nav" id="tabs" hidden>
+    <a href="#/home" data-tab="home"><%- icon('home', { size: 24 }) %><span data-t="nav.home"></span></a>
+    <a href="#/new" data-tab="new"><%- icon('plus', { size: 24 }) %><span data-t="nav.record"></span></a>
+    <a href="#/entries" data-tab="entries"><%- icon('upload', { size: 24 }) %><span data-t="nav.entries"></span><span class="badge" id="tab-badge" hidden></span></a>
+    <a href="#/settings" data-tab="settings"><%- icon('settings', { size: 24 }) %><span data-t="nav.settings"></span></a>
+  </nav>
+
+  <noscript><p class="noscript">This app needs JavaScript to save your work without signal. Turn JavaScript on in your browser settings.</p></noscript>
+
+  <%# ---------------------------------------------------------------- first run %>
+  <template id="tpl-setup">
+    <section class="screen">
+      <h1 tabindex="-1" data-t="setup.heading"></h1>
+      <p data-t="setup.text"></p>
+      <p class="banner banner-info" data-slot="loading" role="status" hidden><%- icon('refresh') %> <span data-t="setup.loading"></span></p>
+      <p class="banner banner-warn" data-slot="offline" role="alert" hidden><%- icon('wifi-off') %> <span data-t="setup.offline"></span></p>
+      <a class="btn btn-primary btn-big" data-slot="signIn" href="/sign-in?next=%2Fapp%2F" hidden data-t="setup.signIn"></a>
+      <button type="button" class="btn btn-outline btn-big" data-slot="retry" hidden data-t="setup.retry"></button>
+      <div data-slot="install"></div>
+    </section>
+  </template>
+
+  <template id="tpl-unsupported">
+    <section class="screen">
+      <%# Shown in both languages because we cannot know which one this person reads. %>
+      <h1 tabindex="-1">Open this link in Chrome</h1>
+      <p>This browser cannot save your work without signal. Copy the link and open it in Chrome.</p>
+      <h2>Openem link ia long Chrome</h2>
+      <p>Braosa ia no save kipim waka blong iu taem no eni netwok. Kopi link ia and openem long Chrome.</p>
+      <p class="link-box" data-slot="link"></p>
+      <button type="button" class="btn btn-primary btn-big" data-slot="copy">Copy link / Kopi link</button>
+      <p class="hint" data-slot="copied" role="status"></p>
+    </section>
+  </template>
+
+  <template id="tpl-install">
+    <details class="card install">
+      <summary data-t="install.heading"></summary>
+      <%# The install guide is always shown in both languages. %>
+      <ol>
+        <li>Open this page in Chrome or Samsung Internet.</li>
+        <li>Tap the menu (three dots), then tap &ldquo;Add to Home screen&rdquo; or &ldquo;Install app&rdquo;.</li>
+        <li>Open SRCA from your home screen. It works with no signal.</li>
+      </ol>
+      <ol lang="pis">
+        <li>Openem pej ia long Chrome o Samsung Internet.</li>
+        <li>Presim menu (trifala dot), den presim &ldquo;Add to Home screen&rdquo; o &ldquo;Install app&rdquo;.</li>
+        <li>Openem SRCA long hom skrin blong iu. Hem waka nomata no eni netwok.</li>
+      </ol>
+      <button type="button" class="btn btn-primary" data-slot="installButton" hidden data-t="install.button"></button>
+    </details>
+  </template>
+
+  <%# ---------------------------------------------------------------- home %>
+  <template id="tpl-home">
+    <section class="screen">
+      <h1 tabindex="-1" data-slot="hello"></h1>
+      <div data-slot="banners"></div>
+      <a class="btn btn-primary btn-big" href="#/new"><%- icon('plus', { size: 24 }) %> <span data-t="home.record"></span></a>
+      <div class="tiles">
+        <div class="tile"><b data-slot="today">0</b><span data-t="home.today"></span></div>
+        <div class="tile"><b data-slot="waiting">0</b><span data-t="home.waiting"></span></div>
+      </div>
+      <section class="card">
+        <div class="card-head"><h2 data-t="home.recent"></h2><a href="#/entries" data-t="home.seeAll"></a></div>
+        <ul class="rows" data-slot="recent"></ul>
+        <p class="hint" data-slot="recentEmpty" data-t="home.noEntries" hidden></p>
+      </section>
+      <section class="card">
+        <h2 data-t="home.projects"></h2>
+        <ul class="rows" data-slot="projects"></ul>
+        <p class="hint" data-slot="projectsEmpty" data-t="home.noProjects" hidden></p>
+      </section>
+      <p class="foot"><%- icon('clock', { size: 18 }) %> <span data-slot="lastSync"></span></p>
+      <div data-slot="install"></div>
+    </section>
+  </template>
+
+  <template id="tpl-entry-row">
+    <li>
+      <a class="row-link" data-slot="link">
+        <span class="row-main"><strong data-slot="title"></strong><span class="row-meta" data-slot="meta"></span></span>
+        <span class="pill" data-slot="pill"></span>
+      </a>
+    </li>
+  </template>
+
+  <template id="tpl-project-row">
+    <li>
+      <a class="row-link" data-slot="link">
+        <span class="row-main"><strong data-slot="title"></strong><span class="row-meta" data-slot="meta"></span></span>
+        <%- icon('plus', { size: 22 }) %>
+      </a>
+    </li>
+  </template>
+
+  <template id="tpl-banner">
+    <div class="banner" data-slot="box">
+      <div><strong data-slot="title"></strong><span data-slot="text"></span></div>
+      <a class="btn btn-small" data-slot="action" hidden></a>
+    </div>
+  </template>
+
+  <%# ---------------------------------------------------------------- entry form %>
+  <template id="tpl-form">
+    <section class="screen">
+      <a class="back" data-slot="back" href="#/home"><%- icon('chevron-left') %> <span data-t="form.cancel"></span></a>
+      <h1 tabindex="-1" data-slot="title"></h1>
+      <p data-slot="intro" hidden></p>
+      <div class="errors" data-slot="errors" role="alert" tabindex="-1" hidden></div>
+      <form novalidate data-slot="form">
+        <div class="field">
+          <label for="f-project" data-t="form.project"></label>
+          <select id="f-project"></select>
+        </div>
+        <p class="pillar-line" data-slot="pillarLine" hidden><span data-t="form.pillar"></span>: <strong data-slot="pillar"></strong> <span class="hint">(<span data-t="form.pillarHint"></span>)</span></p>
+
+        <fieldset class="field" data-slot="typeField">
+          <legend data-t="form.type"></legend>
+          <div class="radio-grid">
+            <label class="radio-card" data-type="visit"><input type="radio" name="f-type" value="visit"> <span data-t="type.visit"></span></label>
+            <label class="radio-card" data-type="people_served"><input type="radio" name="f-type" value="people_served"> <span data-t="type.people_served"></span></label>
+            <label class="radio-card" data-type="business_metrics"><input type="radio" name="f-type" value="business_metrics"> <span data-t="type.business_metrics"></span></label>
+            <label class="radio-card" data-type="story"><input type="radio" name="f-type" value="story"> <span data-t="type.story"></span></label>
+          </div>
+        </fieldset>
+        <p class="pillar-line" data-slot="typeLine" hidden><span data-t="form.type"></span>: <strong data-slot="typeText"></strong></p>
+
+        <div class="field">
+          <label for="f-date" data-t="form.date"></label>
+          <input id="f-date" type="date">
+        </div>
+
+        <div class="field" data-number="peopleServed">
+          <label for="f-peopleServed"><span data-t="form.peopleServed"></span> <span class="hint" data-slot="peopleServedNote"></span></label>
+          <input id="f-peopleServed" type="number" inputmode="numeric" min="0" step="1">
+        </div>
+        <div class="two">
+          <div class="field" data-number="employees">
+            <label for="f-employees" data-t="form.employees"></label>
+            <input id="f-employees" type="number" inputmode="numeric" min="0" step="1">
+          </div>
+          <div class="field" data-number="hours">
+            <label for="f-hours" data-t="form.hours"></label>
+            <input id="f-hours" type="number" inputmode="decimal" min="0" step="0.5">
+          </div>
+        </div>
+        <div class="field" data-number="monthlyRevenue">
+          <label for="f-monthlyRevenue" data-t="form.revenue"></label>
+          <input id="f-monthlyRevenue" type="number" inputmode="decimal" min="0" step="0.01">
+        </div>
+
+        <div class="field">
+          <label for="f-note"><span data-slot="noteLabel"></span> <span class="hint" data-slot="noteNote"></span></label>
+          <textarea id="f-note" rows="4" maxlength="5000"></textarea>
+        </div>
+
+        <div class="field" data-slot="reasonField" hidden>
+          <label for="f-reason" data-t="form.reason"></label>
+          <textarea id="f-reason" rows="3" maxlength="2000"></textarea>
+        </div>
+
+        <div class="gps" data-slot="gps" role="status" hidden>
+          <%- icon('map-pin', { size: 22 }) %>
+          <div><strong data-slot="gpsTitle"></strong><span data-slot="gpsText"></span></div>
+        </div>
+
+        <section data-slot="peopleSection">
+          <h2 data-t="form.peopleTitle"></h2>
+          <p class="hint" data-t="form.peopleHint"></p>
+          <div data-slot="people"></div>
+          <button type="button" class="btn btn-outline" data-slot="addPerson"><%- icon('plus') %> <span data-t="form.addPerson"></span></button>
+        </section>
+
+        <section data-slot="photoSection">
+          <h2 data-t="form.photosTitle"></h2>
+          <div data-slot="photos"></div>
+          <%# A label styled as a button: tapping it opens the camera or gallery. %>
+          <label class="btn btn-outline" for="f-photos"><%- icon('camera') %> <span data-t="form.addPhoto"></span></label>
+          <input class="visually-hidden" id="f-photos" type="file" accept="image/*" multiple>
+          <p class="hint" data-t="form.photoHint"></p>
+        </section>
+
+        <button type="submit" class="btn btn-primary btn-big" data-slot="save"><%- icon('check', { size: 24 }) %> <span data-slot="saveText"></span></button>
+        <p class="hint center" data-slot="saveHint" data-t="form.saveHint"></p>
+      </form>
+    </section>
+  </template>
+
+  <template id="tpl-person">
+    <div class="card person">
+      <div class="card-head">
+        <h3 data-slot="title"></h3>
+        <button type="button" class="icon-btn" data-slot="remove"><%- icon('x') %></button>
+      </div>
+      <div class="field">
+        <label data-slot="nameLabel" data-t="form.personName"></label>
+        <input type="text" data-slot="name" maxlength="100" autocomplete="off">
+      </div>
+      <label class="check"><input type="checkbox" data-slot="child"> <span data-t="form.isChild"></span></label>
+      <div class="field" data-slot="guardianField" hidden>
+        <label data-slot="guardianLabel" data-t="form.guardian"></label>
+        <input type="text" data-slot="guardian" maxlength="100" autocomplete="off">
+      </div>
+      <p class="hint" data-t="form.consentRead"></p>
+      <blockquote class="consent" data-slot="statement"></blockquote>
+      <label class="check check-strong"><input type="checkbox" data-slot="consent"> <span data-slot="consentLabel"></span></label>
+    </div>
+  </template>
+
+  <template id="tpl-photo">
+    <div class="card photo-card">
+      <div class="photo-row">
+        <img data-slot="image" alt="" width="88" height="88">
+        <fieldset>
+          <legend data-slot="who"></legend>
+          <div data-slot="people"></div>
+          <label class="check"><input type="checkbox" data-slot="none"> <span data-t="form.noPeople"></span></label>
+        </fieldset>
+      </div>
+      <button type="button" class="btn btn-small btn-outline" data-slot="remove"></button>
+    </div>
+  </template>
+
+  <%# ---------------------------------------------------------------- my entries %>
+  <template id="tpl-entries">
+    <section class="screen">
+      <h1 tabindex="-1" data-t="entries.title"></h1>
+      <div data-slot="banners"></div>
+      <button type="button" class="btn btn-primary" data-slot="sync"><%- icon('refresh') %> <span data-t="entries.syncNow"></span></button>
+      <p class="hint" data-slot="syncMessage" role="status"></p>
+      <h2 data-slot="waitingTitle"></h2>
+      <ul class="rows card" data-slot="waiting"></ul>
+      <p class="hint" data-slot="waitingEmpty" data-t="entries.none" hidden></p>
+      <h2 data-t="entries.uploaded"></h2>
+      <ul class="rows card" data-slot="uploaded"></ul>
+      <p class="hint" data-slot="uploadedEmpty" data-t="entries.noneUploaded" hidden></p>
+    </section>
+  </template>
+
+  <template id="tpl-detail">
+    <section class="screen">
+      <a class="back" href="#/entries"><%- icon('chevron-left') %> <span data-t="detail.back"></span></a>
+      <h1 tabindex="-1" data-slot="title"></h1>
+      <p class="row-meta" data-slot="meta"></p>
+      <p><span class="pill" data-slot="pill"></span></p>
+      <div data-slot="notices"></div>
+      <dl class="facts card" data-slot="facts"></dl>
+      <section class="card" data-slot="peopleCard" hidden>
+        <h2 data-t="detail.people"></h2>
+        <ul class="plain" data-slot="people"></ul>
+      </section>
+      <section class="card" data-slot="photosCard" hidden>
+        <h2 data-t="detail.photos"></h2>
+        <div class="thumbs" data-slot="photos"></div>
+        <p class="hint" data-slot="photoProgress"></p>
+      </section>
+      <div class="actions" data-slot="actions"></div>
+    </section>
+  </template>
+
+  <%# ---------------------------------------------------------------- settings %>
+  <template id="tpl-settings">
+    <section class="screen">
+      <h1 tabindex="-1" data-t="settings.title"></h1>
+      <div class="card profile">
+        <span class="avatar" data-slot="initials" aria-hidden="true"></span>
+        <div><strong data-slot="name"></strong><span class="row-meta" data-slot="role"></span></div>
+      </div>
+      <section class="card">
+        <h2 data-t="settings.general"></h2>
+        <div class="field">
+          <label for="s-language" data-t="settings.language"></label>
+          <select id="s-language">
+            <option value="en">English</option>
+            <option value="pis">Pijin</option>
+          </select>
+          <span class="hint" data-t="settings.languageHint"></span>
+        </div>
+      </section>
+      <section class="card">
+        <h2 data-t="settings.data"></h2>
+        <dl class="facts">
+          <div><dt data-t="settings.storage"></dt><dd data-slot="storage"></dd></div>
+          <div><dt data-t="settings.waiting"></dt><dd data-slot="waiting"></dd></div>
+          <div><dt data-t="settings.lastSync"></dt><dd data-slot="lastSync"></dd></div>
+        </dl>
+        <p class="banner banner-warn" data-slot="lowSpace" data-t="banner.lowSpace" hidden></p>
+      </section>
+      <button type="button" class="btn btn-primary btn-big" data-slot="sync"><%- icon('refresh') %> <span data-t="settings.syncNow"></span></button>
+      <p class="hint center" data-slot="syncMessage" role="status"></p>
+      <div data-slot="install"></div>
+      <button type="button" class="btn btn-outline btn-big" data-slot="signOut" data-t="settings.signOut"></button>
+      <p class="banner banner-warn" data-slot="signOutMessage" role="alert" hidden></p>
+    </section>
+  </template>
+
+  <script src="/app/strings/en.js"></script>
+  <script src="/app/strings/pis.js"></script>
+  <script src="/app/js/db.js"></script>
+  <script src="/app/js/sync.js"></script>
+  <script src="/app/js/app.js"></script>
+</body>
+</html>

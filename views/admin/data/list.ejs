@@ -1,0 +1,92 @@
+<%#
+  Generic list for one Manage data table, with search, filters and paging.
+  Locals: cfg, columns, filterFields, options, labels, rows, total, page,
+  pages, showArchived, search, isArchived.
+%>
+<%- include('../partials/top') %>
+<%
+  // Keeps the current search and filters when moving between pages and tabs.
+  const keep = { q: search };
+  filterFields.forEach(function (f) { keep[f.name] = query[f.name]; });
+  const link = (extra) => '/admin/data/' + cfg.slug + qs(Object.assign({}, keep, showArchived ? { archived: 1 } : {}, extra));
+  const archiveWord = cfg.archive === 'is_active' ? 'Deactivated' : 'Archived';
+%>
+<p class="crumbs"><a href="/admin/data">Manage data</a> / <%= cfg.title %></p>
+<div class="page-head">
+  <div>
+    <h1><%= cfg.title %></h1>
+    <% if (cfg.note) { %><p><%= cfg.note %></p><% } %>
+  </div>
+  <% if (!cfg.readOnly && cfg.canCreate !== false) { %>
+    <a class="button" href="/admin/data/<%= cfg.slug %>/new"><%- icon('plus') %> Add <%= cfg.singular %></a>
+  <% } %>
+</div>
+
+<% if (cfg.archive) { %>
+  <div class="tabs" role="navigation" aria-label="Show">
+    <a href="/admin/data/<%= cfg.slug %><%= qs(keep) %>" <% if (!showArchived) { %>aria-current="page"<% } %>>Active</a>
+    <a href="/admin/data/<%= cfg.slug %><%= qs(Object.assign({}, keep, { archived: 1 })) %>" <% if (showArchived) { %>aria-current="page"<% } %>><%= archiveWord %></a>
+  </div>
+<% } %>
+
+<% if (cfg.search.length || filterFields.length) { %>
+  <form class="data-filters" method="get" action="/admin/data/<%= cfg.slug %>" role="search" aria-label="Filter <%= cfg.title.toLowerCase() %>">
+    <% if (showArchived) { %><input type="hidden" name="archived" value="1"><% } %>
+    <% if (cfg.search.length) { %>
+      <div class="field">
+        <label for="q">Search</label>
+        <input type="search" id="q" name="q" value="<%= search %>">
+      </div>
+    <% } %>
+    <% filterFields.forEach(function (f) { %>
+      <div class="field">
+        <label for="filter-<%= f.name %>"><%= f.label %></label>
+        <select id="filter-<%= f.name %>" name="<%= f.name %>">
+          <option value="">All</option>
+          <% options[f.name].forEach(function (o) { %>
+            <option value="<%= o.value %>" <%= String(query[f.name] || '') === String(o.value) ? 'selected' : '' %>><%= o.label %></option>
+          <% }) %>
+        </select>
+      </div>
+    <% }) %>
+    <button class="button button-outline" type="submit">Apply</button>
+    <a href="/admin/data/<%= cfg.slug %><%= showArchived ? '?archived=1' : '' %>">Clear</a>
+  </form>
+<% } %>
+
+<div class="table-wrap" role="region" aria-label="<%= cfg.title %>" tabindex="0">
+  <table>
+    <thead>
+      <tr>
+        <% columns.forEach(function (c) { %><th scope="col"><%= c.label %></th><% }) %>
+        <% if (!cfg.readOnly) { %><th scope="col"><span class="visually-hidden">Actions</span></th><% } %>
+      </tr>
+    </thead>
+    <tbody>
+      <% if (rows.length === 0) { %>
+        <tr><td colspan="<%= columns.length + 1 %>"><%= showArchived ? 'Nothing is ' + archiveWord.toLowerCase() + '.' : (search ? 'Nothing matches your search.' : 'Nothing here yet.') %></td></tr>
+      <% } %>
+      <% rows.forEach(function (row) { %>
+        <tr>
+          <% columns.forEach(function (c) { %>
+            <td><%- include('_cell', { field: c, row: row }) %></td>
+          <% }) %>
+          <% if (!cfg.readOnly) { %>
+            <td class="nowrap">
+              <a class="button button-outline button-small" href="/admin/data/<%= cfg.slug %>/<%= row.id %>">Edit<span class="visually-hidden"> <%= cfg.describe(row) %></span></a>
+            </td>
+          <% } %>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<div class="pagination">
+  <span>Showing <%= rows.length %> of <%= total %><%= pages > 1 ? ' · page ' + page + ' of ' + pages : '' %></span>
+  <span class="button-row">
+    <% if (page > 1) { %><a class="button button-outline button-small" href="<%= link({ page: page - 1 }) %>">Previous</a><% } %>
+    <% if (page < pages) { %><a class="button button-outline button-small" href="<%= link({ page: page + 1 }) %>">Next</a><% } %>
+  </span>
+</div>
+<%- include('../partials/bottom') %>

@@ -1,0 +1,21 @@
+<%#
+  Opening of every public and admin page.
+  Locals: title (required), description, styles (array of extra stylesheets),
+          bodyClass, noindex (true for private pages).
+%><!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %><% if (title !== siteName) { %> | <%= siteName %><% } %></title>
+  <meta name="description" content="<%= locals.description || 'Solomon Rise & Care Association works alongside communities in the Solomon Islands through education, basic human needs and job creation.' %>">
+  <% if (locals.noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
+  <meta name="theme-color" content="#006C73">
+  <link rel="icon" href="/brand/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/brand/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <% (locals.styles || []).forEach(function (href) { %><link rel="stylesheet" href="<%= href %>">
+  <% }) %>
+</head>
+<body class="<%= locals.bodyClass || '' %>">

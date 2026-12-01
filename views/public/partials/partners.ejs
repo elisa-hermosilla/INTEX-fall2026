@@ -1,0 +1,19 @@
+<%# Current partners strip. Locals: partners (public partner organizations). A logo is shown when one has been uploaded, otherwise the name. %>
+<% if (partners.length === 0) { %>
+  <p class="muted">Partner organizations will be listed here.</p>
+<% } else { %>
+  <ul class="grid grid-5 partner-list">
+    <% partners.forEach(function (o) { %>
+      <li>
+        <% const inner = o.logo
+             ? `<img src="/media/${o.logo.id}/400" width="${o.logo.width}" height="${o.logo.height}" alt="${escapeHtml(o.name)}" loading="lazy" decoding="async">`
+             : escapeHtml(o.name); %>
+        <% if (o.website && /^https?:\/\//i.test(o.website)) { %>
+          <a class="partner" href="<%= o.website %>" rel="noopener noreferrer"><%- inner %></a>
+        <% } else { %>
+          <span class="partner"><%- inner %></span>
+        <% } %>
+      </li>
+    <% }) %>
+  </ul>
+<% } %>

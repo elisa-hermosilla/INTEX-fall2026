@@ -1,0 +1,139 @@
+# Field app guide
+
+**DRAFT – team to review**
+
+December 1, 2026
+
+This guide is for SRCA field staff and the people who train them. The app is at `[TBD: site address]/app/`. It works on a low-cost Android phone in Chrome or Samsung Internet.
+
+The app is available in English and Solomon Islands Pijin. The Pijin text is a draft and must be checked by a Pijin speaker before training.
+
+## Install the app
+
+1. Open the app address in Chrome or Samsung Internet.
+2. Tap the menu (three dots), then tap **Add to Home screen** or **Install app**.
+3. Open **SRCA** from your home screen.
+
+If you see "Open this link in Chrome", your browser cannot save work offline. Copy the link and open it in Chrome.
+
+## First sign-in (needs signal)
+
+Do this once, where you have signal.
+
+1. Open the app and tap **Sign in**.
+2. Enter your email and password.
+3. Enter the 6-digit code sent to your email. Tick **Trust this device for 30 days**.
+4. Wait for **Ready to work offline ✓**.
+
+After this the app works with no signal.
+
+## Record an entry
+
+1. Tap **Record**.
+2. Choose the project. Your own projects are listed first. Other projects are under **Show all projects**.
+3. Choose the entry type and fill in the fields.
+4. Add people and photos if you have them.
+5. Tap **Save entry**.
+
+The entry is saved on the phone. It uploads by itself when signal returns.
+
+| Entry type | What to fill in |
+| --- | --- |
+| Visit | A short note (required). People served if you counted. |
+| People served | How many people were served (required). |
+| Business metrics | Employees, hours worked and monthly revenue in Solomon dollars (all required). Only offered for a business. |
+| Story | The story (required). Everyone named or shown must agree first. |
+
+Every entry also has a date. The phone adds your location automatically if it can. If it cannot, you can still save.
+
+If you already recorded the same type for the same project on the same date, the app asks whether to save another.
+
+## Photos and consent
+
+Photos are optional. The phone makes each photo smaller before saving, to use less data.
+
+For each person shown in a photo or named in a story:
+
+1. Tap **Add a person** and enter their name.
+2. **Read the statement on the screen aloud to them.** It says where the photo or story will be used and that they can change their mind.
+3. If they agree, tick **I read this statement and they agreed.**
+4. For a child, turn on **This is a child**, enter the guardian's name, and read the statement to the guardian.
+
+For each photo, tap who is in it, or choose **No identifiable people**.
+
+A photo of someone who did not agree is never shown publicly.
+
+## What works with no signal
+
+Everything in the app: Home, Record, My entries and Settings. You see the data saved at your last sync.
+
+## How upload works
+
+- The top of the screen shows **Online**, **Offline** or **Syncing**.
+- When signal returns, the app sends the entry text first, then photos one at a time.
+- If the signal drops, the app tries again later. Nothing is sent twice and nothing is lost.
+- **My entries** shows what is waiting and what has uploaded.
+- After a reviewer checks an entry, My entries shows **Approved** or **Rejected** and the reviewer's note.
+
+### "Sign in to upload"
+
+Your sign-in lasts about 30 days and renews each time you sync. If it has ended, the app shows **Sign in to upload N entries**. Your entries are safe on the phone. Tap **Sign in** when you have signal.
+
+You cannot sign out while entries are waiting to upload.
+
+## Change an entry
+
+- **Before it uploads:** open it in My entries and tap **Edit entry** or **Delete entry**.
+- **After it uploads:** it is locked. Open it and tap **Request a change**. Enter the correct values and the reason. A reviewer accepts or rejects it. You see the result after your next sync.
+
+## Change the language
+
+Tap **Settings**, then choose English or Pijin under **Language**. It changes at once and works offline.
+
+## If the phone is low on space
+
+The app warns you when the phone is nearly full and entries are waiting.
+
+1. Go where there is signal and open the app so the entries upload. Uploaded photos are removed from the phone automatically.
+2. Delete other files or apps you do not need.
+3. Do not clear the browser's data for this site while entries are waiting. That would delete them.
+
+## Manual test: 10 entries in airplane mode
+
+This is the acceptance test from the client brief. Use a test account.
+
+1. With signal on, open the app and sign in. Wait for **Ready to work offline ✓**.
+2. Turn on airplane mode.
+3. Close the app and open it again. It should open and show **Offline**.
+4. Record 10 entries. Add at least one photo to each. Add a person with consent to at least two.
+5. Open **My entries**. Check that 10 entries are listed under **Waiting to upload**.
+6. Turn airplane mode off.
+7. Wait until **Waiting to upload** shows 0.
+8. On a computer, sign in to the admin site as an editor and open **Field entries**.
+9. Check that all 10 entries are in the Pending list, each with its photos.
+10. Check that no entry appears twice.
+
+Pass: all 10 entries and all photos are in the admin site, with nothing lost or duplicated.
+
+Run it three times and record the result each time (OKR key result 2: 10 of 10 entries each run).
+
+### Automated version
+
+A developer can run the same test in Chrome's offline mode:
+
+```
+npm run test:field-sync
+```
+
+It signs in, goes offline, opens every screen, records 10 entries with photos, reconnects, and checks the database and the admin review queue. It removes its test entries afterwards. Add `-- --keep` to keep them.
+
+## Manual test: change-request conflict
+
+1. Record an entry and let it upload.
+2. Turn on airplane mode.
+3. Open the entry in My entries and tap **Request a change**. Change a value and give a reason. Save.
+4. On a computer, an editor opens the same entry in the admin site, edits a value and saves.
+5. Turn airplane mode off and wait for the upload.
+6. In the admin site, open the change request.
+
+Pass: the request is marked **Conflict**. The reviewer sees the original, the current and the requested values, and picks a value for each field. No value is lost.

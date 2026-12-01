@@ -1,0 +1,34 @@
+<%# Full-page preview, rendered on the server (no JavaScript needed). Locals: update, previewHtml, emailText, periodLabel. %>
+<%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
+<p class="crumbs"><a href="/admin/updates">Donor updates</a> / <a href="/admin/updates/<%= update.id %>"><%= update.title %></a> / Preview</p>
+<div class="page-head">
+  <div>
+    <h1>Preview</h1>
+    <p><%= update.title %> &middot; <%= periodLabel %></p>
+  </div>
+  <a class="button button-outline" href="/admin/updates/<%= update.id %>"><%- icon('chevron-left') %> Back to the update</a>
+</div>
+
+<% if (update.problems.unknown.length || update.problems.rawNumbers.length) { %>
+  <div class="alert alert-warning" role="status">
+    <%- icon('alert') %>
+    <div>
+      <% if (update.problems.unknown.length) { %><strong>Unknown placeholders:</strong> <%= update.problems.unknown.join(', ') %>. <% } %>
+      <% if (update.problems.rawNumbers.length) { %><strong>Typed numbers</strong> are highlighted below. They did not come from the data.<% } %>
+    </div>
+  </div>
+<% } %>
+
+<div class="cols cols-2">
+  <section class="card">
+    <h2>For staff: with source links</h2>
+    <div class="prose update-preview"><%- previewHtml %></div>
+  </section>
+  <section class="card">
+    <h2>As emailed: plain text</h2>
+    <p class="small muted">Subject: <%= update.title %></p>
+    <pre class="email-preview"><%= emailText %></pre>
+    <p class="hint">Each email also ends with the recipient's own one-click unsubscribe link.</p>
+  </section>
+</div>
+<%- include('../partials/bottom') %>

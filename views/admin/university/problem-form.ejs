@@ -1,0 +1,70 @@
+<%# Create or edit a problem. Locals: problem (null when creating), values, errors, pillars, statuses. %>
+<%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
+<% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
+<p class="crumbs"><a href="/admin/university">University board</a> / <%= problem ? 'Edit problem' : 'New problem' %></p>
+<div class="page-head"><h1><%= problem ? 'Edit problem' : 'New problem' %></h1></div>
+
+<% if (Object.keys(errors).length) { %>
+  <div class="error-summary" role="alert">
+    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
+    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
+  </div>
+<% } %>
+
+<form class="card form-narrow" method="post" action="<%= problem ? `/admin/university/problems/${problem.id}` : '/admin/university/problems' %>" novalidate data-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field <%= errors.title ? 'has-error' : '' %>">
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" maxlength="200" value="<%= values.title %>" required>
+    <%- err('title') %>
+  </div>
+  <div class="form-grid">
+    <div class="field <%= errors.pillar_id ? 'has-error' : '' %>">
+      <label for="pillar_id">Pillar</label>
+      <select id="pillar_id" name="pillar_id" required>
+        <option value="">Choose a pillar</option>
+        <% pillars.forEach(function (p) { %><option value="<%= p.id %>" <%= values.pillar_id === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %>
+      </select>
+      <%- err('pillar_id') %>
+    </div>
+    <div class="field <%= errors.problem_status_id ? 'has-error' : '' %>">
+      <label for="problem_status_id">Status</label>
+      <select id="problem_status_id" name="problem_status_id" required aria-describedby="status-hint">
+        <% statuses.forEach(function (s) { %><option value="<%= s.id %>" <%= values.problem_status_id === s.id ? 'selected' : '' %>><%= s.label %></option><% }) %>
+      </select>
+      <span class="hint" id="status-hint">Only Open problems appear on the public site and accept applications.</span>
+      <%- err('problem_status_id') %>
+    </div>
+  </div>
+  <div class="field <%= errors.description ? 'has-error' : '' %>">
+    <label for="description">Description</label>
+    <div class="md-toolbar" data-md-toolbar="description" data-md-preview="description-preview" data-csrf="<%= csrfToken %>" hidden>
+      <button class="button button-outline button-small" type="button" data-md="bold">Bold</button>
+      <button class="button button-outline button-small" type="button" data-md="italic">Italic</button>
+      <button class="button button-outline button-small" type="button" data-md="link">Link</button>
+      <button class="button button-outline button-small" type="button" data-md="list">Bulleted list</button>
+      <button class="button button-outline button-small" type="button" data-md="preview">Preview</button>
+    </div>
+    <textarea id="description" name="description" rows="10" maxlength="10000" required aria-describedby="description-hint"><%= values.description %></textarea>
+    <span class="hint" id="description-hint">Markdown. Say what SRCA needs, who will use the result, and the local conditions (low-cost phones, limited data).</span>
+    <div class="md-preview prose" id="description-preview" hidden></div>
+    <%- err('description') %>
+  </div>
+  <div class="form-grid">
+    <div class="field">
+      <label for="skills_needed">Skills needed <span class="opt">(optional)</span></label>
+      <input id="skills_needed" name="skills_needed" type="text" maxlength="255" value="<%= values.skills_needed || '' %>">
+    </div>
+    <div class="field <%= errors.total_funding ? 'has-error' : '' %>">
+      <label for="total_funding">Total funding in US dollars <span class="opt">(optional)</span></label>
+      <input id="total_funding" name="total_funding" type="number" inputmode="decimal" min="0" step="0.01" value="<%= values.total_funding %>" aria-describedby="funding-hint">
+      <span class="hint" id="funding-hint">Milestone amounts for approved teams cannot add up to more than this.</span>
+      <%- err('total_funding') %>
+    </div>
+  </div>
+  <div class="button-row">
+    <button class="button" type="submit"><%= problem ? 'Save changes' : 'Create problem' %></button>
+    <a class="button button-outline" href="<%= problem ? `/admin/university/problems/${problem.id}` : '/admin/university' %>">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

@@ -1,0 +1,22 @@
+<%# Confirmation after a form is sent. Locals: heading, steps (what happens next). %>
+<%- include('../partials/head', { title: title, noindex: true, styles: ['/css/public.css'] }) %>
+<%- include('../partials/public-header') %>
+<main id="main">
+  <section class="band band-intro">
+    <div class="container">
+      <div class="card form-card">
+        <h1 class="page-title"><%= heading %></h1>
+        <h2 class="h2-small">What happens next</h2>
+        <ol class="next-steps">
+          <% steps.forEach(function (s) { %><li><%= s %></li><% }) %>
+        </ol>
+        <p class="muted">If the confirmation email does not arrive within an hour, check your spam folder or <a href="/contact">contact us</a>.</p>
+        <div class="button-row">
+          <a class="button" href="/info">See our results</a>
+          <a class="button button-outline" href="/">Back to home</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<%- include('../partials/public-footer') %>

@@ -1,0 +1,26 @@
+<%#
+  One responsive photo, or a labelled placeholder when there is none.
+  Locals: photo ({ id, width, height, alt } from a consent-checked query, or null),
+          placeholder (caption for the placeholder box),
+          sizes (the CSS width the image is shown at, for srcset),
+          eager (true only for the largest image above the fold),
+          cls (CSS class, default "photo").
+  The browser picks the smallest of the three stored widths that fits, which
+  keeps pages light on slow connections.
+%>
+<% if (locals.photo) { %>
+  <img class="<%= locals.cls || 'photo' %>"
+       src="/media/<%= photo.id %>/800"
+       srcset="/media/<%= photo.id %>/400 400w, /media/<%= photo.id %>/800 800w, /media/<%= photo.id %>/1600 1600w"
+       sizes="<%= locals.sizes || '(min-width: 860px) 33vw, 100vw' %>"
+       width="<%= photo.width %>" height="<%= photo.height %>"
+       alt="<%= photo.alt || '' %>"
+       <% if (locals.eager) { %>fetchpriority="high"<% } else { %>loading="lazy" decoding="async"<% } %>>
+<% } else { %>
+  <div class="photo-placeholder <%= locals.cls === 'avatar' ? 'avatar' : '' %>">
+    <% if (locals.cls !== 'avatar') { %>
+      <%- icon('image', { size: 24 }) %>
+      <span><%= locals.placeholder || 'Photo to come' %></span>
+    <% } %>
+  </div>
+<% } %>

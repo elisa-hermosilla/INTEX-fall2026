@@ -1,0 +1,122 @@
+// Small helpers available in every EJS template (attached to app.locals).
+// Keeping them here keeps templates focused on markup.
+
+// Inline SVG icons: one request-free, tiny set drawn in the current text
+// color. Paths are simple 24x24 line drawings.
+const ICONS = {
+  'graduation-cap': '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/>',
+  droplet: '<path d="M12 3s6 6.2 6 11a6 6 0 0 1-12 0c0-4.8 6-11 6-11z"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  'map-pin': '<path d="M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.900 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.500-3.200 8-8 9-4.800-1-8-4.500-8-9V6z"/>',
+  check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  pencil: '<path d="M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19z"/>',
+  users: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.500-3.500 3-5.500 6.500-5.500s6 2 6.500 5.500"/><path d="M16 4.800a3.500 3.500 0 0 1 0 6.400M18.500 14.800c1.700.800 2.700 2.500 3 5.200"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.500 6h.010M3.500 12h.010M3.500 18h.010"/>',
+  'bar-chart': '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  download: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
+  'chevron-down': '<path d="M6 9l6 6 6-6"/>',
+  'chevron-left': '<path d="M15 6l-6 6 6 6"/>',
+  'chevron-right': '<path d="M9 6l6 6-6 6"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  sparkle: '<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"/><path d="M19 16l.700 1.800 1.800.700-1.800.700L19 21l-.700-1.800-1.800-.700 1.800-.700z"/>',
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100"/>',
+  wifi: '<path d="M2.500 9a15 15 0 0 1 19 0M6 12.500a10 10 0 0 1 12 0M9.500 16a5 5 0 0 1 5 0"/><path d="M12 19.500h.010"/>',
+  'wifi-off': '<path d="M3 3l18 18"/><path d="M2.500 9a15 15 0 0 1 4-2.600M10.500 5.100A15 15 0 0 1 21.500 9M6 12.500a10 10 0 0 1 3-1.800M14.500 10.900a10 10 0 0 1 3.500 1.600M9.500 16a5 5 0 0 1 5 0"/><path d="M12 19.500h.010"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.500-4L4 9M4 13a8 8 0 0 0 14.500 4L20 15"/><path d="M4 4v5h5M20 20v-5h-5"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.500" r="3.500"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+  eye: '<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  'eye-off': '<path d="M3 3l18 18"/><path d="M10.600 5.100A10.500 10.500 0 0 1 12 5c6.500 0 10 7 10 7a17 17 0 0 1-3.300 4.200M6.200 6.300A17 17 0 0 0 2 12s3.500 7 10 7a10 10 0 0 0 4-.800"/>',
+  archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  alert: '<path d="M12 4l9.500 16h-19z"/><path d="M12 10v4.500M12 17.500h.010"/>',
+  database: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12v6c0 1.700 3.600 3 8 3s8-1.300 8-3v-6"/>',
+  send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+};
+
+/** Returns an inline <svg>. Decorative by default; pass a label to name it. */
+function icon(name, { size = 20, label = '', cls = '' } = {}) {
+  const body = ICONS[name] || '';
+  const a11y = label ? `role="img" aria-label="${escapeHtml(label)}"` : 'aria-hidden="true" focusable="false"';
+  return `<svg class="icon ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${a11y}>${body}</svg>`;
+}
+
+function escapeHtml(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Dates. Date-only columns arrive as JS Dates at local midnight, so format
+// them in the server's zone; timestamps are shown in US Mountain time, where
+// SR&C's US staff work. TODO: make the display time zone a setting.
+const TZ = 'America/Denver';
+const asDate = (v) => (v instanceof Date ? v : new Date(v));
+
+function fmtDate(value, { year = true } = {}) {
+  if (!value) return '';
+  return asDate(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+}
+
+function fmtDateTime(value) {
+  if (!value) return '';
+  return asDate(value).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: TZ });
+}
+
+/** Value for <input type="date">. */
+function isoDate(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value.slice(0, 10);
+  const d = asDate(value);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function fmtNumber(value, digits = 0) {
+  if (value === null || value === undefined || value === '') return '';
+  return Number(value).toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+}
+
+function fmtMoney(value, currency = 'USD') {
+  if (value === null || value === undefined || value === '') return '';
+  const prefix = currency === 'SBD' ? 'SBD ' : '$';
+  return prefix + Number(value).toLocaleString('en-US', { maximumFractionDigits: 0 });
+}
+
+/** CSS class for a status pill, keyed by lookup code. */
+const PILL = {
+  new: 'pill-new', open: 'pill-new', editor: 'pill-new', submitted: 'pill-new',
+  contacted: 'pill-contacted', field_staff: 'pill-contacted', under_review: 'pill-contacted',
+  in_conversation: 'pill-talking',
+  partner_donor: 'pill-success', approved: 'pill-success', published: 'pill-success', merged: 'pill-success', sent: 'pill-success', active: 'pill-success',
+  closed: 'pill-closed', viewer: 'pill-closed', archived: 'pill-closed', inactive: 'pill-closed', declined: 'pill-closed',
+  pending: 'pill-pending', draft: 'pill-pending',
+  overdue: 'pill-danger', rejected: 'pill-danger', conflict: 'pill-danger', spam: 'pill-danger', failed: 'pill-danger',
+  admin: 'pill-admin',
+};
+const pillClass = (code) => PILL[code] || 'pill-closed';
+
+/** Builds a query string from an object, skipping empty values. */
+function qs(params) {
+  const out = new URLSearchParams();
+  for (const [k, v] of Object.entries(params || {})) {
+    if (v !== undefined && v !== null && v !== '') out.set(k, v);
+  }
+  const s = out.toString();
+  return s ? `?${s}` : '';
+}
+
+module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, isoDate, fmtNumber, fmtMoney, pillClass, qs };

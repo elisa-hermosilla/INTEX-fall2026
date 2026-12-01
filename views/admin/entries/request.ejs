@@ -1,0 +1,102 @@
+<%#
+  One change request. A normal request shows current next to requested values
+  with Accept / Reject. A conflict also shows the original values and asks
+  the reviewer to choose, field by field, so nothing is overwritten silently.
+%>
+<%- include('../partials/top') %>
+<%
+  const canReview = user.can.can_review_entries;
+  const isConflict = request.status === 'conflict';
+  const isOpen = ['pending', 'conflict'].includes(request.status);
+  const cell = (text) => text === '' ? '<span class="muted">(empty)</span>' : escapeHtml(text);
+%>
+<p class="crumbs"><a href="/admin/entries">Field entries</a> / <a href="/admin/edit-requests">Change requests</a> / <%= request.project_name %></p>
+<div class="page-head">
+  <div>
+    <h1>Change request</h1>
+    <p><%= request.entry_type_label %> for <%= request.project_name %>, requested by <%= request.requested_by_name %> on <%= fmtDateTime(request.requested_at) %>.</p>
+  </div>
+  <span class="pill <%= pillClass(request.status) %>"><%= request.status_label %></span>
+</div>
+
+<% if (isConflict) { %>
+  <div class="alert alert-error" role="note"><%- icon('flag') %>
+    <div>
+      <strong>Two people changed this entry.</strong>
+      The worker wrote this request against version <%= request.base_version %>, and the entry is now at version <%= request.entry_version %> (or another request was already waiting).
+      Nothing is lost. For each field, choose which value to keep.
+    </div>
+  </div>
+<% } %>
+
+<section class="card">
+  <h2>Why the worker asked</h2>
+  <p class="quote"><%= request.reason %></p>
+</section>
+
+<form method="post" action="/admin/edit-requests/<%= request.id %>/<%= isConflict ? 'resolve' : 'accept' %>" data-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="table-wrap" role="region" aria-label="Values compared" tabindex="0" style="margin: var(--space-5) 0">
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <% if (isConflict) { %><th>Original (version <%= request.base_version %>)</th><% } %>
+          <th>Current in the entry</th>
+          <th>Requested by the worker</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach(function (row) { %>
+          <tr>
+            <th scope="row"><%= row.label %></th>
+            <% if (isConflict) { %><td><%- cell(row.original) %></td><% } %>
+            <td>
+              <% if (isConflict && isOpen && canReview && row.changed) { %>
+                <label class="check"><input type="radio" name="pick_<%= row.field %>" value="current" checked> <span class="<%= row.currentChanged ? 'diff' : '' %>"><%- cell(row.current) %></span></label>
+              <% } else { %>
+                <span class="<%= isConflict && row.currentChanged ? 'diff' : '' %>"><%- cell(row.current) %></span>
+              <% } %>
+            </td>
+            <td>
+              <% if (isConflict && isOpen && canReview && row.changed) { %>
+                <label class="check"><input type="radio" name="pick_<%= row.field %>" value="requested"> <span class="diff"><%- cell(row.requested) %></span></label>
+              <% } else { %>
+                <span class="<%= row.changed ? 'diff' : '' %>"><%- cell(row.requested) %></span><% if (!row.changed) { %> <span class="small muted">(no change)</span><% } %>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">Highlighted values differ. <a href="/admin/entries/<%= entry.id %>">Open the full entry</a> (currently <%= entry.status_label.toLowerCase() %>).<% if (entry.status === 'approved') { %> It stays approved, and public results update by themselves.<% } %></p>
+
+  <% if (isOpen && canReview) { %>
+    <div class="button-row">
+      <button class="button" type="submit"><%- icon('check') %> <%= isConflict ? 'Save the chosen values' : 'Accept the change' %></button>
+    </div>
+  <% } %>
+</form>
+
+<% if (isOpen && canReview) { %>
+  <section class="card" style="margin-top: var(--space-5)">
+    <h2>Reject the request</h2>
+    <form method="post" action="/admin/edit-requests/<%= request.id %>/reject" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="resolution_note">Note to the field worker <span class="req">(required)</span></label>
+        <input type="text" id="resolution_note" name="resolution_note" maxlength="2000">
+        <span class="hint">The worker sees this on their phone after the next sync. The rejected request is kept in the history.</span>
+      </div>
+      <button class="button button-danger" type="submit"><%- icon('x') %> Reject the change</button>
+    </form>
+  </section>
+<% } else if (!isOpen) { %>
+  <section class="card" style="margin-top: var(--space-5)">
+    <h2>Outcome</h2>
+    <p><%= request.status_label %> by <%= request.resolved_by_name || 'a reviewer' %> on <%= fmtDateTime(request.resolved_at) %>.</p>
+    <% if (request.resolution_note) { %><p class="quote"><%= request.resolution_note %></p><% } %>
+  </section>
+<% } %>
+<%- include('../partials/bottom') %>

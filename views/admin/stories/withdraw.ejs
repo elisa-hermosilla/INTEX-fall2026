@@ -1,0 +1,42 @@
+<%# Confirm withdrawing one person's consent. Locals: person, status, photoCount, storyCount, back. %>
+<%- include('../partials/top') %>
+<p class="crumbs"><a href="/admin/stories">Stories and consent</a> / Withdraw consent</p>
+<div class="page-head">
+  <h1>Withdraw consent</h1>
+</div>
+
+<div class="card" style="max-width: 40rem">
+  <h2><%= person.full_name %></h2>
+  <p>Current record: <strong><%= status.label %></strong><% if (person.is_child && person.guardian_name) { %> (guardian: <%= person.guardian_name %>)<% } %>.</p>
+
+  <% if (person.withdrawn_at) { %>
+    <div class="alert alert-info">Consent was already withdrawn on <%= fmtDate(person.withdrawn_at) %>. Nothing more to do.</div>
+    <p><a class="button button-outline" href="<%= back %>">Back</a></p>
+  <% } else { %>
+    <div class="alert alert-warning" role="note">
+      <%- icon('alert') %>
+      <div>
+        <strong>What happens when you withdraw consent</strong>
+        <ul>
+          <li><%= photoCount %> photo<%= photoCount === 1 ? '' : 's' %> showing <%= person.full_name %> will stop appearing on the public site straight away.</li>
+          <li><%= storyCount %> stor<%= storyCount === 1 ? 'y' : 'ies' %> built from the same field entry will be hidden straight away.</li>
+          <li>The record is kept, with your name and the date, in the audit log. This cannot be undone here.</li>
+        </ul>
+      </div>
+    </div>
+    <form method="post" action="/admin/stories/people/<%= person.id %>/withdraw" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="back" value="<%= back %>">
+      <div class="field">
+        <label for="reason">Reason <span class="opt">(optional)</span></label>
+        <textarea id="reason" name="reason" rows="3" maxlength="1000" aria-describedby="reason-hint"></textarea>
+        <span class="hint" id="reason-hint">For example: asked in person, or asked by a guardian. Do not record anything sensitive.</span>
+      </div>
+      <div class="button-row">
+        <a class="button button-outline" href="<%= back %>">Cancel</a>
+        <button class="button button-danger" type="submit">Withdraw consent for <%= person.full_name %></button>
+      </div>
+    </form>
+  <% } %>
+</div>
+<%- include('../partials/bottom') %>

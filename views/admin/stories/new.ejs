@@ -1,0 +1,30 @@
+<%# Create a story from an approved Story field entry. Locals: entry, people, defs, data, errors, photos. %>
+<%- include('../partials/top') %>
+<p class="crumbs"><a href="/admin/stories">Stories and consent</a> / New story</p>
+<div class="page-head">
+  <div>
+    <h1>New story</h1>
+    <p>From the <%= entry.project_name %> entry of <%= fmtDate(entry.entry_date) %> (<%= entry.pillar_name %>). Nothing is public until you publish.</p>
+  </div>
+</div>
+
+<%- include('../site/_errors') %>
+
+<div class="cols cols-main-rail">
+  <form class="card" method="post" action="/admin/stories?entry=<%= entry.id %>&amp;_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate data-once>
+    <%- include('../site/_fields') %>
+    <div class="button-row">
+      <button class="button" type="submit">Create draft</button>
+      <a class="button button-outline" href="/admin/stories">Cancel</a>
+    </div>
+  </form>
+  <div class="stack">
+    <section class="card">
+      <h2>From the field</h2>
+      <p class="small muted">Recorded by <%= entry.recorded_by_name %>. This is the raw story; rewrite it for the public.</p>
+      <p class="note source-note"><%= entry.note %></p>
+    </section>
+    <%- include('_people', { canWithdraw: false, back: '/admin/stories' }) %>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

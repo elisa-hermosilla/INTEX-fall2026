@@ -1,1 +1,121 @@
 # INTEX-fall2026
+
+Web app for Solomon Rise & Care Association (SRCA). One Express app serves three things:
+
+- the **public site** for donors and partners (`/`)
+- the **admin site** for SRCA staff (`/admin`)
+- the **field app**, an offline-first installable web app for field staff (`/app/`)
+
+BYU INTEX, Fall 2026. This is the first full draft. See [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) for what is finished, what is not, and what the team still needs to decide.
+
+## Stack
+
+Node.js 24, Express 5, server-rendered EJS, plain CSS, vanilla browser JavaScript, Knex with the `pg` driver, PostgreSQL (Supabase for development, Amazon RDS for production). No front-end framework and no build step.
+
+## Getting started
+
+1. Install Node.js 24.
+2. Install packages:
+   ```
+   npm install
+   ```
+3. Copy `.env.example` to `.env` and fill it in. Ask a teammate for the database connection string. Never commit `.env`.
+4. Check that you can reach the database:
+   ```
+   npm run db:check
+   ```
+5. Apply any new database changes:
+   ```
+   npm run migrate
+   ```
+6. Start the app:
+   ```
+   npm run dev
+   ```
+   Open http://localhost:3000. The health check is at http://localhost:3000/health.
+
+## Test accounts
+
+`npm run db:seed` creates one account per role. The password for all of them is `SrcaDemo-2026`.
+
+| Role | Email | Signs in to |
+| --- | --- | --- |
+| Admin | admin.demo@example.org | Admin site (`/admin`) |
+| Editor | editor.demo@example.org | Admin site |
+| Viewer | viewer.demo@example.org | Admin site (read only) |
+| Field staff | field.demo@example.org | Field app (`/app/`), English |
+| Field staff | field2.demo@example.org | Field app, Pijin |
+
+Sign-in asks for a 6-digit code sent by email. With `EMAIL_MODE=dev` nothing is really sent: the code is printed in the terminal running the app (and saved in the `crm.email_message` table). Tick "Trust this device for 30 days" to skip the code next time.
+
+The baseline SQL script also creates `admin@example.org` with the temporary password `ChangeMe-SRandC-2026`. Change or deactivate it before any real use.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the app and restarts it when a server file changes |
+| `npm start` | Starts the app (used in production) |
+| `npm run db:check` | Read-only: lists tables and views per schema and a few row counts |
+| `npm run migrate` | Applies Knex migrations in `src/db/migrations/` |
+| `npm run migrate:make -- name` | Creates a new migration file |
+| `npm run db:seed` | **Clears demo data and rebuilds it** (projects, entries, photos, contacts, inquiries, stories, university board). Keeps staff accounts, lookups, the audit log |
+| `npm run db:setup` | **Wipes and rebuilds the whole database** from `db/srandc_database.sql`. Run `npm run migrate` and `npm run db:seed` afterwards |
+| `npm run test:field-sync` | Acceptance test: 10 entries with photos recorded offline, then synced (needs Chrome) |
+| `node tests/edit-conflict.test.js` | Acceptance test: a change request that conflicts with a reviewer's edit |
+| `node tests/page-weight.js` | Measures first-load size of the field app and public pages against the 1 MB budget |
+| `npm run ai:accuracy` | Runs AI triage on the seeded inquiries and writes `docs/ai-accuracy-results.md` |
+| `npm run brand:placeholders` | Regenerates the placeholder logo and app icons in `public/brand/` |
+
+`db:seed` and `db:setup` change data everyone on the shared development database sees. Tell the team before running them. Both refuse to run when `NODE_ENV=production`.
+
+## Settings
+
+Every setting is an environment variable, documented in [.env.example](.env.example) and read only in `src/config.js`. The three switches that matter most:
+
+| Variable | Development | Production |
+| --- | --- | --- |
+| `EMAIL_MODE` | `dev`: save to the database and print to the terminal | `ses`: send through Amazon SES |
+| `STORAGE_MODE` | `disk`: files in `./storage` | `s3`: files in the `S3_BUCKET` bucket |
+| `AI_MODE` | `mock`: built-in fake answers, no key needed | `claude`: the Claude API (`ANTHROPIC_API_KEY`) |
+
+Switching any of them is a configuration change only; no code changes.
+
+## Folder layout
+
+```
+db/srandc_database.sql   Baseline SQL script that creates the database
+src/server.js            Starts the HTTP server
+src/app.js               Express configuration and route mounting
+src/config.js            Reads environment variables (the only file that does)
+src/routes/public/       Public site pages and forms
+src/routes/admin/        Admin site (dashboard, inquiries, field review, site management, ...)
+src/routes/app/          Field app shell, service worker and sync API
+src/routes/auth.js       Sign-in, emailed codes, invites
+src/routes/media.js      Serves every photo and document, checking consent each time
+src/middleware/          Sessions, sign-in and role checks, CSRF, rate limits, security headers
+src/services/            Shared logic (entries, inquiries, consent, audit log, charts, Markdown, images)
+src/storage/ src/email/ src/ai/   The three swappable modules (disk or S3, dev or SES, mock or Claude)
+src/db/                  Knex config, migrations, seed, setup and check scripts
+src/admin/data-tables.js Config that generates the Manage data screens
+views/                   EJS templates (public/, admin/, app/, auth/, partials/)
+public/                  Static files: css/, js/, brand/ (logo and icons), app/ (field app), vendor/leaflet/
+tests/                   Playwright acceptance tests and measuring scripts
+docs/                    Handoff documents (drafts) and the build report
+```
+
+## Database
+
+`db/srandc_database.sql` creates six schemas (`core`, `field`, `crm`, `cms`, `uni`, `report`). Table names are unique across schemas and the Knex `searchPath` lists every schema, so queries use bare table names such as `knex('contact')`.
+
+The SQL script is the baseline. Every later change is a Knex migration in `src/db/migrations/`. The changes made after the ERD was drawn are described in [docs/technical-guide.md](docs/technical-guide.md) so the ERD can be updated.
+
+Public numbers are never typed in. They come from the read-only views in the `report` schema, which only count field entries a reviewer approved.
+
+## Logo and brand
+
+The logo is a placeholder. To swap in the real one, replace the files in `public/brand/` (same file names). Colors live in `public/css/tokens.css`.
+
+## Documents
+
+Drafts for the client handoff are in [docs/](docs/): admin guide, field app guide, technical guide, runbook, threat model, AI services, running costs, build vs buy, privacy policy and AI disclosure. Each is marked as a draft and lists what the team still needs to fill in.

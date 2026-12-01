@@ -1,0 +1,42 @@
+<%#
+  Public site header. Locals: active ('home' | 'about' | 'get-involved' | 'info').
+  The dropdowns open on hover and keyboard focus with CSS alone; site.js adds
+  the toggle buttons' click, Enter/Space and Escape behavior. Clicking a top
+  label goes to that page.
+%>
+<% const active = locals.active || ''; %>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="/" aria-label="Solomon Rise &amp; Care Association, home">
+      <%- include('logo', { sub: 'Association' }) %>
+    </a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/" <% if (active === 'home') { %>aria-current="page"<% } %>>Home</a></li>
+        <li><a href="/about" <% if (active === 'about') { %>aria-current="page"<% } %>>About</a></li>
+        <li class="has-menu">
+          <a href="/get-involved" <% if (active === 'get-involved') { %>aria-current="page"<% } %>>Get involved</a>
+          <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="menu-get-involved" aria-label="Get involved menu"><%- icon('chevron-down', { size: 16 }) %></button>
+          <ul class="submenu" id="menu-get-involved">
+            <li><a href="/get-involved?type=donor#inquiry-form">Donations</a></li>
+            <li><a href="/get-involved?type=business#inquiry-form">Partners</a></li>
+            <li><a href="/get-involved#university-projects">University projects</a></li>
+          </ul>
+        </li>
+        <li class="has-menu">
+          <a href="/info" <% if (active === 'info') { %>aria-current="page"<% } %>>Info</a>
+          <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="menu-info" aria-label="Info menu"><%- icon('chevron-down', { size: 16 }) %></button>
+          <ul class="submenu" id="menu-info">
+            <li><a href="/info#impact-map">Impact map</a></li>
+            <li><a href="/info#key-results">Key results</a></li>
+            <li><a href="/info#stories">Stories</a></li>
+            <li><a href="/info#our-businesses">Our businesses</a></li>
+            <li><a href="/info#accountability">Accountability</a></li>
+          </ul>
+        </li>
+        <li><a class="button button-cta" href="/get-involved?type=donor#inquiry-form">Donate</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>

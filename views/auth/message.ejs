@@ -1,0 +1,12 @@
+<%# A short confirmation in the sign-in layout. Locals: heading, message, linkHref, linkText. %>
+<%- include('../partials/head', { title: heading, noindex: true, styles: ['/css/admin.css'] }) %>
+<main class="auth-page">
+  <div class="card auth-card">
+    <a class="auth-brand" href="/"><%- include('../partials/logo', { name: 'SRCA', sub: 'Staff only' }) %></a>
+    <h1><%= heading %></h1>
+    <p><%= message %></p>
+    <p><a class="button button-block" href="<%= linkHref %>"><%= linkText %></a></p>
+  </div>
+</main>
+</body>
+</html>

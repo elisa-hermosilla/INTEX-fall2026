@@ -1,0 +1,32 @@
+<%# Confirm step before an update goes out. Locals: update, recipients. %>
+<%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
+<p class="crumbs"><a href="/admin/updates">Donor updates</a> / <a href="/admin/updates/<%= update.id %>"><%= update.title %></a> / Send</p>
+<div class="page-head">
+  <div>
+    <h1>Send to subscribers</h1>
+    <p><%= update.title %></p>
+  </div>
+</div>
+
+<div class="card form-narrow">
+  <% if (recipients.length === 0) { %>
+    <div class="alert alert-warning" role="status">Nobody is opted in to updates right now, so there is no one to send this to.</div>
+    <a class="button button-outline" href="/admin/updates/<%= update.id %>">Back to the update</a>
+  <% } else { %>
+    <p><strong>This will email <%= recipients.length %> <%= recipients.length === 1 ? 'person' : 'people' %>.</strong> It cannot be undone. Each email has that person's own unsubscribe link.</p>
+    <details class="field">
+      <summary>See who will receive it</summary>
+      <ul>
+        <% recipients.forEach(function (c) { %><li><%= c.first_name %> <%= c.last_name %> &middot; <span class="muted"><%= c.email %></span></li><% }) %>
+      </ul>
+    </details>
+    <form method="post" action="/admin/updates/<%= update.id %>/send" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="button-row">
+        <button class="button" type="submit"><%- icon('send') %> Send to <%= recipients.length %> subscriber<%= recipients.length === 1 ? '' : 's' %></button>
+        <a class="button button-outline" href="/admin/updates/<%= update.id %>">Cancel</a>
+      </div>
+    </form>
+  <% } %>
+</div>
+<%- include('../partials/bottom') %>

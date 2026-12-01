@@ -1,0 +1,94 @@
+<%#
+  Reviewer edit of an entry before approving. The location can be typed, or
+  picked on a map when JavaScript is available (the map is an enhancement).
+%>
+<%- include('../partials/top', { styles: ['/vendor/leaflet/leaflet.css'] }) %>
+<%
+  const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : '';
+  const uses = (field) => ({ visit: ['people_served'], people_served: ['people_served'], business_metrics: ['employees', 'hours', 'monthly_revenue'], story: [] }[entry.entry_type] || []).includes(field);
+  const val = (name) => values[name] === null || values[name] === undefined ? '' : values[name];
+%>
+<p class="crumbs"><a href="/admin/entries">Field entries</a> / <a href="/admin/entries/<%= entry.id %>"><%= entry.project_name %></a> / Edit</p>
+<div class="page-head">
+  <div>
+    <h1>Edit entry</h1>
+    <p><%= entry.entry_type_label %> recorded by <%= entry.recorded_by_name %>. Every change is saved in the audit log with the old and new values.</p>
+  </div>
+</div>
+
+<% if (Object.keys(errors).length) { %>
+  <div class="error-summary" role="alert">
+    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
+    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
+  </div>
+<% } %>
+
+<form class="card" method="post" action="/admin/entries/<%= entry.id %>/edit" novalidate data-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field <%= errors.project_id ? 'has-error' : '' %>">
+      <label for="project_id">Project or business</label>
+      <select id="project_id" name="project_id">
+        <% projects.forEach(function (p) { %><option value="<%= p.id %>" <%= String(val('project_id')) === String(p.id) ? 'selected' : '' %>><%= p.name %></option><% }) %>
+      </select>
+      <%- err('project_id') %><%- err('entry_type') %>
+    </div>
+    <div class="field <%= errors.entry_date ? 'has-error' : '' %>">
+      <label for="entry_date">Date</label>
+      <input type="date" id="entry_date" name="entry_date" value="<%= val('entry_date') %>">
+      <%- err('entry_date') %>
+    </div>
+    <% if (uses('people_served')) { %>
+      <div class="field <%= errors.people_served ? 'has-error' : '' %>">
+        <label for="people_served">People served</label>
+        <input type="number" id="people_served" name="people_served" min="0" step="1" value="<%= val('people_served') %>">
+        <%- err('people_served') %>
+      </div>
+    <% } %>
+    <% if (uses('employees')) { %>
+      <div class="field <%= errors.employees ? 'has-error' : '' %>">
+        <label for="employees">Employees</label>
+        <input type="number" id="employees" name="employees" min="0" step="1" value="<%= val('employees') %>">
+        <%- err('employees') %>
+      </div>
+      <div class="field <%= errors.hours ? 'has-error' : '' %>">
+        <label for="hours">Hours worked</label>
+        <input type="number" id="hours" name="hours" min="0" step="0.5" value="<%= val('hours') %>">
+        <%- err('hours') %>
+      </div>
+      <div class="field <%= errors.monthly_revenue ? 'has-error' : '' %>">
+        <label for="monthly_revenue">Monthly revenue (SBD)</label>
+        <input type="number" id="monthly_revenue" name="monthly_revenue" min="0" step="0.01" value="<%= val('monthly_revenue') %>">
+        <%- err('monthly_revenue') %>
+      </div>
+    <% } %>
+    <div class="field full <%= errors.note ? 'has-error' : '' %>">
+      <label for="note"><%= entry.entry_type === 'story' ? 'Story' : 'Note' %></label>
+      <textarea id="note" name="note" rows="5" maxlength="5000"><%= val('note') %></textarea>
+      <%- err('note') %>
+    </div>
+  </div>
+
+  <fieldset class="field <%= errors.location ? 'has-error' : '' %>">
+    <legend>Location</legend>
+    <p class="hint" id="location-hint">Click the map to set or correct where this happened, or type the coordinates. Leave both empty for no location.</p>
+    <div id="location-map" class="map-picker" data-lat="<%= val('latitude') %>" data-lng="<%= val('longitude') %>" hidden></div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="latitude">Latitude</label>
+        <input type="text" inputmode="decimal" id="latitude" name="latitude" value="<%= val('latitude') %>" aria-describedby="location-hint">
+      </div>
+      <div class="field">
+        <label for="longitude">Longitude</label>
+        <input type="text" inputmode="decimal" id="longitude" name="longitude" value="<%= val('longitude') %>" aria-describedby="location-hint">
+      </div>
+    </div>
+    <%- err('location') %>
+  </fieldset>
+
+  <div class="button-row">
+    <button class="button" type="submit">Save changes</button>
+    <a class="button button-outline" href="/admin/entries/<%= entry.id %>">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/bottom', { scripts: ['/vendor/leaflet/leaflet.js', '/js/admin-entries.js'] }) %>

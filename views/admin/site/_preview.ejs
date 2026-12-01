@@ -1,0 +1,42 @@
+<%#
+  A simple preview of the values being edited, shown the way the public site
+  presents them: headings in the serif face, Markdown rendered by the same
+  server code the public pages use, photos at their real crop.
+  Locals: defs, data, md (Markdown renderer), record, draft.
+%>
+<div class="site-preview">
+  <div class="preview-chrome" aria-hidden="true">
+    <img src="/brand/icon.svg" alt="" width="24" height="24"> <span>Solomon Rise &amp; Care</span>
+    <span class="preview-nav">Home &middot; About &middot; Get involved &middot; Info</span>
+  </div>
+  <% defs.forEach(function (def) {
+       const value = data[def.name];
+       if (def.type === 'checkbox') return; %>
+    <div class="preview-block">
+      <p class="preview-label"><%= def.label %></p>
+      <% if (def.type === 'photo') { %>
+        <% if (value && value.photo_id) { %>
+          <img class="photo" src="/media/<%= value.photo_id %>/800" alt="<%= value.alt %>" width="800" height="600" loading="lazy">
+        <% } else { %>
+          <div class="photo-placeholder"><%- icon('image') %> No photo chosen</div>
+        <% } %>
+      <% } else if (def.type === 'list') { %>
+        <% if ((value || []).length) { %>
+          <ul class="check-list"><% value.forEach(function (line) { %><li><%- icon('check') %> <span><%= line %></span></li><% }) %></ul>
+        <% } else { %><p class="muted">Nothing yet.</p><% } %>
+      <% } else if (def.type === 'markdown') { %>
+        <% if (value) { %><div class="prose"><%- md(value) %></div><% } else { %><p class="muted">Nothing yet.</p><% } %>
+      <% } else if (def.display === 'heading') { %>
+        <p class="preview-heading"><%= value %></p>
+      <% } else { %>
+        <p><%= value || '' %><% if (!value) { %><span class="muted">Nothing yet.</span><% } %></p>
+      <% } %>
+    </div>
+  <% }) %>
+  <% if (record.isHome) { %>
+    <div class="preview-stats" aria-hidden="true">
+      <span><b>[000]</b> People served</span><span><b>[00]</b> Projects</span><span><b>[00]</b> Businesses</span>
+    </div>
+    <p class="small muted">Headline results are calculated from approved field entries and cannot be typed here.</p>
+  <% } %>
+</div>

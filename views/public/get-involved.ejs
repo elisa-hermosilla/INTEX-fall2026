@@ -1,0 +1,86 @@
+<%# Get involved: three paths, the university project board and the inquiry form, on one page. %>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
+<%- include('../partials/public-header', { active: 'get-involved' }) %>
+<main id="main">
+  <section class="band band-intro">
+    <div class="container">
+      <h1 class="page-title">Get involved</h1>
+      <p class="lead"><%= page.intro.text %></p>
+    </div>
+  </section>
+
+  <nav class="section-links" aria-label="Sections on this page">
+    <div class="container">
+      <ul>
+        <li><a href="#paths">Ways to help</a></li>
+        <li><a href="#university-projects">University projects</a></li>
+        <li><a href="#inquiry-form">Inquiry form</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <section class="band" id="paths" aria-labelledby="paths-title">
+    <div class="container">
+      <h2 id="paths-title">Ways to help</h2>
+      <%# Each button reloads this page with the inquiry type chosen, so the
+          form below is pre-filled even with JavaScript turned off. %>
+      <div class="grid grid-3">
+        <article class="card" id="donors">
+          <span class="icon-tile"><%- icon('users', { size: 24 }) %></span>
+          <h3 class="card-title">Donors</h3>
+          <p>Give once or regularly and follow the results your gift supports.</p>
+          <p><a class="button button-cta" href="/get-involved?type=donor#inquiry-form">Donate</a></p>
+          <p class="small muted">We do not take payments on this site. Tell us what you would like to give and a named person will reply with how.</p>
+        </article>
+        <article class="card" id="universities">
+          <span class="icon-tile"><%- icon('graduation-cap', { size: 24 }) %></span>
+          <h3 class="card-title">Universities</h3>
+          <p>Bring a student team to an open problem on the university project board.</p>
+          <p><a class="button" href="#university-projects">See open projects</a></p>
+          <p class="small"><a href="/get-involved?type=university#inquiry-form">Or send a university inquiry</a></p>
+        </article>
+        <article class="card" id="businesses">
+          <span class="icon-tile"><%- icon('briefcase', { size: 24 }) %></span>
+          <h3 class="card-title">Businesses and NGOs</h3>
+          <p>Offer mentoring, expertise, in-kind support, or a partnership idea.</p>
+          <p><a class="button" href="/get-involved?type=business#inquiry-form">Propose a partnership</a></p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-surface" id="university-projects" aria-labelledby="uni-title">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2 id="uni-title">University project board</h2>
+          <p>Open problems for student teams. Teams apply, reviewers score each application against a rubric, and approved teams report progress at each funded milestone.</p>
+        </div>
+      </div>
+      <% if (problems.length === 0) { %>
+        <p class="muted">There are no open problems right now. <a href="/get-involved?type=university#inquiry-form">Send a university inquiry</a> and we will tell you when one opens.</p>
+      <% } %>
+      <div class="grid grid-3">
+        <% problems.forEach(function (p) { %>
+          <article class="card card-flat">
+            <div class="row row-between">
+              <h3><%= p.title %></h3>
+              <span class="pill pill-new">Open</span>
+            </div>
+            <p class="small muted">
+              <%= p.pillar_name %><% if (p.skills_needed) { %> &middot; <%= p.skills_needed %><% } %> &middot; Funding released at milestones
+            </p>
+            <p><a href="/university-projects/<%= p.id %>">Apply with your team<span class="visually-hidden">: <%= p.title %></span></a></p>
+          </article>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="inquiry-form">
+    <div class="container">
+      <%- include('partials/inquiry-form', { options: options, values: values, errors: errors, sourcePage: sourcePage, headingTag: 'h2' }) %>
+    </div>
+  </section>
+</main>
+<%- include('../partials/public-footer') %>

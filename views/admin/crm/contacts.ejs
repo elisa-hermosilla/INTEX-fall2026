@@ -1,0 +1,77 @@
+<%# Every contact (one per email address), whether they came from a form or were added by staff. %>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<% const nm = (r) => `${r.first_name} ${r.last_name}`.replace(/ -$/, ''); %>
+<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / Contacts</p>
+<div class="page-head">
+  <div>
+    <h1>Contacts</h1>
+    <p>One record per person, matched by email so repeat submitters stay together.</p>
+  </div>
+  <div class="button-row">
+    <% if (user.can.can_export) { %>
+      <a class="button button-outline" href="/admin/inquiries/export.csv<%= qs(params) %>"><%- icon('upload') %> Export CSV</a>
+    <% } %>
+    <% if (user.can.can_edit_crm) { %>
+      <a class="button" href="/admin/contacts/new"><%- icon('plus') %> Add contact</a>
+    <% } %>
+  </div>
+</div>
+
+<form class="card filters filters-contacts" method="get" action="/admin/contacts">
+  <input type="hidden" name="f" value="1">
+  <div class="field">
+    <label for="q">Search</label>
+    <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Name, email or organization">
+  </div>
+  <div class="field">
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      <option value="">All statuses</option>
+      <% options.statuses.forEach(function (s) { %><option value="<%= s.id %>" <%= filters.status === s.id ? 'selected' : '' %>><%= s.label %></option><% }) %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="owner">Owner</label>
+    <select id="owner" name="owner">
+      <option value="">Anyone</option>
+      <option value="me" <%= filters.owner === 'me' ? 'selected' : '' %>>Assigned to me</option>
+      <option value="unassigned" <%= filters.owner === 'unassigned' ? 'selected' : '' %>>Unassigned</option>
+      <% options.owners.forEach(function (o) { %><option value="<%= o.id %>" <%= filters.owner === String(o.id) ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %></option><% }) %>
+    </select>
+  </div>
+  <div class="full row">
+    <label class="check"><input type="checkbox" name="archived" value="1" <%= filters.archived ? 'checked' : '' %>> Show archived and erased contacts</label>
+    <span class="grow"></span>
+    <a href="/admin/contacts">Clear filters</a>
+    <button class="button" type="submit">Apply filters</button>
+  </div>
+</form>
+
+<div class="table-wrap" role="region" aria-label="Contacts" tabindex="0">
+  <table>
+    <thead>
+      <tr><th>Contact</th><th>Organization</th><th>Status</th><th>Owner</th><th class="num">Inquiries</th><th>Latest inquiry</th><th><span class="visually-hidden">Actions</span></th></tr>
+    </thead>
+    <tbody>
+      <% if (list.rows.length === 0) { %>
+        <tr><td colspan="7">No contacts match these filters. <a href="/admin/contacts">Clear filters</a></td></tr>
+      <% } %>
+      <% list.rows.forEach(function (c) { %>
+        <tr>
+          <td><a href="/admin/contacts/<%= c.id %>"><strong><%= nm(c) %></strong></a><br><span class="small muted"><%= c.erased_at ? '' : c.email %></span></td>
+          <td><%= c.organization || 'Individual' %><% if (c.job_title) { %><br><span class="small muted"><%= c.job_title %></span><% } %></td>
+          <td>
+            <span class="pill <%= pillClass(c.status_code) %>"><%= c.status_label %></span>
+            <% if (c.erased_at) { %> <span class="pill pill-closed">Erased</span><% } else if (c.archived_at) { %> <span class="pill pill-closed">Archived</span><% } %>
+          </td>
+          <td><%= c.owner_first ? `${c.owner_first} ${c.owner_last}` : 'Unassigned' %></td>
+          <td class="num"><%= c.inquiry_count %></td>
+          <td class="nowrap"><%= c.latest_inquiry_at ? fmtDate(c.latest_inquiry_at) : 'None' %></td>
+          <td><a class="button button-outline button-small" href="/admin/contacts/<%= c.id %>">Open<span class="visually-hidden"> <%= nm(c) %></span></a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<%- include('partials/pagination', { list: list, params: params, base: '/admin/contacts', noun: 'contacts' }) %>
+<%- include('../partials/bottom') %>

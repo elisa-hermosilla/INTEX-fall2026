@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Secrets and local config (copy .env.example to .env)
+.env
+.env.*
+!.env.example
+
+# Team planning material: kept local, not part of the app
+project-instructions/
+
+# Logs and OS/editor noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Local file storage (disk mode)
+storage/
+
+# Test output
+test-results/

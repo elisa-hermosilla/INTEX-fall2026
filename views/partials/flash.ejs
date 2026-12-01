@@ -1,0 +1,4 @@
+<%# One-time message shown after a redirect (set with req.flash). role=status announces it without moving focus. %>
+<% if (flash) { %>
+  <div class="alert alert-<%= flash.type %>" role="status"><%= flash.message %></div>
+<% } %>

@@ -1,0 +1,35 @@
+<%#
+  Notes on a contact, newest first, with the add form.
+  Locals: contact, notes, back (page to return to after a write).
+  A note with no author is a System note (for example "Auto-reply sent").
+%>
+<section class="card" id="notes">
+  <h2>Notes</h2>
+  <% if (notes.length === 0) { %><p class="muted">No notes yet.</p><% } %>
+  <% notes.forEach(function (n) { %>
+    <article class="note">
+      <header class="row row-between">
+        <span><strong><%= n.author_user_id ? `${n.first_name} ${n.last_name}` : 'System' %></strong> &middot; <%= fmtDateTime(n.created_at) %></span>
+        <% if (user.can.can_edit_crm && (user.isAdmin || n.author_user_id === user.id)) { %>
+          <form class="inline-form" method="post" action="/admin/contacts/<%= contact.id %>/notes/<%= n.id %>/delete" data-confirm="Delete this note? This cannot be undone.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="back" value="<%= back %>">
+            <button class="link-button" type="submit">Delete<span class="visually-hidden"> note from <%= fmtDateTime(n.created_at) %></span></button>
+          </form>
+        <% } %>
+      </header>
+      <div class="note-body"><%= n.body %></div>
+    </article>
+  <% }) %>
+  <% if (user.can.can_edit_crm) { %>
+    <form method="post" action="/admin/contacts/<%= contact.id %>/notes" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="back" value="<%= back %>">
+      <div class="field">
+        <label for="note-body">Add a note</label>
+        <textarea id="note-body" name="body" rows="3" maxlength="5000" required></textarea>
+      </div>
+      <button class="button button-outline" type="submit">Add note</button>
+    </form>
+  <% } %>
+</section>

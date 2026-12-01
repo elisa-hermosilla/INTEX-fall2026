@@ -1,0 +1,36 @@
+<%- include('../partials/head', { title: 'Check your email', noindex: true, styles: ['/css/admin.css'] }) %>
+<main class="auth-page">
+  <div class="card auth-card">
+    <a class="auth-brand" href="/"><%- include('../partials/logo', { name: 'SRCA', sub: 'Staff only' }) %></a>
+    <p class="eyebrow">Step 2 of 2</p>
+    <h1>Check your email</h1>
+    <p>We emailed a 6-digit code to <strong><%= maskedEmail %></strong>. It expires in 10 minutes.</p>
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert"><%= error %></div>
+    <% } else if (notice) { %>
+      <div class="alert alert-success" role="status"><%= notice %></div>
+    <% } %>
+    <form method="post" action="/sign-in/verify" novalidate>
+      <div class="field">
+        <label for="code">6-digit code</label>
+        <%# One field (not six boxes) so paste, autofill and screen readers all work. %>
+        <input class="code-input" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required autofocus>
+      </div>
+      <label class="check"><input type="checkbox" name="trust" value="yes"> Trust this device for 30 days</label>
+      <button class="button button-block" type="submit">Verify and sign in</button>
+    </form>
+    <form method="post" action="/sign-in/resend">
+      <p class="hint">
+        Did not get it?
+        <% if (wait > 0) { %>
+          You can send a new code in <%= wait %> seconds. <a href="/sign-in/verify">Refresh</a>
+        <% } else { %>
+          <button class="link-button" type="submit">Resend code</button>
+        <% } %>
+      </p>
+    </form>
+    <p class="hint"><a href="/sign-in">Start again</a></p>
+  </div>
+</main>
+</body>
+</html>

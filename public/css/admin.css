@@ -1,0 +1,633 @@
+/* Admin site layout: teal sidebar on desktop, a compact top menu on phones.
+   Also used by the sign-in pages. */
+
+.staff-layout h1,
+.auth-page h1 {
+  font-size: clamp(2.15rem, 4vw, 3.2rem);
+  margin-bottom: var(--space-2);
+}
+
+.staff-layout h2 {
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-bottom: var(--space-3);
+}
+
+.staff-layout {
+  min-height: 100vh;
+}
+
+/* ---------------------------------------------------------------- sidebar */
+.sidebar {
+  background: var(--accent-band);
+  color: var(--accent-text);
+  padding: var(--space-3) var(--space-4);
+}
+
+.sidebar a {
+  color: var(--accent-text);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.sidebar-brand small {
+  display: block;
+  font-weight: 500;
+  color: var(--on-accent-muted);
+}
+
+.sidebar-brand .brand-text small {
+  font-size: 0.8rem;
+}
+
+.sidebar summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.sidebar summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-menu-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-3);
+}
+
+.sidebar nav ul {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+}
+
+.sidebar nav a:hover,
+.sidebar nav a[aria-current='page'] {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.sidebar .badge {
+  margin-left: auto;
+  background: var(--surface);
+  color: var(--accent-dark);
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.sidebar-group {
+  margin: var(--space-4) 0 0;
+  padding: 0 var(--space-3);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-accent-muted);
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 0.9rem;
+}
+
+.sidebar-user .link-button {
+  color: var(--accent-text);
+}
+
+.initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+  font-weight: 800;
+}
+
+.staff-main {
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  min-width: 0;
+}
+
+@media (min-width: 960px) {
+  .staff-layout {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-5) var(--space-3);
+  }
+
+  /* The menu is always open on desktop, so the toggle label is hidden. */
+  .sidebar details {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .sidebar summary {
+    cursor: default;
+    pointer-events: none;
+    padding: 0 var(--space-2);
+  }
+
+  .sidebar-menu-label {
+    display: none;
+  }
+
+  .sidebar-user {
+    margin-top: auto;
+  }
+
+  .staff-main {
+    padding: var(--space-6) var(--space-6) var(--space-7);
+  }
+}
+
+/* ---------------------------------------------------------------- page parts */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.page-head p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.crumbs {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  margin-bottom: var(--space-2);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+@media (min-width: 900px) {
+  .stat-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  color: var(--ink);
+  text-decoration: none;
+  display: block;
+}
+
+.stat b {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.stat .figure {
+  display: block;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat .figure-danger {
+  color: var(--danger);
+}
+
+.stat small {
+  color: var(--ink-muted);
+}
+
+.filters {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.filters .field {
+  margin: 0;
+}
+
+@media (min-width: 720px) {
+  .filters {
+    grid-template-columns: 2fr repeat(4, 1fr);
+    align-items: end;
+  }
+
+  .filters .full {
+    grid-column: 1 / -1;
+  }
+}
+
+.cols {
+  display: grid;
+  gap: var(--space-5);
+  /* One column that can shrink, so a wide table scrolls inside its own
+     region instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cols > *,
+.stack > * {
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .cols-main-rail {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .cols-list-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    align-items: start;
+  }
+
+  .cols-2 {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .cols-3 {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.dl {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.dl dt {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.dl dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.kv-grid dt {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+}
+
+.kv-grid dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.note {
+  background: var(--canvas);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.note header {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  margin-bottom: var(--space-1);
+}
+
+.quote {
+  border-left: 4px solid var(--accent);
+  padding: var(--space-2) var(--space-4);
+  margin: var(--space-4) 0 0;
+  white-space: pre-line;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-control);
+  color: var(--accent-dark);
+  background: var(--surface);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.tabs a[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item-list > li {
+  border-bottom: 1px solid var(--border);
+}
+
+.item-list > li:last-child {
+  border-bottom: 0;
+}
+
+.item-list a.item {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 400;
+}
+
+.item-list a.item:hover,
+.item-list a.item[aria-current='true'] {
+  background: var(--accent-tint);
+}
+
+.item-list .item-title {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: 700;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+.stepper li::before {
+  content: '';
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--placeholder);
+  margin-bottom: var(--space-1);
+}
+
+.stepper li.done::before {
+  background: var(--accent);
+}
+
+.stepper li.current {
+  font-weight: 800;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-4);
+}
+
+.photo-grid figure {
+  margin: 0;
+}
+
+.photo-grid figcaption {
+  font-size: 0.875rem;
+  margin-top: var(--space-2);
+}
+
+.is-hidden-photo img {
+  opacity: 0.4;
+}
+
+.diff {
+  background: var(--highlight);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.ok {
+  color: var(--status-success-text);
+}
+
+.bad {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.overdue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--danger);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.inline-form {
+  display: inline;
+}
+
+/* Markdown editor */
+.md-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.md-preview {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  padding: var(--space-4);
+  margin-top: var(--space-2);
+  background: var(--surface);
+}
+
+.raw-number {
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 0 3px;
+}
+
+/* Native dialogs: fade and rise once, 200 ms (the one motion treatment). */
+dialog {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-dialog);
+  padding: var(--space-5);
+  width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-5));
+  overflow-y: auto;
+  color: var(--ink);
+  box-shadow: var(--shadow-overlay);
+}
+
+dialog[open] {
+  animation: dialog-in 200ms var(--ease);
+}
+
+dialog::backdrop {
+  background: rgba(14, 48, 56, 0.45);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ---------------------------------------------------------------- sign-in */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5) var(--space-4);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 800;
+  line-height: 1.2;
+  margin-bottom: var(--space-5);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.auth-brand small {
+  display: block;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.auth-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  max-width: 26rem;
+  margin-top: var(--space-5);
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.code-input {
+  font-size: 1.6rem;
+  letter-spacing: 0.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.button-block {
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------- map picker */
+.map-picker {
+  height: 320px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  margin-bottom: var(--space-4);
+  z-index: 0; /* keep Leaflet's layers under dialogs and menus */
+}
+
+.map-pin {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(14, 48, 56, 0.4);
+}
