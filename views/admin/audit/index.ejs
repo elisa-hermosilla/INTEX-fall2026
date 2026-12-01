@@ -1,64 +1,41 @@
 <%#
-  Audit log. Locals: rows, filters, users, tables, actions, total, page, pages, show().
-  Filters are an ordinary GET form, so a filtered view has its own address.
+  Audit Log. Locals: rows, filters, users, tables, actions, periods, total,
+  page, hasMore, show(), filtersOpen.
+  Search and filters are an ordinary GET form (the shared list header), so a
+  filtered view has its own address. More rows load as the reader scrolls;
+  the "Load more" link does the same job without JavaScript.
 %>
 <%- include('../partials/top') %>
-<% const link = (extra) => '/admin/audit' + qs(Object.assign({}, filters, extra)); %>
+<% const current = { q: filters.q, user: filters.user, table: filters.table, action: filters.action, days: filters.days }; %>
 <div class="page-head">
   <div>
-    <h1>Audit log</h1>
+    <h1>Audit Log</h1>
     <p>Every create, edit, archive, publish, export, erase and sign-in. This record cannot be changed.</p>
   </div>
 </div>
 
-<form class="card filters" method="get" action="/admin/audit" role="search" aria-label="Filter the audit log">
-  <div class="field">
-    <label for="user">User</label>
-    <select id="user" name="user">
-      <option value="">Anyone</option>
-      <option value="system" <%= filters.user === 'system' ? 'selected' : '' %>>System (no user)</option>
-      <% users.forEach(function (u) { %>
-        <option value="<%= u.id %>" <%= filters.user === u.id ? 'selected' : '' %>><%= u.first_name %> <%= u.last_name %></option>
-      <% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="table">Table</label>
-    <select id="table" name="table">
-      <option value="">All tables</option>
-      <% tables.forEach(function (t) { %><option value="<%= t %>" <%= filters.table === t ? 'selected' : '' %>><%= t %></option><% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="action">Action</label>
-    <select id="action" name="action">
-      <option value="">All actions</option>
-      <% actions.forEach(function (a) { %><option value="<%= a %>" <%= filters.action === a ? 'selected' : '' %>><%= a.replace(/_/g, ' ') %></option><% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="from">From</label>
-    <input type="date" id="from" name="from" value="<%= filters.from %>">
-  </div>
-  <div class="field">
-    <label for="to">To</label>
-    <input type="date" id="to" name="to" value="<%= filters.to %>">
-  </div>
-  <div class="full button-row">
-    <button class="button" type="submit">Apply filters</button>
-    <a href="/admin/audit">Clear</a>
-  </div>
-</form>
+<%- include('../partials/list-head', {
+  action: '/admin/audit',
+  q: filters.q,
+  searchLabel: 'Search what happened, who or which record',
+  filtersOpen: filtersOpen,
+  filters: [
+    { name: 'user', label: 'User', all: 'Anyone', value: filters.user, options: [{ value: 'system', label: 'System (no user)' }].concat(users.map(function (u) { return { value: u.id, label: u.first_name + ' ' + u.last_name }; })) },
+    { name: 'table', label: 'Table', all: 'All tables', value: filters.table, options: tables.map(function (t) { return { value: t, label: t }; }) },
+    { name: 'action', label: 'Action', all: 'All actions', value: filters.action, options: actions.map(function (a) { return { value: a, label: a.replace(/_/g, ' ') }; }) },
+    { name: 'days', label: 'Period', all: 'Any time', value: filters.days, options: periods },
+  ],
+}) %>
 
-<p class="muted"><%= total %> record<%= total === 1 ? '' : 's' %><%= pages > 1 ? ' · page ' + page + ' of ' + pages : '' %></p>
+<p class="muted"><%= total %> record<%= total === 1 ? '' : 's' %></p>
 
 <div class="table-wrap" role="region" aria-label="Audit log" tabindex="0">
   <table>
     <thead>
       <tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col">What happened</th></tr>
     </thead>
-    <tbody>
-      <% if (rows.length === 0) { %><tr><td colspan="5">Nothing matches these filters.</td></tr><% } %>
+    <tbody id="audit-rows">
+      <% if (rows.length === 0) { %><tr><td colspan="5">Nothing matches this search and these filters.</td></tr><% } %>
       <% rows.forEach(function (r) { %>
         <tr>
           <td class="nowrap"><%= fmtDateTime(r.created_at) %></td>
@@ -91,11 +68,7 @@
   </table>
 </div>
 
-<div class="pagination">
-  <span>Showing <%= rows.length %> of <%= total %></span>
-  <span class="button-row">
-    <% if (page > 1) { %><a class="button button-outline button-small" href="<%= link({ page: page - 1 }) %>">Previous</a><% } %>
-    <% if (page < pages) { %><a class="button button-outline button-small" href="<%= link({ page: page + 1 }) %>">Next</a><% } %>
-  </span>
-</div>
+<% if (hasMore) { %>
+  <a class="load-more" data-load-more="#audit-rows" href="/admin/audit<%= qs(Object.assign({}, current, { page: page + 1 })) %>">Load more</a>
+<% } %>
 <%- include('../partials/bottom') %>

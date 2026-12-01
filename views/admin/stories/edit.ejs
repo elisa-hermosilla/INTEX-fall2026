@@ -4,7 +4,7 @@
   entry, people, photosOfEntry, hiddenReasons, photos, md, canEdit, canWithdraw.
 %>
 <%- include('../partials/top') %>
-<p class="crumbs"><a href="/admin/stories">Stories and consent</a> / <%= story.title %></p>
+<a class="back-link" href="/admin/stories?tab=<%= story.archived_at ? 'archived' : story.published_at ? 'current' : 'unapproved' %>"><%- icon('arrow-left', { size: 16 }) %> Back to stories</a>
 <div class="page-head">
   <div>
     <h1><%= story.title %></h1>
@@ -12,7 +12,7 @@
   </div>
   <div class="button-row">
     <% if (story.archived_at) { %><span class="pill pill-closed">Archived</span>
-    <% } else if (!story.published_at) { %><span class="pill pill-pending">Draft, never published</span>
+    <% } else if (!story.published_at) { %><span class="pill pill-pending">Not published</span>
     <% } else if (story.is_public) { %><span class="pill pill-success">Published</span>
     <% } else { %><span class="pill pill-danger">Hidden from the public site</span><% } %>
     <% if (draft && story.published_at) { %><span class="pill pill-pending">Draft changes &middot; saved <%= fmtDateTime(draft.created_at) %></span><% } %>
@@ -101,7 +101,7 @@
           </figure>
         <% }) %>
       </div>
-      <p class="hint">Only photos that can be shown are offered as the story photo. <a href="/admin/stories?tab=photos">See why a photo is not public</a>.</p>
+      <p class="hint">Only photos that can be shown are offered as the story photo. <a href="/admin/stories/consent">See why a photo is not public</a>.</p>
     </section>
 
     <section class="card">

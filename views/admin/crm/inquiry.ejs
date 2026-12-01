@@ -14,7 +14,7 @@
   const position = order.indexOf(contact.status_code);
   const nextStatus = position >= 0 && position < order.length - 2 ? statuses[position + 1] : null; // never auto-suggest "Closed"
 %>
-<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / <%= inquiry.type_label %> inquiry received <%= fmtDate(inquiry.submitted_at) %></p>
+<a class="back-link" href="/admin/inquiries"><%- icon('arrow-left', { size: 16 }) %> Back to inquiries</a>
 <div class="page-head">
   <div>
     <h1><%= name %></h1>
@@ -76,8 +76,10 @@
       <h2>Inquiry</h2>
       <dl class="dl">
         <dt>Type</dt><dd><%= inquiry.type_label %></dd>
-        <dt>Pillars</dt><dd><%= pillars.join(', ') || 'None chosen' %></dd>
-        <dt>Support</dt><dd><%= support.join(', ') || 'None chosen' %></dd>
+        <dt>Received</dt><dd><%= fmtDateTime(inquiry.submitted_at) %></dd>
+        <%# The short "Ask a question" form has no pillar or support choices, so those rows only show when something was chosen. %>
+        <% if (inquiry.type_code !== 'question' || pillars.length) { %><dt>Pillars</dt><dd><%= pillars.join(', ') || 'None chosen' %></dd><% } %>
+        <% if (inquiry.type_code !== 'question' || support.length) { %><dt>Support</dt><dd><%= support.join(', ') || 'None chosen' %></dd><% } %>
         <% if (inquiry.academic_program) { %><dt>University program</dt><dd><%= inquiry.academic_program %></dd><% } %>
         <% if (inquiry.giving_range) { %><dt>Giving range</dt><dd><%= inquiry.giving_range %></dd><% } %>
         <% if (inquiry.likely_value) { %><dt>Likely value</dt><dd><%= inquiry.likely_value %></dd><% } %>
@@ -146,7 +148,7 @@
   <div class="stack">
     <section class="card">
       <h2>Contact</h2>
-      <p><a href="/admin/contacts/<%= contact.id %>"><strong><%= name %></strong></a></p>
+      <p><a href="/admin/contacts/<%= contact.id %>"><%= name %></a></p>
       <dl class="dl">
         <dt>Email</dt><dd><%= erased ? 'Erased' : contact.email %></dd>
         <dt>Phone</dt><dd><%= contact.phone || 'Not given' %></dd>
@@ -237,7 +239,7 @@
       <% } %>
       <ul class="plain-list">
         <% additional.forEach(function (a) { %>
-          <li><a href="/admin/contacts/<%= a.id %>"><strong><%= a.first_name %> <%= a.last_name %></strong></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
+          <li><a href="/admin/contacts/<%= a.id %>"><%= a.first_name %> <%= a.last_name %></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
         <% }) %>
       </ul>
       <% if (canEdit) { %>

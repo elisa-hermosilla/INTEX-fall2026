@@ -1,17 +1,18 @@
 <%#
-  Generic list for one Manage data table, with search, filters and paging.
+  Generic list for one Manage Data table. It uses the shared list header:
+  Active / Archived tabs, a search box and a Filters pop-up.
   Locals: cfg, columns, filterFields, options, labels, rows, total, page,
-  pages, showArchived, search, isArchived.
+  pages, showArchived, search, isArchived, filtersOpen.
 %>
 <%- include('../partials/top') %>
 <%
   // Keeps the current search and filters when moving between pages and tabs.
   const keep = { q: search };
   filterFields.forEach(function (f) { keep[f.name] = query[f.name]; });
-  const link = (extra) => '/admin/data/' + cfg.slug + qs(Object.assign({}, keep, showArchived ? { archived: 1 } : {}, extra));
+  const link = (extra) => '/admin/data/' + cfg.slug + qs(Object.assign({}, keep, showArchived ? { tab: 'archived' } : {}, extra));
   const archiveWord = cfg.archive === 'is_active' ? 'Deactivated' : 'Archived';
 %>
-<p class="crumbs"><a href="/admin/data">Manage data</a> / <%= cfg.title %></p>
+<a class="back-link" href="/admin/data"><%- icon('arrow-left') %> Back</a>
 <div class="page-head">
   <div>
     <h1><%= cfg.title %></h1>
@@ -22,37 +23,15 @@
   <% } %>
 </div>
 
-<% if (cfg.archive) { %>
-  <div class="tabs" role="navigation" aria-label="Show">
-    <a href="/admin/data/<%= cfg.slug %><%= qs(keep) %>" <% if (!showArchived) { %>aria-current="page"<% } %>>Active</a>
-    <a href="/admin/data/<%= cfg.slug %><%= qs(Object.assign({}, keep, { archived: 1 })) %>" <% if (showArchived) { %>aria-current="page"<% } %>><%= archiveWord %></a>
-  </div>
-<% } %>
-
-<% if (cfg.search.length || filterFields.length) { %>
-  <form class="data-filters" method="get" action="/admin/data/<%= cfg.slug %>" role="search" aria-label="Filter <%= cfg.title.toLowerCase() %>">
-    <% if (showArchived) { %><input type="hidden" name="archived" value="1"><% } %>
-    <% if (cfg.search.length) { %>
-      <div class="field">
-        <label for="q">Search</label>
-        <input type="search" id="q" name="q" value="<%= search %>">
-      </div>
-    <% } %>
-    <% filterFields.forEach(function (f) { %>
-      <div class="field">
-        <label for="filter-<%= f.name %>"><%= f.label %></label>
-        <select id="filter-<%= f.name %>" name="<%= f.name %>">
-          <option value="">All</option>
-          <% options[f.name].forEach(function (o) { %>
-            <option value="<%= o.value %>" <%= String(query[f.name] || '') === String(o.value) ? 'selected' : '' %>><%= o.label %></option>
-          <% }) %>
-        </select>
-      </div>
-    <% }) %>
-    <button class="button button-outline" type="submit">Apply</button>
-    <a href="/admin/data/<%= cfg.slug %><%= showArchived ? '?archived=1' : '' %>">Clear</a>
-  </form>
-<% } %>
+<%- include('../partials/list-head', {
+  action: '/admin/data/' + cfg.slug,
+  tabs: cfg.archive ? [{ key: 'active', label: 'Active' }, { key: 'archived', label: archiveWord }] : [],
+  tab: cfg.archive ? (showArchived ? 'archived' : 'active') : '',
+  q: search,
+  searchLabel: 'Search ' + cfg.title.toLowerCase(),
+  filtersOpen: filtersOpen,
+  filters: filterFields.map(function (f) { return { name: f.name, label: f.label, value: query[f.name] || '', options: options[f.name] }; }),
+}) %>
 
 <div class="table-wrap" role="region" aria-label="<%= cfg.title %>" tabindex="0">
   <table>

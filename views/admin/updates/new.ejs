@@ -1,9 +1,9 @@
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
 <% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
-<p class="crumbs"><a href="/admin/updates">Donor updates</a> / New update</p>
+<a class="back-link" href="/admin/updates"><%- icon('arrow-left', { size: 16 }) %> Back to newsletters</a>
 <div class="page-head">
   <div>
-    <h1>New donor update</h1>
+    <h1>New newsletter</h1>
     <p>Choose the period. Only approved field entries dated inside it are counted.</p>
   </div>
 </div>
@@ -20,7 +20,7 @@
   <div class="field <%= errors.title ? 'has-error' : '' %>">
     <label for="title">Title</label>
     <input id="title" name="title" type="text" maxlength="200" value="<%= values.title %>" required aria-describedby="title-hint">
-    <span class="hint" id="title-hint">Used as the email subject, for example "SR&amp;C update: September to November 2026".</span>
+    <span class="hint" id="title-hint">Used as the email subject, for example "SR&amp;C newsletter: September to November 2026".</span>
     <%- err('title') %>
   </div>
   <div class="form-grid">

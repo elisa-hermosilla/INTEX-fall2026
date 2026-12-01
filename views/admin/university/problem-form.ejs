@@ -1,8 +1,8 @@
 <%# Create or edit a problem. Locals: problem (null when creating), values, errors, pillars, statuses. %>
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
 <% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
-<p class="crumbs"><a href="/admin/university">University board</a> / <%= problem ? 'Edit problem' : 'New problem' %></p>
-<div class="page-head"><h1><%= problem ? 'Edit problem' : 'New problem' %></h1></div>
+<a class="back-link" href="<%= problem ? '/admin/university/problems/' + problem.id : '/admin/university?tab=problems' %>"><%- icon('arrow-left') %> Back</a>
+<div class="page-head"><h1><%= problem ? 'Edit Problem' : 'New Problem' %></h1></div>
 
 <% if (Object.keys(errors).length) { %>
   <div class="error-summary" role="alert">
@@ -45,7 +45,7 @@
       <button class="button button-outline button-small" type="button" data-md="list">Bulleted list</button>
       <button class="button button-outline button-small" type="button" data-md="preview">Preview</button>
     </div>
-    <textarea id="description" name="description" rows="10" maxlength="10000" required aria-describedby="description-hint"><%= values.description %></textarea>
+    <textarea id="description" name="description" data-rich-editor rows="10" maxlength="10000" required aria-describedby="description-hint"><%= values.description %></textarea>
     <span class="hint" id="description-hint">Markdown. Say what SR&amp;C needs, who will use the result, and the local conditions (low-cost phones, limited data).</span>
     <div class="md-preview prose" id="description-preview" hidden></div>
     <%- err('description') %>
@@ -67,4 +67,5 @@
     <a class="button button-outline" href="<%= problem ? `/admin/university/problems/${problem.id}` : '/admin/university' %>">Cancel</a>
   </div>
 </form>
+<%- include('../partials/editor-assets') %>
 <%- include('../partials/bottom') %>

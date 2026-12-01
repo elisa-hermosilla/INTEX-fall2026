@@ -14,7 +14,7 @@
   const mErr = (name) => milestoneErrors[name] ? `<span class="field-error" id="m-${name}-error">${escapeHtml(milestoneErrors[name])}</span>` : '';
   const fundingLeft = application.total_funding === null ? null : Number(application.total_funding) - committed;
 %>
-<p class="crumbs"><a href="/admin/university">University board</a> / <a href="/admin/university/problems/<%= application.problem_id %>"><%= application.problem_title %></a> / <%= application.team_name %></p>
+<a class="back-link" href="/admin/university/problems/<%= application.problem_id %>"><%- icon('arrow-left') %> Back to <%= application.problem_title %></a>
 <div class="page-head">
   <div>
     <h1><%= application.team_name %></h1>
@@ -105,7 +105,7 @@
         <% milestones.forEach(function (m) { %>
           <div class="note">
             <div class="row row-between">
-              <strong><%= m.title %></strong>
+              <%= m.title %>
               <% if (m.released_at) { %><span class="pill pill-success">Funds released</span>
               <% } else if (m.hasAcceptedReport) { %><span class="pill pill-new">Ready to release</span>
               <% } else if (m.hasWaitingReport) { %><span class="pill pill-pending">Report to review</span>

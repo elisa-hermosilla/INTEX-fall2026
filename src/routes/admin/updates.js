@@ -1,4 +1,5 @@
-// Donor updates (admin): staff pick a period, SQL calculates the figures,
+// Donor Newsletter (admin; called "Donor updates" before v0.2, and the
+// addresses and table names still say "update"): staff pick a period, SQL calculates the figures,
 // the AI drafts the words using placeholders, and a person edits, approves
 // and sends. Nothing is ever sent automatically.
 //
@@ -40,7 +41,7 @@ router.get('/updates', async (req, res) => {
     .orderBy('d.created_at', 'desc')
     .select('d.*', knex.raw("c.first_name || ' ' || c.last_name as created_by_name"));
   const subscribers = (await updates.recipients()).length;
-  res.render('admin/updates/index', { title: 'Donor updates', section: 'updates', rows, subscribers });
+  res.render('admin/updates/index', { title: 'Donor Newsletter', section: 'updates', rows, subscribers });
 });
 
 // ---------------------------------------------------------------- create
@@ -53,7 +54,7 @@ function defaultPeriod() {
 
 router.get('/updates/new', canPublish, (req, res) => {
   const period = defaultPeriod();
-  res.render('admin/updates/new', { title: 'New donor update', section: 'updates', values: { title: '', ...period }, errors: {} });
+  res.render('admin/updates/new', { title: 'New newsletter', section: 'updates', values: { title: '', ...period }, errors: {} });
 });
 
 router.post('/updates', canPublish, async (req, res) => {
@@ -65,11 +66,11 @@ router.post('/updates', canPublish, async (req, res) => {
   if (!errors.start && !errors.end && values.end < values.start) errors.end = 'The last day must be on or after the first day.';
   if (!errors.end && values.end > isoDate(new Date(Date.now() + 24 * 60 * 60 * 1000))) errors.end = 'The period cannot end in the future.';
   if (Object.keys(errors).length) {
-    return res.status(400).render('admin/updates/new', { title: 'New donor update', section: 'updates', values, errors });
+    return res.status(400).render('admin/updates/new', { title: 'New newsletter', section: 'updates', values, errors });
   }
 
   const created = await updates.create(values, req.user.id);
-  await audit.log(req, { action: 'create', table: 'cms.donor_update', recordId: created.id, summary: `Created donor update "${values.title}" for ${values.start} to ${values.end}${created.aiOk ? ' with an AI draft' : ' (AI unavailable, no draft)'}` });
+  await audit.log(req, { action: 'create', table: 'cms.donor_update', recordId: created.id, summary: `Created donor newsletter "${values.title}" for ${values.start} to ${values.end}${created.aiOk ? ' with an AI draft' : ' (AI unavailable, no draft)'}` });
   req.flash(created.aiOk ? 'success' : 'warning', created.aiOk ? 'Draft created. Check every sentence before approving.' : 'The AI service was unavailable, so there is no draft. The figures are ready below: write the update yourself, or try the AI again.');
   return res.redirect(`/admin/updates/${created.id}`);
 });
@@ -102,11 +103,11 @@ router.post('/updates/:id', canPublish, async (req, res, next) => {
   const title = String(req.body.title || '').trim().slice(0, 200);
   const body = String(req.body.body || '').replace(/\r\n/g, '\n').slice(0, 20000);
   if (!title) {
-    req.flash('error', 'The update needs a title. Nothing was saved.');
+    req.flash('error', 'The newsletter needs a title. Nothing was saved.');
     return res.redirect(`/admin/updates/${update.id}`);
   }
   await knex('donor_update').where({ id: update.id }).update({ title, body });
-  await audit.log(req, { action: 'update', table: 'cms.donor_update', recordId: update.id, summary: `Edited donor update "${title}"`, changes: audit.diff(update, { title, body }, ['title', 'body']) });
+  await audit.log(req, { action: 'update', table: 'cms.donor_update', recordId: update.id, summary: `Edited donor newsletter "${title}"`, changes: audit.diff(update, { title, body }, ['title', 'body']) });
   req.flash('success', 'Draft saved.');
   // "Save and preview" goes to the full-page preview (works without JavaScript).
   return res.redirect(req.body.then === 'preview' ? `/admin/updates/${update.id}/preview` : `/admin/updates/${update.id}`);
@@ -164,7 +165,7 @@ router.post('/updates/:id/approve', canPublish, async (req, res, next) => {
   if (!update) return next();
   if (update.status !== 'draft') return res.redirect(`/admin/updates/${update.id}`);
   if (!update.body.trim()) {
-    req.flash('error', 'Write the update before approving it.');
+    req.flash('error', 'Write the newsletter before approving it.');
     return res.redirect(`/admin/updates/${update.id}`);
   }
   if (update.problems.unknown.length) {
@@ -177,7 +178,7 @@ router.post('/updates/:id/approve', canPublish, async (req, res, next) => {
     return res.redirect(`/admin/updates/${update.id}`);
   }
   await knex('donor_update').where({ id: update.id }).update({ status: 'approved', approved_by: req.user.id, approved_at: knex.fn.now() });
-  await audit.log(req, { action: 'publish', table: 'cms.donor_update', recordId: update.id, summary: `Approved donor update "${update.title}"`, changes: { status: ['draft', 'approved'] } });
+  await audit.log(req, { action: 'publish', table: 'cms.donor_update', recordId: update.id, summary: `Approved donor newsletter "${update.title}"`, changes: { status: ['draft', 'approved'] } });
   req.flash('success', 'Approved. Send yourself a test, then send it to subscribers.');
   return res.redirect(`/admin/updates/${update.id}`);
 });
@@ -187,7 +188,7 @@ router.post('/updates/:id/unapprove', canPublish, async (req, res, next) => {
   if (!update) return next();
   if (update.status === 'approved') {
     await knex('donor_update').where({ id: update.id }).update({ status: 'draft', approved_by: null, approved_at: null });
-    await audit.log(req, { action: 'update', table: 'cms.donor_update', recordId: update.id, summary: `Moved donor update "${update.title}" back to draft`, changes: { status: ['approved', 'draft'] } });
+    await audit.log(req, { action: 'update', table: 'cms.donor_update', recordId: update.id, summary: `Moved donor newsletter "${update.title}" back to draft`, changes: { status: ['approved', 'draft'] } });
     req.flash('success', 'Back to draft. You can edit it again.');
   }
   return res.redirect(`/admin/updates/${update.id}`);
@@ -198,7 +199,7 @@ router.post('/updates/:id/send-test', canPublish, async (req, res, next) => {
   const update = await load(req);
   if (!update) return next();
   if (update.status === 'draft') {
-    req.flash('error', 'Approve the update before sending a test.');
+    req.flash('error', 'Approve the newsletter before sending a test.');
     return res.redirect(`/admin/updates/${update.id}`);
   }
   const result = await updates.sendOne(update, update.figures, { to: req.user.email, firstName: req.user.first_name, sentBy: req.user.id, test: true });
@@ -220,7 +221,7 @@ router.post('/updates/:id/send', canPublish, async (req, res, next) => {
   const update = await load(req);
   if (!update) return next();
   if (update.status !== 'approved') {
-    req.flash('error', update.status === 'sent' ? 'This update was already sent.' : 'Approve the update before sending it.');
+    req.flash('error', update.status === 'sent' ? 'This newsletter was already sent.' : 'Approve the newsletter before sending it.');
     return res.redirect(`/admin/updates/${update.id}`);
   }
   // Claim the update first, so a second click or a second person cannot send it twice.
@@ -236,7 +237,7 @@ router.post('/updates/:id/send', canPublish, async (req, res, next) => {
     if (result.ok) sent += 1;
     else failed += 1;
   }
-  await audit.log(req, { action: 'send', table: 'cms.donor_update', recordId: update.id, summary: `Sent donor update "${update.title}" to ${sent} subscribers${failed ? ` (${failed} failed)` : ''}`, changes: { status: ['approved', 'sent'], recipients: [null, sent] } });
+  await audit.log(req, { action: 'send', table: 'cms.donor_update', recordId: update.id, summary: `Sent donor newsletter "${update.title}" to ${sent} subscribers${failed ? ` (${failed} failed)` : ''}`, changes: { status: ['approved', 'sent'], recipients: [null, sent] } });
   req.flash(failed ? 'warning' : 'success', `Sent to ${sent} subscriber${sent === 1 ? '' : 's'}.${failed ? ` ${failed} could not be sent; see the email log.` : ''}`);
   return res.redirect(`/admin/updates/${update.id}`);
 });
@@ -251,7 +252,7 @@ router.post('/updates/:id/delete', canPublish, async (req, res, next) => {
     return res.redirect(`/admin/updates/${update.id}`);
   }
   await knex('donor_update').where({ id: update.id }).del(); // figures and their entry links go with it
-  await audit.log(req, { action: 'delete', table: 'cms.donor_update', recordId: update.id, summary: `Deleted draft donor update "${update.title}"` });
+  await audit.log(req, { action: 'delete', table: 'cms.donor_update', recordId: update.id, summary: `Deleted draft donor newsletter "${update.title}"` });
   req.flash('success', 'Draft deleted.');
   return res.redirect('/admin/updates');
 });

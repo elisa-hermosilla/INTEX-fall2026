@@ -50,45 +50,111 @@ async function readForm(body, { existingId = null } = {}) {
   return { values, errors };
 }
 
+const PERMISSION_LABELS = {
+  can_edit_crm: 'Edit CRM records and notes',
+  can_review_entries: 'Review field entries',
+  can_publish: 'Publish pages and results',
+  can_export: 'Export CRM to CSV',
+  can_manage_users: 'Manage users and roles',
+};
+
 // ---------------------------------------------------------------- list
+// One page, three tabs (v0.2): Users, Active Sign-ins, Roles & Permissions.
+const ADMIN_SITE_ROLES = ['admin', 'editor', 'viewer'];
+
+// Sign-ins that are still live. Sessions idle longer than their lifetime
+// have expired even if nobody signed out.
+const liveSignIns = () =>
+  knex('sign_in as s')
+    .join('staff_user as u', 'u.id', 's.user_id')
+    .where({ 's.outcome': 'success' })
+    .whereNull('s.ended_at')
+    .whereRaw(`s.last_seen_at > now() - (case when s.app = 'field' then interval '30 days' else interval '8 hours' end)`);
+
 router.get('/users', manageUsers, async (req, res) => {
-  const showArchived = req.query.archived === '1';
+  const tab = ['users', 'signins', 'roles'].includes(req.query.tab) ? req.query.tab : 'users';
+  const search = String(req.query.q || '').trim().slice(0, 100);
+  const options = await formOptions();
+  const role = options.roles.some((r) => r.code === req.query.role) ? req.query.role : '';
+  // "?archived=1" is the older address for the deactivated list; keep it working.
+  const status = req.query.status === 'deactivated' || req.query.archived === '1' ? 'deactivated' : '';
+
+  const [userCount, signInCount] = await Promise.all([
+    knex('staff_user').where({ is_active: true }).count('* as n').first(),
+    liveSignIns().count('* as n').first(),
+  ]);
+  const tabs = [
+    { key: 'users', label: 'Users', count: Number(userCount.n) },
+    { key: 'signins', label: 'Active Sign-ins', count: Number(signInCount.n) },
+    { key: 'roles', label: 'Roles & Permissions' },
+  ];
+  const view = { title: 'Users & Access', section: 'users', styles: ['/css/admin-manage.css'], tab, tabs, search, role, status, filtersOpen: req.query.filters === 'open', ...options };
+
+  if (tab === 'signins') {
+    const signIns = await liveSignIns()
+      .modify((q) => {
+        if (!search) return;
+        const like = `%${search.replace(/[%_\\]/g, '\\$&')}%`;
+        q.where((w) => w.whereRaw("(u.first_name || ' ' || u.last_name) ilike ?", [like]).orWhere('u.email', 'ilike', like).orWhere('s.browser', 'ilike', like));
+      })
+      .orderBy('s.started_at', 'desc')
+      .select('s.id', 's.app', 's.browser', 's.started_at', 's.last_seen_at', 'u.first_name', 'u.last_name', 'u.email');
+    return res.render('admin/users/index', { ...view, signIns });
+  }
+
+  if (tab === 'roles') {
+    const roles = await knex('role').orderBy('id');
+    return res.render('admin/users/index', { ...view, roleRows: roles, labels: PERMISSION_LABELS, permissions: PERMISSIONS });
+  }
+
   const users = await knex('staff_user as u')
-    .where('u.is_active', !showArchived)
+    .where('u.is_active', status !== 'deactivated')
+    .modify((q) => {
+      if (search) {
+        // Bound as a parameter; % and _ in the search text are matched literally.
+        const like = `%${search.replace(/[%_\\]/g, '\\$&')}%`;
+        q.where((w) => w.whereRaw("(u.first_name || ' ' || u.last_name) ilike ?", [like]).orWhere('u.email', 'ilike', like));
+      }
+      if (role) q.whereExists(knex('user_role as ur').join('role as r', 'r.id', 'ur.role_id').whereRaw('ur.user_id = u.id').where('r.code', role).select(knex.raw('1')));
+    })
     .orderBy(['u.first_name', 'u.last_name'])
     .select(
       'u.*',
       knex.raw(`(select coalesce(json_agg(json_build_object('code', r.code, 'label', r.label) order by r.id), '[]') from user_role ur join role r on r.id = ur.role_id where ur.user_id = u.id) as roles`),
       knex.raw(`(select coalesce(json_agg(p.name order by p.name), '[]') from user_assignment ua join project p on p.id = ua.project_id where ua.user_id = u.id) as projects`),
-      knex.raw(`exists (select 1 from sign_in s where s.user_id = u.id and s.outcome = 'success' and s.ended_at is null and s.last_seen_at > now() - interval '5 minutes') as online`)
+      knex.raw(`exists (select 1 from sign_in s where s.user_id = u.id and s.outcome = 'success' and s.ended_at is null and s.last_seen_at > now() - interval '5 minutes') as online`),
+      knex.raw(`(select max(s.started_at) from sign_in s where s.user_id = u.id and s.outcome = 'success') as last_sign_in_at`)
     );
-  const signIns = await knex('sign_in as s')
-    .join('staff_user as u', 'u.id', 's.user_id')
-    .where({ 's.outcome': 'success' })
-    .whereNull('s.ended_at')
-    // Sessions idle longer than their lifetime have expired even if nobody signed out.
-    .whereRaw(`s.last_seen_at > now() - (case when s.app = 'field' then interval '30 days' else interval '8 hours' end)`)
-    .orderBy('s.started_at', 'desc')
-    .select('s.id', 's.app', 's.browser', 's.started_at', 's.last_seen_at', 'u.first_name', 'u.last_name');
-  res.render('admin/users/index', { title: 'Users and access', section: 'users', users, signIns, showArchived });
+
+  // Two sections. Someone who holds both kinds of role appears in both.
+  const codesOf = (u) => u.roles.map((r) => r.code);
+  const sections = [
+    { key: 'admin', title: 'Admins, Editors and Viewers', text: 'Sign in to the admin site.', users: users.filter((u) => codesOf(u).some((c) => ADMIN_SITE_ROLES.includes(c)) || u.roles.length === 0), presetRole: 'viewer' },
+    { key: 'field', title: 'Field staff', text: 'Sign in to the SR&C app on their phones.', users: users.filter((u) => codesOf(u).includes('field_staff')), presetRole: 'field_staff' },
+  ];
+  return res.render('admin/users/index', { ...view, sections });
 });
 
 // ---------------------------------------------------------------- create
 router.get('/users/new', manageUsers, async (req, res) => {
+  const options = await formOptions();
+  // "?role=field_staff" ticks that role, so each Invite User button on the
+  // list still preselects a fitting role when JavaScript is off.
+  const preset = options.roles.find((r) => r.code === req.query.role);
   res.render('admin/users/form', {
-    title: 'Invite user',
+    title: 'Invite User',
     section: 'users',
     person: null,
-    values: { first_name: '', last_name: '', email: '', preferred_language: 'en', roleIds: [], projectIds: [], setup: 'invite' },
+    values: { first_name: '', last_name: '', email: '', preferred_language: 'en', roleIds: preset ? [preset.id] : [], projectIds: [], setup: 'invite' },
     errors: {},
-    ...(await formOptions()),
+    ...options,
   });
 });
 
 router.post('/users', manageUsers, async (req, res) => {
   const { values, errors } = await readForm(req.body);
   if (Object.keys(errors).length) {
-    return res.status(400).render('admin/users/form', { title: 'Invite user', section: 'users', person: null, values, errors, ...(await formOptions()) });
+    return res.status(400).render('admin/users/form', { title: 'Invite User', section: 'users', person: null, values, errors, ...(await formOptions()) });
   }
 
   // With an invite, the account gets an unusable random password until the
@@ -206,22 +272,13 @@ router.post('/sign-ins/:id/end', manageUsers, async (req, res) => {
     await audit.log(req, { action: 'update', table: 'core.sign_in', recordId: id, summary: 'Signed a session out remotely' });
   }
   req.flash('success', 'That session was signed out.');
-  res.redirect('/admin/users');
+  res.redirect('/admin/users?tab=signins');
 });
 
 // ---------------------------------------------------------------- roles
-const PERMISSION_LABELS = {
-  can_edit_crm: 'Edit CRM records and notes',
-  can_review_entries: 'Review field entries',
-  can_publish: 'Publish pages and results',
-  can_export: 'Export CRM to CSV',
-  can_manage_users: 'Manage users and roles',
-};
 
-router.get('/roles', manageUsers, async (req, res) => {
-  const roles = await knex('role').orderBy('id');
-  res.render('admin/roles', { title: 'Roles and permissions', section: 'roles', roles, labels: PERMISSION_LABELS, permissions: PERMISSIONS });
-});
+// Roles & Permissions is a tab of Users & Access (v0.2); the old address still works.
+router.get('/roles', manageUsers, (req, res) => res.redirect('/admin/users?tab=roles'));
 
 router.post('/roles', manageUsers, async (req, res) => {
   const roles = await knex('role').orderBy('id');
@@ -239,7 +296,7 @@ router.post('/roles', manageUsers, async (req, res) => {
     }
   });
   req.flash('success', 'Permissions saved.');
-  res.redirect('/admin/roles');
+  res.redirect('/admin/users?tab=roles');
 });
 
 module.exports = router;

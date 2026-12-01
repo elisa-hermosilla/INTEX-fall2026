@@ -1,13 +1,13 @@
 <%# Confirm withdrawing one person's consent. Locals: person, status, photoCount, storyCount, back. %>
 <%- include('../partials/top') %>
-<p class="crumbs"><a href="/admin/stories">Stories and consent</a> / Withdraw consent</p>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
 <div class="page-head">
   <h1>Withdraw consent</h1>
 </div>
 
 <div class="card" style="max-width: 40rem">
   <h2><%= person.full_name %></h2>
-  <p>Current record: <strong><%= status.label %></strong><% if (person.is_child && person.guardian_name) { %> (guardian: <%= person.guardian_name %>)<% } %>.</p>
+  <p>Current record: <%= status.label %><% if (person.is_child && person.guardian_name) { %> (guardian: <%= person.guardian_name %>)<% } %>.</p>
 
   <% if (person.withdrawn_at) { %>
     <div class="alert alert-info">Consent was already withdrawn on <%= fmtDate(person.withdrawn_at) %>. Nothing more to do.</div>

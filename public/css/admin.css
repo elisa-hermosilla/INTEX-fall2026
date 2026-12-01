@@ -341,7 +341,7 @@
 
 .kv-grid dd {
   margin: 0;
-  font-weight: 700;
+  font-weight: 400; /* v0.2: data values are normal weight */
 }
 
 .note {
@@ -811,4 +811,8 @@ dialog::backdrop {
   .staff-layout .button:hover {
     transform: none;
   }
+}
+
+.sidebar-user .link-button {
+  text-decoration: none;
 }

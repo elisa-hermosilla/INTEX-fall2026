@@ -1,0 +1,167 @@
+<%#
+  One section drawn the way the public site draws it, using the public
+  stylesheets' own classes (hero, band, card, prose ...). Each "view" mirrors
+  the matching part of a public template in views/public/. If a public
+  layout changes, change its twin here.
+  Locals: part ({ view, label, record, data }), md.
+%>
+<%
+  const d = part.data;
+  const rec = part.record;
+  const text = (v) => (typeof v === 'string' ? v : '');
+  // Photos in a snapshot are { photo_id, alt }.
+  const photo = (v, placeholder, cls) => v && v.photo_id
+    ? `<img class="${cls || 'photo'}" src="/media/${escapeHtml(v.photo_id)}/800" alt="${escapeHtml(v.alt || '')}">`
+    : `<div class="photo-placeholder ${cls === 'avatar' ? 'avatar' : ''}">${cls === 'avatar' ? '' : icon('image', { size: 24 }) + '<span>' + escapeHtml(placeholder) + '</span>'}</div>`;
+%>
+<% if (part.view === 'hero') { %>
+  <section class="hero">
+    <div class="container split">
+      <div>
+        <% if (text(d.tagline)) { %><p class="eyebrow"><%= d.tagline %></p><% } %>
+        <h1><%= d.hero_headline %></h1>
+        <div class="prose"><%- md(text(d.hero_intro)) %></div>
+        <div class="button-row">
+          <a class="button button-cta" href="#">Donate</a>
+          <a class="button button-outline" href="#">Get Involved</a>
+        </div>
+      </div>
+      <%- photo(d.hero_photo, 'Leading photo') %>
+    </div>
+  </section>
+
+<% } else if (part.view === 'closing') { %>
+  <section class="band band-tint">
+    <div class="container cta">
+      <div>
+        <h2 class="h2-small"><%= d.cta_heading %></h2>
+        <p><%= d.cta_text %></p>
+      </div>
+      <div class="button-row"><a class="button button-cta" href="#">Donate</a></div>
+    </div>
+  </section>
+
+<% } else if (part.view === 'intro') { %>
+  <section class="band band-intro">
+    <div class="container">
+      <h1 class="page-title"><%= rec.name %></h1>
+      <div class="lead prose"><%- md(text(d.intro)) %></div>
+    </div>
+  </section>
+
+<% } else if (part.view === 'guides') { %>
+  <section class="band">
+    <div class="container">
+      <h2>What guides us</h2>
+      <div class="grid grid-3">
+        <article class="card card-flat"><h3 class="eyebrow">Mission</h3><div class="prose"><%- md(text(d.mission)) %></div></article>
+        <article class="card card-flat"><h3 class="eyebrow">Vision</h3><div class="prose"><%- md(text(d.vision)) %></div></article>
+        <article class="card card-flat"><h3 class="eyebrow">Values</h3><div class="prose"><%- md(text(d.values)) %></div></article>
+      </div>
+    </div>
+  </section>
+
+<% } else if (part.view === 'history') { %>
+  <section class="band band-surface">
+    <div class="container split">
+      <div>
+        <h2>Our history</h2>
+        <div class="prose"><%- md(text(d.history)) %></div>
+      </div>
+      <%- photo(d.history_photo, 'History photo') %>
+    </div>
+  </section>
+
+<% } else if (part.view === 'legal') { %>
+  <section class="band">
+    <div class="container">
+      <div class="card">
+        <h2 class="h2-small"><%- icon('shield', { size: 24 }) %> Legal status</h2>
+        <div class="prose"><%- md(text(d.legal_status)) %></div>
+      </div>
+    </div>
+  </section>
+
+<% } else if (part.view === 'office') { %>
+  <section class="band">
+    <div class="container">
+      <div class="card preview-narrow">
+        <h2 class="h2-small"><%= d.contact_name %></h2>
+        <% if (text(d.contact_role)) { %><p class="muted"><%= d.contact_role %></p><% } %>
+        <ul class="preview-contact">
+          <% if (text(d.contact_email)) { %><li><%- icon('mail', { size: 18 }) %> <a href="#"><%= d.contact_email %></a></li><% } %>
+          <% [d.contact_phone_1, d.contact_phone_2].filter(text).forEach(function (phone) { %><li><%= phone %></li><% }) %>
+          <% if (text(d.contact_address)) { %><li><%- icon('map-pin', { size: 18 }) %> <%= d.contact_address %></li><% } %>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+<% } else if (part.view === 'body') { %>
+  <section class="band">
+    <div class="container">
+      <h1 class="page-title"><%= rec.name %></h1>
+      <div class="prose"><%- md(text(d.body)) %></div>
+    </div>
+  </section>
+
+<% } else if (part.view === 'pillar-intro') { %>
+  <section class="band band-intro">
+    <div class="container split">
+      <div>
+        <p class="eyebrow">Focus area</p>
+        <h1 class="page-title"><%= rec.shortName || rec.name %></h1>
+        <div class="lead prose"><%- md(text(d.intro)) %></div>
+      </div>
+      <%- photo(d.pillar_photo, 'Focus area photo') %>
+    </div>
+  </section>
+
+<% } else if (part.view === 'pillar-goals') { %>
+  <section class="band band-surface">
+    <div class="container">
+      <h2>Goals</h2>
+      <% if ((d.goals || []).length) { %>
+        <ul class="check-list"><% d.goals.forEach(function (goal) { %><li><%- icon('check') %> <span><%= goal %></span></li><% }) %></ul>
+      <% } else { %><p class="muted">No goals yet.</p><% } %>
+    </div>
+  </section>
+
+<% } else if (part.view === 'project') { %>
+  <section class="band band-surface">
+    <div class="container split">
+      <div>
+        <p class="eyebrow"><%= rec.isBusiness ? 'SR&C business' : 'Project' %></p>
+        <h1 class="page-title"><%= rec.name %></h1>
+        <div class="prose"><%- md(text(d.description)) %></div>
+      </div>
+      <%- photo(d.photo, 'Primary photo') %>
+    </div>
+  </section>
+
+<% } else if (part.view === 'board') { %>
+  <section class="band band-surface">
+    <div class="container">
+      <h2>Board and leadership</h2>
+      <ul class="grid grid-5 people">
+        <li class="card card-flat person-card">
+          <%- photo(d.photo, '', 'avatar') %>
+          <h3><%= d.full_name %></h3>
+          <p class="muted small"><%= d.title %></p>
+          <% if (text(d.bio)) { %><div class="prose small"><%- md(d.bio) %></div><% } %>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+<% } else { %>
+  <%# A section with no layout of its own: show each value under its name. %>
+  <section class="band">
+    <div class="container">
+      <h2 class="h2-small"><%= part.label %></h2>
+      <% (part.fields || Object.keys(d)).forEach(function (key) { const v = d[key]; if (typeof v !== 'string' || !v) return; %>
+        <div class="prose"><%- md(v) %></div>
+      <% }) %>
+    </div>
+  </section>
+<% } %>

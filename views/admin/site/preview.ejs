@@ -1,0 +1,22 @@
+<%#
+  Full-screen preview page. It is loaded inside the preview dialog's iframe
+  (or in a new tab when there is no JavaScript) and uses the public site's
+  own stylesheets, so each section looks as it will to visitors.
+  The orange border and "Preview" label make it impossible to mistake for the
+  live site. Locals: title, label, parts ([{ view, label, record, data }]), md.
+%>
+<%- include('../../partials/head', { title: title, noindex: true, styles: ['/css/public.css', '/css/admin-site-preview.css'], bodyClass: 'preview-page' }) %>
+<div class="preview-bar">
+  <span class="preview-bar-label"><%= label %></span>
+  <span class="preview-bar-note">This is how it will look on the public site. Links and buttons are switched off here.</span>
+  <button class="button button-small" type="button" data-preview-close>Close</button>
+</div>
+<%# "inert" keeps the preview from being clicked or tabbed into: it is a picture of the page, not the page. %>
+<main class="preview-body" inert>
+  <% parts.forEach(function (part) { %>
+    <%- include('_preview-section', { part: part }) %>
+  <% }) %>
+</main>
+<script src="/js/admin-site-preview.js" defer></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 <%# Confirm step before an update goes out. Locals: update, recipients. %>
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
-<p class="crumbs"><a href="/admin/updates">Donor updates</a> / <a href="/admin/updates/<%= update.id %>"><%= update.title %></a> / Send</p>
+<a class="back-link" href="/admin/updates/<%= update.id %>"><%- icon('arrow-left', { size: 16 }) %> Back to the newsletter</a>
 <div class="page-head">
   <div>
     <h1>Send to subscribers</h1>

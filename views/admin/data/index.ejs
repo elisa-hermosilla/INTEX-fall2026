@@ -1,26 +1,31 @@
-<%# Manage data: the list of tables, grouped. Locals: groups ([{ title, text, tables }]). %>
+<%#
+  Manage Data: one card per table that staff can change and that has no
+  screen of its own, each with a line saying what the data is used for.
+  Locals: groups ([{ title, text, tables }]).
+%>
 <%- include('../partials/top') %>
 <div class="page-head">
   <div>
-    <h1>Manage data</h1>
+    <h1>Manage Data</h1>
     <p>Records and lists that have no screen of their own. Nothing here is ever deleted: items are archived and can be restored.</p>
   </div>
 </div>
 
 <% groups.forEach(function (group) { %>
-  <section aria-labeledby="group-<%= group.title.replace(/\W+/g, '-') %>">
+  <section aria-labelledby="group-<%= group.title.replace(/\W+/g, '-') %>">
     <h2 id="group-<%= group.title.replace(/\W+/g, '-') %>"><%= group.title %></h2>
     <p class="muted"><%= group.text %></p>
-    <ul class="table-index">
+    <ul class="table-index data-cards">
       <% group.tables.forEach(function (t) { %>
         <li>
           <a href="/admin/data/<%= t.slug %>">
-            <strong><%= t.title %></strong>
-            <span class="small muted"><%= t.readOnly ? 'View only' : t.archive ? 'Add, edit, archive' : 'Add and edit' %></span>
+            <span class="data-card-title"><%= t.title %></span>
+            <span class="small muted"><%= t.use %></span>
           </a>
         </li>
       <% }) %>
     </ul>
   </section>
 <% }) %>
+<p class="muted">Projects and businesses are on their own page, <a href="/admin/projects">Projects &amp; Businesses</a>. Page text, pillar goals and board biographies are edited under <a href="/admin/site">Site Management</a>.</p>
 <%- include('../partials/bottom') %>

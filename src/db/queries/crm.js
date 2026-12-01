@@ -9,34 +9,43 @@ const PAGE_SIZE = 25;
 // A contact in one of these stages still needs attention.
 const OPEN_STATUSES = ['new', 'contacted', 'in_conversation'];
 
+// The inbox tabs (v0.2). They replace the old owner filter: "Assigned to Me"
+// is the default and shows only open items, so staff land on their own work.
+const INBOX_TABS = ['mine', 'unassigned', 'all'];
+
 /**
- * Reads the filter form from the query string. Used by the inbox, the
- * contact list and the CSV export so all three mean the same thing.
+ * Reads the tab, search box and Filters pop-up from the query string. Used
+ * by the inbox, the contact list and the CSV export so all three mean the
+ * same thing.
  */
 function parseFilters(query, user) {
   const text = (v) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
   const id = (v) => (/^\d+$/.test(String(v || '')) ? Number(v) : null);
   const owner = text(query.owner);
+  // "Show" is one choice in the Filters pop-up: the normal list, only overdue
+  // inquiries, spam, or archived and erased contacts.
+  const show = ['overdue', 'spam', 'archived'].includes(query.show) ? query.show : '';
   return {
+    tab: INBOX_TABS.includes(query.tab) ? query.tab : 'mine',
+    userId: user.id,
     q: text(query.q),
     type: id(query.type),
     status: id(query.status),
     pillar: id(query.pillar),
-    // '' = anyone, 'unassigned', 'me', or a staff user id
+    // Contact list only: '' = anyone, 'unassigned', 'me', or a staff user id
     owner: owner === 'unassigned' || owner === 'me' ? owner : id(owner) ? String(id(owner)) : '',
     ownerId: owner === 'me' ? user.id : id(owner),
-    // "Overdue first" is on by default; the hidden field f=1 tells us the
-    // form was submitted, so an unticked box really means off.
-    overdueFirst: query.f ? query.overdue === '1' : true,
-    spam: query.spam === '1',
-    archived: query.archived === '1',
+    show,
+    overdueOnly: show === 'overdue',
+    spam: show === 'spam',
+    archived: show === 'archived',
     page: Math.max(1, id(query.page) || 1),
   };
 }
 
-/** The filters as query-string values, for pagination and export links. */
+/** The search and filters as query-string values, for pagination, tab and export links. */
 function filterParams(f) {
-  return { f: 1, q: f.q, type: f.type, status: f.status, pillar: f.pillar, owner: f.owner, overdue: f.overdueFirst ? 1 : '', spam: f.spam ? 1 : '', archived: f.archived ? 1 : '' };
+  return { q: f.q, type: f.type, status: f.status, pillar: f.pillar, owner: f.owner, show: f.show };
 }
 
 // Conditions on the contact (alias c) and its organization (alias o).
@@ -56,7 +65,8 @@ function applyContactFilters(q, f) {
   return q;
 }
 
-function inquiryBase(f) {
+// tab: which inbox tab to count or list (defaults to the one being shown).
+function inquiryBase(f, tab = f.tab) {
   const q = knex('inquiry as i')
     .join('contact as c', 'c.id', 'i.contact_id')
     .join('inquiry_type as t', 't.id', 'i.inquiry_type_id')
@@ -64,11 +74,29 @@ function inquiryBase(f) {
     .leftJoin('organization as o', 'o.id', 'c.organization_id')
     .leftJoin('staff_user as u', 'u.id', 'c.owner_user_id')
     .leftJoin('v_overdue_inquiry as ov', 'ov.inquiry_id', 'i.id');
-  applyContactFilters(q, f);
+  // The owner comes from the tab here, never from the contact list's owner filter.
+  applyContactFilters(q, { ...f, owner: '', ownerId: null });
   q.where('i.is_spam', f.spam);
+  // "Assigned to Me" and "Unassigned" are work queues, so they hold open
+  // items only. Spam and archived views skip that rule so nothing is hidden.
+  const openOnly = !f.spam && !f.archived;
+  if (tab === 'mine') {
+    q.where('c.owner_user_id', f.userId);
+    if (openOnly) q.whereIn('cs.code', OPEN_STATUSES);
+  } else if (tab === 'unassigned') {
+    q.whereNull('c.owner_user_id');
+    if (openOnly) q.whereIn('cs.code', OPEN_STATUSES);
+  }
+  if (f.overdueOnly) q.whereNotNull('ov.inquiry_id');
   if (f.type) q.where('i.inquiry_type_id', f.type);
   if (f.pillar) q.whereExists(knex('inquiry_pillar as ip').whereRaw('ip.inquiry_id = i.id').andWhere('ip.pillar_id', f.pillar));
   return q;
+}
+
+/** How many inquiries each inbox tab holds with the current search and filters. */
+async function inboxTabCounts(f) {
+  const counts = await Promise.all(INBOX_TABS.map((tab) => inquiryBase(f, tab).count('* as n').first()));
+  return Object.fromEntries(INBOX_TABS.map((tab, i) => [tab, Number(counts[i].n)]));
 }
 
 /** One page of the inbox: each row is one inquiry. */
@@ -98,7 +126,8 @@ async function listInquiries(f) {
     knex.raw('(select count(*)::int from inquiry e where e.contact_id = c.id and e.submitted_at < i.submitted_at) as earlier'),
     knex.raw('exists (select 1 from ai_triage a where a.inquiry_id = i.id) as triaged')
   );
-  if (f.overdueFirst) q.orderByRaw('(ov.inquiry_id is not null) desc');
+  // Overdue inquiries always lead, then newest first.
+  q.orderByRaw('(ov.inquiry_id is not null) desc');
   const rows = await q.orderBy('i.submitted_at', 'desc').limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
   return { rows, total, page, pages, pageSize: PAGE_SIZE };
 }
@@ -130,13 +159,14 @@ function contactBase(f) {
   applyContactFilters(q, f);
   // Inquiry-level filters carried over from the inbox: keep contacts that
   // have at least one matching inquiry.
-  if (f.type || f.pillar || f.spam) {
+  if (f.type || f.pillar || f.spam || f.overdueOnly) {
     q.whereExists(
       knex('inquiry as i')
         .whereRaw('i.contact_id = c.id')
         .andWhere('i.is_spam', f.spam)
         .modify((s) => {
           if (f.type) s.where('i.inquiry_type_id', f.type);
+          if (f.overdueOnly) s.whereExists(knex('v_overdue_inquiry as ov').whereRaw('ov.inquiry_id = i.id'));
           if (f.pillar) s.whereExists(knex('inquiry_pillar as ip').whereRaw('ip.inquiry_id = i.id').andWhere('ip.pillar_id', f.pillar));
         })
     );
@@ -166,6 +196,12 @@ const CONTACT_COLUMNS = [
   knex.raw('(select min(i.submitted_at) from inquiry i where i.contact_id = c.id) as first_inquiry_at'),
   knex.raw('(select max(i.submitted_at) from inquiry i where i.contact_id = c.id) as latest_inquiry_at'),
 ];
+
+/** How many contacts are active and how many are archived or erased, with the current search and filters. */
+async function contactTabCounts(f) {
+  const [active, archived] = await Promise.all([contactBase({ ...f, archived: false }).count('* as n').first(), contactBase({ ...f, archived: true }).count('* as n').first()]);
+  return { active: Number(active.n), archived: Number(archived.n) };
+}
 
 /** One page of the contact list. */
 async function listContacts(f) {
@@ -242,4 +278,4 @@ async function dashboardData(user) {
   };
 }
 
-module.exports = { parseFilters, filterParams, listInquiries, inboxStats, listContacts, exportContacts, filterOptions, dashboardData, PAGE_SIZE, OPEN_STATUSES };
+module.exports = { parseFilters, filterParams, listInquiries, inboxTabCounts, inboxStats, listContacts, contactTabCounts, exportContacts, filterOptions, dashboardData, PAGE_SIZE, OPEN_STATUSES };

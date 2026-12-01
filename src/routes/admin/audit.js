@@ -9,18 +9,29 @@ const { requireAdmin } = require('../../middleware/auth');
 const router = express.Router();
 const PAGE_SIZE = 50;
 
-const validDate = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime()) ? v : '');
+// "Period" filter choices: how many days back to look.
+const PERIODS = [
+  { value: '1', label: 'Last 24 hours' },
+  { value: '7', label: 'Last 7 days' },
+  { value: '30', label: 'Last 30 days' },
+  { value: '90', label: 'Last 90 days' },
+];
 
 router.get('/audit', requireAdmin, async (req, res) => {
-  // Filters come from the query string, so a filtered view can be bookmarked or shared.
+  // Search and filters come from the query string, so a view can be bookmarked or shared.
   const filters = {
+    q: String(req.query.q || '').trim().slice(0, 100),
     user: /^\d+$/.test(String(req.query.user || '')) ? Number(req.query.user) : req.query.user === 'system' ? 'system' : '',
     table: String(req.query.table || '').slice(0, 130),
     action: String(req.query.action || '').slice(0, 50),
-    from: validDate(req.query.from),
-    to: validDate(req.query.to),
+    days: PERIODS.some((p) => p.value === req.query.days) ? req.query.days : '',
   };
-  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const page = Math.min(1000, Math.max(1, parseInt(req.query.page, 10) || 1));
+  // The page loads more rows as the reader scrolls (public/js/admin-list.js
+  // fetches the next page and appends its rows). Without JavaScript the
+  // "Load more" link is followed normally, so that request returns every row
+  // up to and including the page asked for.
+  const partial = req.get('x-requested-with') === 'fetch';
 
   const apply = (q) => {
     if (filters.user === 'system') q.whereNull('a.user_id');
@@ -30,20 +41,29 @@ router.get('/audit', requireAdmin, async (req, res) => {
       q.where({ 'a.schema_name': schemaName, 'a.table_name': tableName });
     }
     if (filters.action) q.where('a.action', filters.action);
-    if (filters.from) q.where('a.created_at', '>=', filters.from);
-    // "To" includes the whole of that day.
-    if (filters.to) q.where('a.created_at', '<', knex.raw("?::date + interval '1 day'", [filters.to]));
+    if (filters.days) q.where('a.created_at', '>=', knex.raw("now() - (? || ' days')::interval", [filters.days]));
+    if (filters.q) {
+      // Bound as a parameter; % and _ in the search text are matched literally.
+      const like = `%${filters.q.replace(/[%_\\]/g, '\\$&')}%`;
+      q.where((w) =>
+        w.where('a.summary', 'ilike', like)
+          .orWhere('a.table_name', 'ilike', like)
+          .orWhere('a.action', 'ilike', like)
+          .orWhere('a.record_id', 'ilike', like)
+          .orWhereRaw("(u.first_name || ' ' || u.last_name) ilike ?", [like])
+      );
+    }
     return q;
   };
+  const base = () => apply(knex('audit_log as a').leftJoin('staff_user as u', 'u.id', 'a.user_id'));
 
   const [count, rows, users, tableList, actions] = await Promise.all([
-    apply(knex('audit_log as a')).count('* as n').first(),
-    apply(knex('audit_log as a'))
-      .leftJoin('staff_user as u', 'u.id', 'a.user_id')
+    base().count('* as n').first(),
+    base()
       .orderBy('a.created_at', 'desc')
       .orderBy('a.id', 'desc')
-      .limit(PAGE_SIZE)
-      .offset((page - 1) * PAGE_SIZE)
+      .limit(partial ? PAGE_SIZE : page * PAGE_SIZE)
+      .offset(partial ? (page - 1) * PAGE_SIZE : 0)
       .select('a.*', 'u.first_name', 'u.last_name'),
     knex('staff_user').orderBy(['first_name', 'last_name']).select('id', 'first_name', 'last_name'),
     knex('audit_log').distinct('schema_name', 'table_name').orderBy(['schema_name', 'table_name']),
@@ -59,17 +79,19 @@ router.get('/audit', requireAdmin, async (req, res) => {
 
   const total = Number(count.n);
   res.render('admin/audit/index', {
-    title: 'Audit log',
+    title: 'Audit Log',
     section: 'audit',
-    styles: ['/css/admin-site.css'],
+    styles: ['/css/admin-site.css', '/css/admin-manage.css'],
     rows,
     filters,
     users,
     tables: tableList.map((t) => `${t.schema_name}.${t.table_name}`),
+    periods: PERIODS,
+    filtersOpen: req.query.filters === 'open',
     actions,
     total,
     page,
-    pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    hasMore: page * PAGE_SIZE < total,
     show(value) {
       if (value === null || value === undefined || value === '') return '(empty)';
       return typeof value === 'object' ? JSON.stringify(value) : String(value);

@@ -3,13 +3,14 @@
 <% const nm = (r) => `${r.first_name} ${r.last_name}`.replace(/ -$/, ''); %>
 <div class="page-head">
   <div>
-    <h1>Inquiries and contacts</h1>
+    <h1>Inquiries</h1>
     <p>Everyone who has sent the inquiry form, plus partners and donors added by staff.</p>
   </div>
   <div class="button-row">
     <a class="button button-outline" href="/admin/contacts">All contacts</a>
     <% if (user.can.can_export) { %>
-      <a class="button button-outline" href="/admin/inquiries/export.csv<%= qs(params) %>"><%- icon('upload') %> Export CSV</a>
+      <%# The export is not limited to the tab being shown: it holds every contact that matches the search and filters. %>
+      <a class="button button-outline" href="/admin/inquiries/export.csv<%= qs(params) %>" title="Every contact that matches the search and filters, from all tabs"><%- icon('upload') %> Export CSV</a>
     <% } %>
     <% if (user.can.can_edit_crm) { %>
       <a class="button" href="/admin/contacts/new"><%- icon('plus') %> Add contact</a>
@@ -19,56 +20,34 @@
 
 <div class="stat-grid">
   <div class="stat"><b>New inquiries this week</b><span class="figure"><%= stats.newThisWeek %></span><small><%= stats.newUnassigned %> not yet assigned</small></div>
-  <a class="stat" href="/admin/inquiries?f=1&amp;overdue=1"><b>No response after 5 business days</b><span class="figure <%= stats.overdue ? 'figure-danger' : '' %>"><%= stats.overdue %></span><small>Flagged below</small></a>
+  <a class="stat" href="/admin/inquiries?tab=all&amp;show=overdue"><b>No response after 5 business days</b><span class="figure <%= stats.overdue ? 'figure-danger' : '' %>"><%= stats.overdue %></span><small>Flagged below</small></a>
   <div class="stat"><b>In conversation</b><span class="figure"><%= stats.inConversation %></span><small>Across <%= stats.conversationOwners %> <%= stats.conversationOwners === 1 ? 'owner' : 'owners' %></small></div>
   <div class="stat"><b>Became partner or donor</b><span class="figure"><%= stats.partners %></span><small>Since <%= fmtDate(stats.partnersSince) %></small></div>
 </div>
 
-<form class="card filters" method="get" action="/admin/inquiries">
-  <input type="hidden" name="f" value="1">
-  <div class="field">
-    <label for="q">Search</label>
-    <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Name, email or organization">
-  </div>
-  <div class="field">
-    <label for="type">Type</label>
-    <select id="type" name="type">
-      <option value="">All types</option>
-      <% options.types.forEach(function (t) { %><option value="<%= t.id %>" <%= filters.type === t.id ? 'selected' : '' %>><%= t.label %></option><% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="status">Status</label>
-    <select id="status" name="status">
-      <option value="">All statuses</option>
-      <% options.statuses.forEach(function (s) { %><option value="<%= s.id %>" <%= filters.status === s.id ? 'selected' : '' %>><%= s.label %></option><% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="pillar">Pillar</label>
-    <select id="pillar" name="pillar">
-      <option value="">All pillars</option>
-      <% options.pillars.forEach(function (p) { %><option value="<%= p.id %>" <%= filters.pillar === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="owner">Owner</label>
-    <select id="owner" name="owner">
-      <option value="">Anyone</option>
-      <option value="me" <%= filters.owner === 'me' ? 'selected' : '' %>>Assigned to me</option>
-      <option value="unassigned" <%= filters.owner === 'unassigned' ? 'selected' : '' %>>Unassigned</option>
-      <% options.owners.forEach(function (o) { %><option value="<%= o.id %>" <%= filters.owner === String(o.id) ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %></option><% }) %>
-    </select>
-  </div>
-  <div class="full row">
-    <label class="check"><input type="checkbox" name="overdue" value="1" <%= filters.overdueFirst ? 'checked' : '' %>> Overdue first</label>
-    <label class="check"><input type="checkbox" name="spam" value="1" <%= filters.spam ? 'checked' : '' %>> Show spam</label>
-    <label class="check"><input type="checkbox" name="archived" value="1" <%= filters.archived ? 'checked' : '' %>> Show archived contacts</label>
-    <span class="grow"></span>
-    <a href="/admin/inquiries">Clear filters</a>
-    <button class="button" type="submit">Apply filters</button>
-  </div>
-</form>
+<%- include('../partials/list-head', {
+  action: '/admin/inquiries',
+  tab: filters.tab,
+  tabs: [
+    { key: 'mine', label: 'Assigned to Me', count: tabCounts.mine },
+    { key: 'unassigned', label: 'Unassigned', count: tabCounts.unassigned },
+    { key: 'all', label: 'All', count: tabCounts.all },
+  ],
+  q: filters.q,
+  searchLabel: 'Search name, email or organization',
+  filters: [
+    { name: 'type', label: 'Type', all: 'All types', value: filters.type, options: options.types.map((t) => ({ value: t.id, label: t.label })) },
+    { name: 'status', label: 'Status', all: 'All statuses', value: filters.status, options: options.statuses.map((s) => ({ value: s.id, label: s.label })) },
+    { name: 'pillar', label: 'Pillar', all: 'All pillars', value: filters.pillar, options: options.pillars.map((p) => ({ value: p.id, label: p.name })) },
+    { name: 'show', label: 'Show', all: 'Current inquiries', value: filters.show, options: [{ value: 'overdue', label: 'Overdue only' }, { value: 'spam', label: 'Spam' }, { value: 'archived', label: 'Archived and erased contacts' }] },
+  ],
+  filtersOpen: filtersOpen,
+}) %>
+<%
+  const emptyText = filters.q || filters.type || filters.status || filters.pillar || filters.show
+    ? 'No inquiries match the search and filters.'
+    : filters.tab === 'mine' ? 'No open inquiries are assigned to you.' : filters.tab === 'unassigned' ? 'Every open inquiry has an owner.' : 'No inquiries yet.';
+%>
 
 <div class="table-wrap" role="region" aria-label="Inquiries" tabindex="0">
   <table>
@@ -77,12 +56,12 @@
     </thead>
     <tbody>
       <% if (list.rows.length === 0) { %>
-        <tr><td colspan="7">No inquiries match these filters. <a href="/admin/inquiries">Clear filters</a></td></tr>
+        <tr><td colspan="7"><%= emptyText %></td></tr>
       <% } %>
       <% list.rows.forEach(function (r) { %>
         <tr>
           <td>
-            <a href="/admin/inquiries/<%= r.id %>"><strong><%= nm(r) %></strong></a><br>
+            <a href="/admin/inquiries/<%= r.id %>"><%= nm(r) %></a><br>
             <span class="small muted"><%= r.organization || 'Individual' %><% if (r.earlier > 0) { %> &middot; <%= r.earlier %> earlier <%= r.earlier === 1 ? 'inquiry' : 'inquiries' %><% } %></span>
           </td>
           <td><%= r.type_label %></td>
@@ -105,5 +84,5 @@
     </tbody>
   </table>
 </div>
-<%- include('partials/pagination', { list: list, params: params, base: '/admin/inquiries', noun: 'inquiries' }) %>
+<%- include('partials/pagination', { list: list, params: Object.assign({ tab: filters.tab }, params), base: '/admin/inquiries', noun: 'inquiries' }) %>
 <%- include('../partials/bottom') %>

@@ -9,6 +9,12 @@
 //   table       schema-qualified table name
 //   title       plural name shown on screens;  singular  one row's name
 //   group       'records' | 'lookups' | 'logs' (how the index page groups it)
+//   use         one line on the Manage Data card: what the data is used for
+//   hidden      true = no card on the Manage Data page (v0.2). The screens
+//               still exist at their address: for data that has its own page
+//               (projects), fixed lists staff cannot usefully change, and
+//               view-only logs.
+//   home        where Back and "after saving" go, when not the generic list
 //   describe    function(row) giving a short name for audit summaries
 //   archive     how rows are retired instead of deleted:
 //                 'archived'  = archived_at / archived_by columns
@@ -47,13 +53,17 @@ const sortOrder = { name: 'sort_order', label: 'Sort order', type: 'number', int
 
 // Lookup lists all look alike: a fixed code the app refers to, a label
 // staff can reword, and a sort order. Values are deactivated, never deleted.
-function lookupList(slug, table, title, singular, { labelColumn = 'label', canCreate = true, extra = [], note } = {}) {
+function lookupList(slug, table, title, singular, { labelColumn = 'label', canCreate = true, extra = [], note, use } = {}) {
   return {
     slug,
     table,
     title,
     singular,
     group: 'lookups',
+    use,
+    // Lists with a fixed set of values are built into the app: staff could
+    // only reword a label, so they get no card on the Manage Data page.
+    hidden: !use,
     describe: (row) => row[labelColumn],
     archive: 'is_active',
     canCreate,
@@ -77,16 +87,20 @@ module.exports = [
   {
     slug: 'projects',
     table: 'core.project',
-    title: 'Projects and businesses',
+    title: 'Projects & Businesses',
     singular: 'project',
     group: 'records',
+    // Projects and businesses have their own page (/admin/projects); this
+    // entry only supplies its add and edit form.
+    hidden: true,
+    home: '/admin/projects',
     describe: (row) => row.name,
     archive: 'is_active',
     sort: [['name', 'asc']],
     search: ['name', 'village'],
     filters: ['project_type_id', 'pillar_id'],
     list: ['name', 'project_type_id', 'pillar_id', 'village', 'province_id', 'start_date'],
-    note: 'Field staff are assigned to projects on each user’s page under Users. Changes made here go live immediately; use Site management to draft a profile first.',
+    note: 'Field staff are assigned to projects on each user’s page under Users & Access. Changes made here go live immediately; use Site Management to draft a profile first.',
     fields: [
       { name: 'name', label: 'Name', type: 'text', max: 150, required: true },
       { name: 'slug', label: 'Web address name', type: 'text', max: 120, unique: true, slugFrom: 'name', pattern: /^[a-z0-9-]+$/, hint: 'Lowercase words joined by hyphens, used in /businesses/<name>. Leave empty to make it from the name.' },
@@ -104,15 +118,16 @@ module.exports = [
   {
     slug: 'organizations',
     table: 'crm.organization',
-    title: 'Organizations',
+    title: 'Organizations and partners',
     singular: 'organization',
     group: 'records',
+    use: 'Companies, churches and groups linked to contacts. Tick one as a partner (and add its logo) to show it under Current partners on the Home page.',
     describe: (row) => row.name,
     archive: 'archived',
     sort: [['name', 'asc']],
     search: ['name', 'website'],
     list: ['name', 'website', 'is_public_partner', 'partner_sort_order', 'logo_photo_id'],
-    note: 'Organizations ticked as public partners appear under Current partners on the public site.',
+    note: 'Organizations ticked as public partners appear under Current partners on the Home page, with their logo when one is uploaded.',
     fields: [
       { name: 'name', label: 'Name', type: 'text', max: 200, required: true },
       { name: 'website', label: 'Website', type: 'text', max: 255, pattern: /^https?:\/\/\S+$/i, hint: 'Full address starting with https://' },
@@ -127,12 +142,13 @@ module.exports = [
     title: 'Board and leadership',
     singular: 'board member',
     group: 'records',
+    use: 'The people shown under Board and leadership on the About page. Add someone new or retire someone here.',
     describe: (row) => row.full_name,
     archive: 'is_active',
     sort: [['sort_order', 'asc']],
     search: ['full_name', 'title'],
     list: ['full_name', 'title', 'sort_order', 'photo_id'],
-    note: 'Changes made here go live immediately. To draft a change first, edit the person under Site management.',
+    note: 'Changes made here go live immediately. To draft a change first, edit the person under Site Management.',
     fields: [
       { name: 'full_name', label: 'Name', type: 'text', max: 100, required: true },
       { name: 'title', label: 'Title', type: 'text', max: 200, required: true },
@@ -144,9 +160,10 @@ module.exports = [
   {
     slug: 'documents',
     table: 'cms.document',
-    title: 'Accountability documents',
+    title: 'Documents',
     singular: 'document',
     group: 'records',
+    use: 'The PDFs on the public Documents page: annual reports, financial statements and governance documents.',
     describe: (row) => row.title,
     archive: 'archived',
     sort: [['year', 'desc'], ['title', 'asc']],
@@ -169,13 +186,14 @@ module.exports = [
     title: 'Pillar goals',
     singular: 'goal',
     group: 'records',
+    hidden: true, // edited (with draft and publish) on each focus area under Site Management
     describe: (row) => row.goal_text,
     archive: null,
     sort: [['pillar_id', 'asc'], ['sort_order', 'asc']],
     search: ['goal_text'],
     filters: ['pillar_id'],
     list: ['pillar_id', 'goal_text', 'sort_order'],
-    note: 'Goals are also edited, with draft and publish, on each focus area under Site management. Publishing there replaces the list.',
+    note: 'Goals are also edited, with draft and publish, on each focus area under Site Management. Publishing there replaces the list.',
     fields: [
       { name: 'pillar_id', label: 'Pillar', type: 'select', required: true, lookup: { table: 'core.pillar', label: 'name', order: 'sort_order' } },
       { name: 'goal_text', label: 'Goal', type: 'textarea', max: 300, required: true },
@@ -188,6 +206,7 @@ module.exports = [
     title: 'Rubric criteria',
     singular: 'criterion',
     group: 'records',
+    use: 'What reviewers score university applications against, and how many points each part is worth.',
     describe: (row) => row.name,
     archive: 'is_active',
     sort: [['sort_order', 'asc']],
@@ -207,6 +226,7 @@ module.exports = [
     title: 'Provinces',
     singular: 'province',
     group: 'records',
+    use: 'The provinces a project or business can be placed in.',
     describe: (row) => row.name,
     archive: 'is_active',
     sort: [['name', 'asc']],
@@ -220,6 +240,7 @@ module.exports = [
     title: 'Countries and states',
     singular: 'region',
     group: 'records',
+    use: 'The choices in the “Country / state” dropdown on the inquiry form, and the region shown on each contact.',
     describe: (row) => [row.country, row.state_province].filter(Boolean).join(' / '),
     archive: 'is_active',
     sort: [['country', 'asc'], ['state_province', 'asc']],
@@ -233,19 +254,20 @@ module.exports = [
   },
 
   // ---------------------------------------------------------------- lookup lists
-  lookupList('pillars', 'core.pillar', 'Pillars', 'pillar', { labelColumn: 'name', canCreate: false, note: 'The three pillars are built into the site, so none can be added here. Their page text is edited under Site management.' }),
+  lookupList('pillars', 'core.pillar', 'Pillars', 'pillar', { labelColumn: 'name', canCreate: false, note: 'The three pillars are built into the site, so none can be added here. Their page text is edited under Site Management.' }),
   lookupList('project-types', 'core.project_type', 'Project types', 'project type', { canCreate: false }),
   lookupList('entry-types', 'field.entry_type', 'Field entry types', 'entry type', { canCreate: false, note: 'The field app has built-in rules for each type, so types cannot be added here. Labels can be reworded.' }),
   lookupList('review-statuses', 'field.review_status', 'Review statuses', 'review status', { canCreate: false }),
   lookupList('edit-request-statuses', 'field.edit_request_status', 'Change request statuses', 'status', { canCreate: false }),
   lookupList('contact-statuses', 'crm.contact_status', 'Contact statuses', 'contact status', { canCreate: false }),
   lookupList('inquiry-types', 'crm.inquiry_type', 'Inquiry types', 'inquiry type', {
+    use: 'The kinds of inquiry people can send, and the staff member who usually owns each kind.',
     extra: [{ name: 'default_owner_user_id', label: 'Usual owner', type: 'select', lookup: CRM_STAFF, hint: 'Gets new inquiries of this type when AI triage suggests nobody. Leave empty for Unassigned.' }],
   }),
-  lookupList('support-types', 'crm.support_type', 'Types of support', 'support type'),
-  lookupList('giving-ranges', 'crm.giving_range', 'Giving ranges', 'giving range'),
+  lookupList('support-types', 'crm.support_type', 'Types of support', 'support type', { use: 'The “How would you like to help?” choices on the inquiry form.' }),
+  lookupList('giving-ranges', 'crm.giving_range', 'Giving ranges', 'giving range', { use: 'The gift size choices donors pick from on the inquiry form.' }),
   lookupList('likely-values', 'crm.likely_value', 'Likely values', 'likely value', { canCreate: false }),
-  lookupList('document-types', 'cms.document_type', 'Document types', 'document type'),
+  lookupList('document-types', 'cms.document_type', 'Document types', 'document type', { use: 'The headings documents are grouped under on the public Documents page.' }),
   lookupList('problem-statuses', 'uni.problem_status', 'University problem statuses', 'status', { canCreate: false }),
   lookupList('application-statuses', 'uni.application_status', 'University application statuses', 'status', { canCreate: false }),
 
@@ -256,6 +278,7 @@ module.exports = [
     title: 'Sign-ins',
     singular: 'sign-in',
     group: 'logs',
+    hidden: true,
     readOnly: true,
     archive: null,
     sort: [['started_at', 'desc']],
@@ -279,6 +302,7 @@ module.exports = [
     title: 'Emails sent',
     singular: 'email',
     group: 'logs',
+    hidden: true,
     readOnly: true,
     archive: null,
     sort: [['created_at', 'desc']],
@@ -301,6 +325,7 @@ module.exports = [
     title: 'AI calls',
     singular: 'AI call',
     group: 'logs',
+    hidden: true,
     readOnly: true,
     archive: null,
     sort: [['created_at', 'desc']],
@@ -326,6 +351,7 @@ module.exports = [
     title: 'Contact status history',
     singular: 'status change',
     group: 'logs',
+    hidden: true,
     readOnly: true,
     archive: null,
     sort: [['changed_at', 'desc']],

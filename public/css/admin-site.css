@@ -1,33 +1,167 @@
-/* Site management, Stories, Manage data and Audit log screens.
+/* Site Management, Stories, Manage Data and Audit Log screens.
    Loaded on top of admin.css; colors come from tokens.css. */
 
-/* ---------------------------------------------------------------- content list */
-.site-nav details + details {
-  margin-top: var(--space-3);
+/* ---------------------------------------------------------------- Site Management main page
+   Every editable section, grouped under the public page it appears on. */
+.site-group {
+  margin-bottom: var(--space-6);
 }
 
-.site-nav summary {
-  cursor: pointer;
-  min-height: 44px;
+.site-group-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
+  border-bottom: 2px solid var(--border);
 }
 
-.site-nav summary h2 {
-  display: inline;
+.site-group-head h2 {
   margin: 0;
+}
+
+.site-group-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-left: auto;
+  font-size: 0.95rem;
+}
+
+.site-group-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+}
+
+.site-subhead {
+  margin: var(--space-4) 0 var(--space-2);
   font-family: var(--font-body);
-  font-size: 1rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.section-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 100%;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  color: var(--ink);
+  transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease);
+}
+
+.section-card:hover,
+.section-card:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-overlay);
+  transform: translateY(-2px);
+}
+
+.section-card-title {
+  color: var(--link);
+  font-size: 1.05rem;
+}
+
+.section-card-hint {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+/* ---------------------------------------------------------------- section editor */
+.section-form {
+  max-width: 52rem;
+}
+
+/* The "unsaved changes" bar: appears as soon as something is edited and
+   stays on screen until the change is saved or published. */
+.unsaved-bar {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  background: var(--highlight);
+  border: 2px solid var(--cta);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-overlay);
+  animation: unsaved-in 300ms var(--ease);
+}
+
+.unsaved-bar[hidden] {
+  display: none;
+}
+
+.unsaved-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: 700;
-  letter-spacing: 0;
 }
 
-.site-nav .item-list a.item {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
+.unsaved-bar .button-row {
+  margin: 0;
 }
 
-/* ---------------------------------------------------------------- preview */
+/* Leave room so the bar never covers the end of the form. */
+.staff-main:has(.unsaved-bar:not([hidden])) {
+  padding-bottom: 9rem;
+}
+
+@keyframes unsaved-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* ---------------------------------------------------------------- full-screen preview
+   The dialog fills the screen and holds an iframe; the orange border and the
+   "Preview" label are drawn by the preview page itself. */
+dialog.preview-dialog {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--canvas);
+}
+
+.preview-dialog iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ---------------------------------------------------------------- inline preview (story editor) */
 .site-preview {
   background: var(--surface);
   border: 1px solid var(--border);

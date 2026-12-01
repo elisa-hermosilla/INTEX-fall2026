@@ -1,0 +1,59 @@
+<%#
+  Projects & Businesses: two tabs, search and Filters (the shared list header).
+  Clicking a row opens that project's details in a pop-up; without JavaScript
+  the same link opens the full detail page.
+  Locals: tab, tabs, search, pillar, province, status, pillars, provinces, rows, filtersOpen.
+%>
+<%- include('../partials/top') %>
+<% const noun = tab === 'businesses' ? 'business' : 'project'; %>
+<div class="page-head">
+  <div>
+    <h1>Projects &amp; Businesses</h1>
+    <p>Where SR&amp;C works. Field staff record entries against these, and active ones appear on the public site.</p>
+  </div>
+  <% if (user.isAdmin) { %>
+    <a class="button" href="/admin/data/projects/new"><%- icon('plus') %> Add <%= noun %></a>
+  <% } %>
+</div>
+
+<%- include('../partials/list-head', {
+  action: '/admin/projects', tabs: tabs, tab: tab, q: search, searchLabel: 'Search by name, village or description', filtersOpen: filtersOpen,
+  filters: [
+    { name: 'pillar', label: 'Pillar', all: 'All pillars', value: pillar, options: pillars.map(function (p) { return { value: p.id, label: p.name }; }) },
+    { name: 'province', label: 'Province', all: 'All provinces', value: province, options: provinces.map(function (p) { return { value: p.id, label: p.name }; }) },
+    { name: 'status', label: 'Status', all: 'Active', value: status, options: [{ value: 'inactive', label: 'Deactivated' }] },
+  ],
+}) %>
+
+<div class="table-wrap" role="region" aria-label="<%= tab === 'businesses' ? 'Businesses' : 'Projects' %>" tabindex="0">
+  <table>
+    <thead>
+      <tr><th scope="col"><span class="visually-hidden">Photo</span></th><th scope="col">Name</th><th scope="col">Pillar</th><th scope="col">Place</th><th scope="col">Started</th><th scope="col">Assigned staff</th><th scope="col">Status</th></tr>
+    </thead>
+    <tbody>
+      <% if (rows.length === 0) { %>
+        <tr><td colspan="7"><%= search || pillar || province ? 'Nothing matches this search and these filters.' : status ? 'Nothing is deactivated.' : 'Nothing here yet.' %></td></tr>
+      <% } %>
+      <% rows.forEach(function (p) { %>
+        <tr>
+          <td><% if (p.photo_id) { %><img class="project-thumb" src="/media/<%= p.photo_id %>/400" alt="" width="56" height="42" loading="lazy"><% } %></td>
+          <td><a href="/admin/projects/<%= p.id %>" data-open-dialog="project-<%= p.id %>"><%= p.name %></a></td>
+          <td><%= p.pillar_name %></td>
+          <td><%= [p.village, p.province].filter(Boolean).join(', ') %></td>
+          <td class="nowrap"><%= p.start_date ? fmtDate(p.start_date) : '' %></td>
+          <td><%= p.staff.length ? p.staff.map(function (s) { return s.name; }).join(', ') : 'None' %></td>
+          <td><span class="pill <%= p.is_active ? 'pill-success' : 'pill-closed' %>"><%= p.is_active ? 'Active' : 'Deactivated' %></span></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<%# One pop-up per row, opened by the row's link (admin.js handles data-open-dialog). %>
+<% rows.forEach(function (p) { %>
+  <dialog id="project-<%= p.id %>" class="project-dialog" aria-labelledby="project-<%= p.id %>-title">
+    <h2 id="project-<%= p.id %>-title"><%= p.name %></h2>
+    <%- include('_detail', { project: p, inDialog: true }) %>
+  </dialog>
+<% }) %>
+<%- include('../partials/bottom') %>

@@ -1,0 +1,61 @@
+<%#
+  Everything about one project or business: every field, the primary photo,
+  the staff assigned to it, and the Edit and Deactivate / Reactivate buttons.
+  Used twice: inside the pop-up on the list and on the full detail page.
+  Locals: project, inDialog (true inside the pop-up).
+%>
+<% const p = project; %>
+<div class="project-detail">
+  <% if (p.photo_id) { %>
+    <img class="project-photo" src="/media/<%= p.photo_id %>/800" alt="<%= p.photo_alt || '' %>" width="640" height="480" loading="lazy">
+  <% } else { %>
+    <p class="project-photo project-photo-empty muted">No primary photo yet.</p>
+  <% } %>
+
+  <dl class="dl project-facts">
+    <dt>Type</dt><dd><%= p.type_label %></dd>
+    <dt>Pillar</dt><dd><%= p.pillar_name %></dd>
+    <dt>Status</dt><dd><span class="pill <%= p.is_active ? 'pill-success' : 'pill-closed' %>"><%= p.is_active ? 'Active' : 'Deactivated' %></span></dd>
+    <dt>Village or community</dt><dd><%= p.village || 'Not set' %></dd>
+    <dt>Province</dt><dd><%= p.province %></dd>
+    <dt>Map position</dt><dd><%= p.latitude !== null && p.longitude !== null ? Number(p.latitude).toFixed(4) + ', ' + Number(p.longitude).toFixed(4) : 'Not set' %></dd>
+    <dt>Start date</dt><dd><%= p.start_date ? fmtDate(p.start_date) : 'Not set' %></dd>
+    <dt>Web address name</dt><dd><%= p.slug || 'Not set' %></dd>
+    <dt>Field entries</dt><dd><%= fmtNumber(p.entries) %><% if (p.last_entry_date) { %>, latest <%= fmtDate(p.last_entry_date) %><% } %></dd>
+    <dt>Last changed</dt><dd><%= fmtDateTime(p.updated_at) %></dd>
+  </dl>
+
+  <h3>Description</h3>
+  <% if (p.description) { %><div class="prose"><%- p.descriptionHtml %></div><% } else { %><p class="muted">No description yet.</p><% } %>
+
+  <h3>Assigned staff</h3>
+  <% if (p.staff.length === 0) { %>
+    <p class="muted">No field staff are assigned. Assign people on their page under Users &amp; Access.</p>
+  <% } else { %>
+    <ul class="staff-list">
+      <% p.staff.forEach(function (s) { %>
+        <li><% if (user.isAdmin) { %><a href="/admin/users/<%= s.id %>"><%= s.name %></a><% } else { %><%= s.name %><% } %><% if (!s.active) { %> <span class="small muted">(deactivated)</span><% } %></li>
+      <% }) %>
+    </ul>
+  <% } %>
+
+  <div class="button-row project-actions">
+    <% if (user.isAdmin) { %>
+      <a class="button" href="/admin/data/projects/<%= p.id %>"><%- icon('pencil') %> Edit</a>
+      <% if (p.is_active) { %>
+        <form class="inline-form" method="post" action="/admin/projects/<%= p.id %>/active" data-confirm="Deactivate &quot;<%= p.name %>&quot;? It leaves the public site and the field app. Its entries are kept and you can reactivate it.">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="active" value="0">
+          <button class="button button-danger" type="submit"><%- icon('archive') %> Deactivate</button>
+        </form>
+      <% } else { %>
+        <form class="inline-form" method="post" action="/admin/projects/<%= p.id %>/active">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="active" value="1">
+          <button class="button button-outline" type="submit"><%- icon('refresh') %> Reactivate</button>
+        </form>
+      <% } %>
+    <% } %>
+    <% if (locals.inDialog) { %><button class="button button-outline" type="button" data-close-dialog>Close</button><% } %>
+  </div>
+</div>

@@ -1,12 +1,12 @@
 <%# The source entries behind one figure. Locals: update, figure, entries, figureKey(), formatValue(). %>
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
-<p class="crumbs"><a href="/admin/updates">Donor updates</a> / <a href="/admin/updates/<%= update.id %>"><%= update.title %></a> / Source entries</p>
+<a class="back-link" href="/admin/updates/<%= update.id %>"><%- icon('arrow-left', { size: 16 }) %> Back to the newsletter</a>
 <div class="page-head">
   <div>
     <h1><%= figure.label %></h1>
     <p>Placeholder <code>{{<%= figureKey(figure) %>}}</code> &middot; value <strong><%= formatValue(figure) %></strong> &middot; calculated from <%= entries.length %> approved field entr<%= entries.length === 1 ? 'y' : 'ies' %>.</p>
   </div>
-  <a class="button button-outline" href="/admin/updates/<%= update.id %>"><%- icon('chevron-left') %> Back to the update</a>
+  <a class="button button-outline" href="/admin/updates/<%= update.id %>"><%- icon('chevron-left') %> Back to the newsletter</a>
 </div>
 
 <div class="table-wrap" role="region" aria-label="Source entries" tabindex="0">

@@ -1,7 +1,7 @@
 <%# Every contact (one per email address), whether they came from a form or were added by staff. %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <% const nm = (r) => `${r.first_name} ${r.last_name}`.replace(/ -$/, ''); %>
-<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / Contacts</p>
+<a class="back-link" href="/admin/inquiries"><%- icon('arrow-left', { size: 16 }) %> Back to inquiries</a>
 <div class="page-head">
   <div>
     <h1>Contacts</h1>
@@ -9,7 +9,7 @@
   </div>
   <div class="button-row">
     <% if (user.can.can_export) { %>
-      <a class="button button-outline" href="/admin/inquiries/export.csv<%= qs(params) %>"><%- icon('upload') %> Export CSV</a>
+      <a class="button button-outline" href="/admin/inquiries/export.csv<%= qs(Object.assign({}, params, { tab: '', show: tab === 'archived' ? 'archived' : '' })) %>"><%- icon('upload') %> Export CSV</a>
     <% } %>
     <% if (user.can.can_edit_crm) { %>
       <a class="button" href="/admin/contacts/new"><%- icon('plus') %> Add contact</a>
@@ -17,35 +17,21 @@
   </div>
 </div>
 
-<form class="card filters filters-contacts" method="get" action="/admin/contacts">
-  <input type="hidden" name="f" value="1">
-  <div class="field">
-    <label for="q">Search</label>
-    <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Name, email or organization">
-  </div>
-  <div class="field">
-    <label for="status">Status</label>
-    <select id="status" name="status">
-      <option value="">All statuses</option>
-      <% options.statuses.forEach(function (s) { %><option value="<%= s.id %>" <%= filters.status === s.id ? 'selected' : '' %>><%= s.label %></option><% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="owner">Owner</label>
-    <select id="owner" name="owner">
-      <option value="">Anyone</option>
-      <option value="me" <%= filters.owner === 'me' ? 'selected' : '' %>>Assigned to me</option>
-      <option value="unassigned" <%= filters.owner === 'unassigned' ? 'selected' : '' %>>Unassigned</option>
-      <% options.owners.forEach(function (o) { %><option value="<%= o.id %>" <%= filters.owner === String(o.id) ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %></option><% }) %>
-    </select>
-  </div>
-  <div class="full row">
-    <label class="check"><input type="checkbox" name="archived" value="1" <%= filters.archived ? 'checked' : '' %>> Show archived and erased contacts</label>
-    <span class="grow"></span>
-    <a href="/admin/contacts">Clear filters</a>
-    <button class="button" type="submit">Apply filters</button>
-  </div>
-</form>
+<%- include('../partials/list-head', {
+  action: '/admin/contacts',
+  tab: tab,
+  tabs: [
+    { key: 'active', label: 'Active', count: tabCounts.active },
+    { key: 'archived', label: 'Archived', count: tabCounts.archived },
+  ],
+  q: filters.q,
+  searchLabel: 'Search name, email or organization',
+  filters: [
+    { name: 'status', label: 'Status', all: 'All statuses', value: filters.status, options: options.statuses.map((s) => ({ value: s.id, label: s.label })) },
+    { name: 'owner', label: 'Owner', all: 'Anyone', value: filters.owner, options: [{ value: 'me', label: 'Assigned to me' }, { value: 'unassigned', label: 'Unassigned' }].concat(options.owners.map((o) => ({ value: o.id, label: o.first_name + ' ' + o.last_name }))) },
+  ],
+  filtersOpen: filtersOpen,
+}) %>
 
 <div class="table-wrap" role="region" aria-label="Contacts" tabindex="0">
   <table>
@@ -54,11 +40,11 @@
     </thead>
     <tbody>
       <% if (list.rows.length === 0) { %>
-        <tr><td colspan="7">No contacts match these filters. <a href="/admin/contacts">Clear filters</a></td></tr>
+        <tr><td colspan="7"><%= tab === 'archived' ? 'No archived or erased contacts match.' : 'No contacts match.' %></td></tr>
       <% } %>
       <% list.rows.forEach(function (c) { %>
         <tr>
-          <td><a href="/admin/contacts/<%= c.id %>"><strong><%= nm(c) %></strong></a><br><span class="small muted"><%= c.erased_at ? '' : c.email %></span></td>
+          <td><a href="/admin/contacts/<%= c.id %>"><%= nm(c) %></a><br><span class="small muted"><%= c.erased_at ? '' : c.email %></span></td>
           <td><%= c.organization || 'Individual' %><% if (c.job_title) { %><br><span class="small muted"><%= c.job_title %></span><% } %></td>
           <td>
             <span class="pill <%= pillClass(c.status_code) %>"><%= c.status_label %></span>

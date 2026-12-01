@@ -1,4 +1,8 @@
-// Stories and consent.
+// Stories, and Photos & Consent.
+//
+// v0.2: the Stories list has three tabs (Unapproved, Current, Archived) with
+// one-click Publish, Unpublish, Archive and Restore, and Photos & Consent is
+// its own page (/admin/stories/consent) nested under Stories in the sidebar.
 //
 // A public story is built by an editor from an APPROVED field entry of type
 // Story (the raw story is the entry's note). Stories use the same
@@ -73,64 +77,143 @@ async function uniqueSlug(wanted, storyId) {
 }
 
 // ---------------------------------------------------------------- list
+// Unapproved = written but never published (or unpublished again).
+// Current    = published. Archived = taken out of use, restorable.
+const STORY_TABS = ['unapproved', 'current', 'archived'];
+
+function storyContext(query) {
+  return {
+    tab: STORY_TABS.includes(query.tab) ? query.tab : 'unapproved',
+    q: String(query.q || '').trim().slice(0, 100),
+    pillar: Number(query.pillar) || '',
+    project: Number(query.project) || '',
+  };
+}
+
+function storyQuery(ctx, tab = ctx.tab) {
+  const query = knex('story as s').join('field_entry as e', 'e.id', 's.source_entry_id').join('project as p', 'p.id', 'e.project_id').join('pillar as pl', 'pl.id', 'p.pillar_id');
+  if (tab === 'archived') query.whereNotNull('s.archived_at');
+  else if (tab === 'current') query.whereNull('s.archived_at').whereNotNull('s.published_at');
+  else query.whereNull('s.archived_at').whereNull('s.published_at');
+  if (ctx.q) query.where((w) => w.whereILike('s.title', `%${ctx.q}%`).orWhereILike('p.name', `%${ctx.q}%`));
+  if (ctx.pillar) query.where('p.pillar_id', ctx.pillar);
+  if (ctx.project) query.where('e.project_id', ctx.project);
+  return query;
+}
+
 router.get('/stories', async (req, res) => {
-  const tab = req.query.tab === 'photos' ? 'photos' : 'stories';
-  const showArchived = req.query.show === 'archived';
-  const base = { title: 'Stories and consent', section: 'stories', styles: ['/css/admin-site.css'], tab, showArchived, canEdit: req.user.can.can_publish, canWithdraw: req.user.can.can_review_entries };
+  // Photos & Consent used to be a tab here; old links go to its own page.
+  if (req.query.tab === 'photos') return res.redirect(301, '/admin/stories/consent');
+  const ctx = storyContext(req.query);
 
-  if (tab === 'photos') {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const size = 24;
-    const total = Number((await knex('photo').count('* as n').first()).n);
-    const photos = await knex('photo as ph')
-      .leftJoin('field_entry as e', 'e.id', 'ph.entry_id')
-      .leftJoin('review_status as rs', 'rs.id', 'e.review_status_id')
-      .leftJoin('project as p', 'p.id', 'e.project_id')
-      .orderBy('ph.created_at', 'desc')
-      .limit(size)
-      .offset((page - 1) * size)
-      .select('ph.id', 'ph.alt_text', 'ph.source', 'ph.is_hidden', 'ph.upload_status', 'ph.entry_id', 'e.entry_date', 'rs.code as entry_status', 'rs.label as entry_status_label', 'p.name as project_name', knex.raw('exists (select 1 from v_publishable_photo v where v.id = ph.id) as is_public'));
-    const links = await knex('photo_person as pp').join('entry_person as pe', 'pe.id', 'pp.person_id').whereIn('pp.photo_id', photos.map((p) => p.id)).select('pp.photo_id', 'pe.*');
-    for (const photo of photos) {
-      photo.people = links.filter((l) => l.photo_id === photo.id).map((p) => ({ ...p, consent: consent.status(p) }));
-      // Plain-language reasons a photo is not public.
-      photo.reasons = [];
-      if (photo.upload_status !== 'uploaded') photo.reasons.push('The upload has not finished.');
-      if (photo.is_hidden) photo.reasons.push('A reviewer hid this photo.');
-      if (photo.entry_id && photo.entry_status !== 'approved') photo.reasons.push(`Its field entry is ${String(photo.entry_status_label).toLowerCase()}, not approved.`);
-      photo.people.filter((p) => !p.consent.ok).forEach((p) => photo.reasons.push(`${p.full_name}: ${p.consent.label.toLowerCase()}.`));
-    }
-    return res.render('admin/stories/index', { ...base, photos, page, pages: Math.max(1, Math.ceil(total / size)), total });
+  const [drafts, stories, counts, pillars, projects, available] = await Promise.all([
+    content.draftIds('story'),
+    storyQuery(ctx)
+      .orderByRaw('s.published_at desc nulls first, s.id desc')
+      .select('s.id', 's.title', 's.photo_id', 's.is_featured', 's.published_at', 's.archived_at', 's.updated_at', 'p.name as project_name', 'pl.name as pillar_name', knex.raw('exists (select 1 from v_public_story v where v.id = s.id) as is_public')),
+    Promise.all(STORY_TABS.map((tab) => storyQuery(ctx, tab).count('* as n').first())),
+    knex('pillar').orderBy('sort_order').select('id', 'name'),
+    knex('project').orderBy('name').select('id', 'name'),
+    // Approved Story entries that have not been turned into a story yet.
+    knex('field_entry as e')
+      .join('entry_type as et', 'et.id', 'e.entry_type_id')
+      .join('review_status as rs', 'rs.id', 'e.review_status_id')
+      .join('project as p', 'p.id', 'e.project_id')
+      .where({ 'et.code': 'story', 'rs.code': 'approved' })
+      .whereNotExists(knex('story as s').whereRaw('s.source_entry_id = e.id'))
+      .orderBy('e.entry_date', 'desc')
+      .select('e.id', 'e.entry_date', 'e.note', 'p.name as project_name'),
+  ]);
+  stories.forEach((story) => { story.hasDraft = drafts.includes(story.id); });
+
+  return res.render('admin/stories/index', {
+    title: 'Stories',
+    section: 'stories',
+    styles: ['/css/admin-site.css', '/css/admin-entries.css'],
+    ctx,
+    stories,
+    counts: Object.fromEntries(STORY_TABS.map((tab, i) => [tab, Number(counts[i].n)])),
+    pillars,
+    projects,
+    available,
+    excerpt: markdown.excerpt,
+    canEdit: req.user.can.can_publish,
+    filtersOpen: req.query.filters === 'open',
+  });
+});
+
+// ---------------------------------------------------------------- photos & consent
+// Every photo, who is in it, and whether it may be shown publicly (and if
+// not, why not, in plain language).
+const CONSENT_TABS = ['all', 'public', 'blocked'];
+const CONSENT_PAGE = 24;
+const IS_PUBLIC_SQL = 'exists (select 1 from v_publishable_photo v where v.id = ph.id)';
+
+function consentContext(query) {
+  return {
+    tab: CONSENT_TABS.includes(query.tab) ? query.tab : 'all',
+    q: String(query.q || '').trim().slice(0, 100),
+    project: Number(query.project) || '',
+    page: Math.max(1, parseInt(query.page, 10) || 1),
+  };
+}
+
+function consentQuery(ctx, tab = ctx.tab) {
+  const query = knex('photo as ph').leftJoin('field_entry as e', 'e.id', 'ph.entry_id').leftJoin('review_status as rs', 'rs.id', 'e.review_status_id').leftJoin('project as p', 'p.id', 'e.project_id');
+  if (tab === 'public') query.whereRaw(IS_PUBLIC_SQL);
+  if (tab === 'blocked') query.whereRaw(`not ${IS_PUBLIC_SQL}`);
+  if (ctx.project) query.where('e.project_id', ctx.project);
+  if (ctx.q) {
+    // Search the description, the project, and the names of people in the photo.
+    const like = `%${ctx.q}%`;
+    query.where((w) =>
+      w.whereILike('ph.alt_text', like).orWhereILike('p.name', like).orWhereExists(knex('photo_person as pp').join('entry_person as pe', 'pe.id', 'pp.person_id').whereRaw('pp.photo_id = ph.id').whereILike('pe.full_name', like))
+    );
   }
+  return query;
+}
 
-  const drafts = await content.draftIds('story');
-  const stories = await knex('story as s')
-    .join('field_entry as e', 'e.id', 's.source_entry_id')
-    .join('project as p', 'p.id', 'e.project_id')
-    .join('pillar as pl', 'pl.id', 'p.pillar_id')
-    .modify((q) => (showArchived ? q.whereNotNull('s.archived_at') : q.whereNull('s.archived_at')))
-    .orderByRaw('s.published_at desc nulls first, s.id desc')
-    .select('s.id', 's.title', 's.photo_id', 's.is_featured', 's.published_at', 's.archived_at', 's.updated_at', 'p.name as project_name', 'pl.name as pillar_name', knex.raw('exists (select 1 from v_public_story v where v.id = s.id) as is_public'));
-  stories.forEach((s) => { s.hasDraft = drafts.includes(s.id); });
-
-  // Approved Story entries that have not been turned into a story yet.
-  const available = await knex('field_entry as e')
-    .join('entry_type as et', 'et.id', 'e.entry_type_id')
-    .join('review_status as rs', 'rs.id', 'e.review_status_id')
-    .join('project as p', 'p.id', 'e.project_id')
-    .where({ 'et.code': 'story', 'rs.code': 'approved' })
-    .whereNotExists(knex('story as s').whereRaw('s.source_entry_id = e.id'))
-    .orderBy('e.entry_date', 'desc')
-    .select('e.id', 'e.entry_date', 'e.note', 'p.name as project_name');
-
-  return res.render('admin/stories/index', { ...base, stories, available, excerpt: markdown.excerpt });
+router.get('/stories/consent', async (req, res) => {
+  const ctx = consentContext(req.query);
+  const [photos, counts, projects] = await Promise.all([
+    consentQuery(ctx)
+      .orderBy([{ column: 'ph.created_at', order: 'desc' }, { column: 'ph.id', order: 'asc' }])
+      .limit(CONSENT_PAGE)
+      .offset((ctx.page - 1) * CONSENT_PAGE)
+      .select('ph.id', 'ph.alt_text', 'ph.source', 'ph.is_hidden', 'ph.upload_status', 'ph.entry_id', 'e.entry_date', 'rs.code as entry_status', 'rs.label as entry_status_label', 'p.name as project_name', knex.raw(`${IS_PUBLIC_SQL} as is_public`)),
+    Promise.all(CONSENT_TABS.map((tab) => consentQuery(ctx, tab).count('* as n').first())),
+    knex('project').orderBy('name').select('id', 'name'),
+  ]);
+  const links = await knex('photo_person as pp').join('entry_person as pe', 'pe.id', 'pp.person_id').whereIn('pp.photo_id', photos.map((p) => p.id)).orderBy('pe.full_name').select('pp.photo_id', 'pe.*');
+  for (const photo of photos) {
+    photo.people = links.filter((l) => l.photo_id === photo.id).map((p) => ({ ...p, consent: consent.status(p) }));
+    // Plain-language reasons a photo is not public.
+    photo.reasons = [];
+    if (photo.upload_status !== 'uploaded') photo.reasons.push('The upload has not finished.');
+    if (photo.is_hidden) photo.reasons.push('A reviewer hid this photo.');
+    if (photo.entry_id && photo.entry_status !== 'approved') photo.reasons.push(`Its field entry is ${String(photo.entry_status_label).toLowerCase()}, not approved.`);
+    photo.people.filter((p) => !p.consent.ok).forEach((p) => photo.reasons.push(`${p.full_name}: ${p.consent.label.toLowerCase()}.`));
+  }
+  const tabCounts = Object.fromEntries(CONSENT_TABS.map((tab, i) => [tab, Number(counts[i].n)]));
+  return res.render('admin/stories/consent', {
+    title: 'Photos & Consent',
+    section: 'consent',
+    styles: ['/css/admin-entries.css'],
+    ctx,
+    photos,
+    counts: tabCounts,
+    projects,
+    hasMore: ctx.page * CONSENT_PAGE < tabCounts[ctx.tab],
+    canWithdraw: req.user.can.can_review_entries,
+    filtersOpen: req.query.filters === 'open',
+  });
 });
 
 // ---------------------------------------------------------------- consent withdrawal
 // A full page (not only a dialog) so it works without JavaScript and can
 // explain the consequence in plain language before anything happens.
 function backTo(value) {
-  return typeof value === 'string' && value.startsWith('/admin/') && !value.startsWith('//') ? value : '/admin/stories?tab=photos';
+  return typeof value === 'string' && value.startsWith('/admin/') && !value.includes('//') && !value.includes('\\') ? value : '/admin/stories/consent';
 }
 
 router.get('/stories/people/:personId/withdraw', canReview, async (req, res, next) => {
@@ -141,7 +224,7 @@ router.get('/stories/people/:personId/withdraw', canReview, async (req, res, nex
     knex('photo_person').where({ person_id: person.id }).count('* as n').first(),
     knex('story').where({ source_entry_id: person.entry_id }).whereNull('archived_at').count('* as n').first(),
   ]);
-  return res.render('admin/stories/withdraw', { title: 'Withdraw consent', section: 'stories', styles: ['/css/admin-site.css'], person, status: consent.status(person), photoCount: Number(photoCount.n), storyCount: Number(storyCount.n), back: backTo(req.query.back) });
+  return res.render('admin/stories/withdraw', { title: 'Withdraw consent', section: 'consent', styles: ['/css/admin-site.css'], person, status: consent.status(person), photoCount: Number(photoCount.n), storyCount: Number(storyCount.n), back: backTo(req.query.back) });
 });
 
 router.post('/stories/people/:personId/withdraw', canReview, async (req, res, next) => {
@@ -276,6 +359,23 @@ async function saveStory(req, res, next, { thenPublish }) {
   return res.redirect(`/admin/stories/${story.id}`);
 }
 
+// Where a one-click action from the list returns to: the tab it was pressed on.
+const listReturn = (req, fallback) => (typeof req.body.back === 'string' && req.body.back.startsWith('/admin/stories') && !req.body.back.includes('//') && !req.body.back.includes('\\') ? req.body.back : fallback);
+
+// One-click Publish from the Unapproved tab: publishes the story as it is
+// saved (its draft, if it has one), with no form to fill in.
+router.post('/stories/:id/publish-now', canPublish, async (req, res, next) => {
+  const story = await loadStory(Number(req.params.id));
+  if (!story || story.archived_at) return next();
+  const published = await content.publish('story', story.id, req);
+  if (!published && !story.published_at) {
+    await knex('story').where({ id: story.id }).update({ published_at: knex.fn.now() });
+    await audit.log(req, { action: 'publish', table: 'cms.story', recordId: story.id, summary: `Published the story "${story.title}"` });
+  }
+  req.flash('success', `Published "${story.title}". It is on the public site if everyone in it has given consent.`);
+  return res.redirect(listReturn(req, `/admin/stories/${story.id}`));
+});
+
 router.post('/stories/:id/draft', canPublish, form.uploads, (req, res, next) => saveStory(req, res, next, { thenPublish: false }));
 router.post('/stories/:id/publish', canPublish, form.uploads, (req, res, next) => saveStory(req, res, next, { thenPublish: true }));
 
@@ -302,8 +402,8 @@ router.post('/stories/:id/unpublish', canPublish, async (req, res, next) => {
   if (!story) return next();
   await knex('story').where({ id: story.id }).update({ published_at: null, is_featured: false });
   await audit.log(req, { action: 'update', table: 'cms.story', recordId: story.id, summary: `Unpublished the story "${story.title}"`, changes: { published_at: [story.published_at, null] } });
-  req.flash('success', 'The story is no longer on the public site. You can publish it again at any time.');
-  return res.redirect(`/admin/stories/${story.id}`);
+  req.flash('success', `"${story.title}" is no longer on the public site. It is in the Unapproved tab and can be published again at any time.`);
+  return res.redirect(listReturn(req, `/admin/stories/${story.id}`));
 });
 
 // Archive instead of delete: the story leaves lists and the public site but
@@ -314,8 +414,8 @@ router.post('/stories/:id/archive', canPublish, async (req, res, next) => {
   const archive = req.body.archive !== '0';
   await knex('story').where({ id: story.id }).update(archive ? { archived_at: knex.fn.now(), archived_by: req.user.id, is_featured: false } : { archived_at: null, archived_by: null });
   await audit.log(req, { action: archive ? 'archive' : 'restore', table: 'cms.story', recordId: story.id, summary: `${archive ? 'Archived' : 'Restored'} the story "${story.title}"` });
-  req.flash('success', archive ? 'Story archived. It is off the public site and can be restored from the Archived list.' : 'Story restored.');
-  return res.redirect(archive ? '/admin/stories' : `/admin/stories/${story.id}`);
+  req.flash('success', archive ? `"${story.title}" archived. It is off the public site and can be restored from the Archived tab.` : `"${story.title}" restored.`);
+  return res.redirect(listReturn(req, archive ? '/admin/stories?tab=archived' : `/admin/stories/${story.id}`));
 });
 
 module.exports = router;

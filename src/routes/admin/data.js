@@ -1,8 +1,12 @@
-// "Manage data" (admins only): list, add, edit and archive/restore screens
+// "Manage Data" (admins only): list, add, edit and archive/restore screens
 // for the tables that have no screen of their own, all generated from the
 // config in src/admin/data-tables.js. Nothing here deletes a row: records are
-// archived or deactivated so their links and history stay intact. Log and
-// history tables are view-only.
+// archived or deactivated so their links and history stay intact.
+//
+// v0.2: the Manage Data page only shows data that cannot be edited anywhere
+// else and that staff can really change. Tables marked `hidden` in the config
+// (projects, which have their own page; fixed lookup lists; view-only logs)
+// have no card, though their screens still answer at their address.
 
 const crypto = require('node:crypto');
 const express = require('express');
@@ -19,8 +23,7 @@ const router = express.Router();
 const PAGE_SIZE = 25;
 const GROUPS = [
   ['records', 'Records', 'Data staff may need to add to or correct.'],
-  ['lookups', 'Lookup lists', 'The choices in dropdowns. Values are deactivated, never deleted.'],
-  ['logs', 'Logs and history', 'View only. These records can never be changed or removed.'],
+  ['lookups', 'Dropdown choices', 'The choices people pick from in forms. Values are deactivated, never deleted.'],
 ];
 
 router.use('/data', requireAdmin);
@@ -28,6 +31,9 @@ router.use('/data', requireAdmin);
 const findTable = (slug) => tables.find((t) => t.slug === slug);
 const fieldByName = (cfg, name) => cfg.fields.find((f) => f.name === name);
 const sectionFor = (cfg) => (cfg.slug === 'projects' ? 'projects' : 'data');
+// Where Back and "after saving" lead: the table's own list, unless it has a page elsewhere.
+const homeOf = (cfg) => cfg.home || `/admin/data/${cfg.slug}`;
+const STYLES = ['/css/admin-site.css', '/css/admin-manage.css'];
 const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // Options for every select field: fixed choices from the config, or rows of
@@ -78,15 +84,17 @@ const isArchived = (cfg, row) => (cfg.archive === 'archived' ? Boolean(row.archi
 
 // ---------------------------------------------------------------- index
 router.get('/data', (req, res) => {
-  const groups = GROUPS.map(([key, title, text]) => ({ title, text, tables: tables.filter((t) => t.group === key) }));
-  res.render('admin/data/index', { title: 'Manage data', section: 'data', styles: ['/css/admin-site.css'], groups });
+  const groups = GROUPS.map(([key, title, text]) => ({ title, text, tables: tables.filter((t) => t.group === key && !t.hidden) }));
+  res.render('admin/data/index', { title: 'Manage Data', section: 'data', styles: STYLES, groups });
 });
 
 // ---------------------------------------------------------------- list
 router.get('/data/:table', async (req, res, next) => {
   const cfg = findTable(req.params.table);
   if (!cfg) return next();
-  const showArchived = req.query.archived === '1' && Boolean(cfg.archive);
+  // A table with its own page elsewhere has no generic list.
+  if (cfg.home) return res.redirect(cfg.home);
+  const showArchived = (req.query.tab === 'archived' || req.query.archived === '1') && Boolean(cfg.archive);
   const search = String(req.query.q || '').trim().slice(0, 100);
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const options = await loadOptions(cfg);
@@ -114,7 +122,8 @@ router.get('/data/:table', async (req, res, next) => {
   return res.render('admin/data/list', {
     title: cfg.title,
     section: sectionFor(cfg),
-    styles: ['/css/admin-site.css'],
+    styles: STYLES,
+    filtersOpen: req.query.filters === 'open',
     cfg,
     columns: cfg.list.map((name) => fieldByName(cfg, name)),
     filterFields: (cfg.filters || []).map((name) => fieldByName(cfg, name)),
@@ -240,7 +249,8 @@ async function renderForm(req, res, cfg, { row, values, errors = {}, status = 20
   res.status(status).render('admin/data/form', {
     title: row ? `Edit ${cfg.singular}` : `Add ${cfg.singular}`,
     section: sectionFor(cfg),
-    styles: ['/css/admin-site.css'],
+    styles: STYLES,
+    home: homeOf(cfg),
     cfg,
     row,
     values,
@@ -294,7 +304,7 @@ router.post('/data/:table', form.uploads, async (req, res, next) => {
     return created;
   });
   req.flash('success', `Added "${cfg.describe(row)}".`);
-  return res.redirect(`/admin/data/${cfg.slug}`);
+  return res.redirect(homeOf(cfg));
 });
 
 // ---------------------------------------------------------------- edit
@@ -324,14 +334,14 @@ router.post('/data/:table/:id', form.uploads, async (req, res, next) => {
   const changes = audit.diff(comparable(cfg, row, names), comparable(cfg, values, names), names);
   if (Object.keys(changes).length === 0) {
     req.flash('success', 'No changes to save.');
-    return res.redirect(`/admin/data/${cfg.slug}`);
+    return res.redirect(homeOf(cfg));
   }
   await knex.transaction(async (trx) => {
     await trx(cfg.table).where({ id: row.id }).update(values);
     await audit.log(req, { action: 'update', table: cfg.table, recordId: row.id, summary: `Edited ${cfg.singular} "${cfg.describe({ ...row, ...values })}"`, changes, trx });
   });
   req.flash('success', 'Changes saved.');
-  return res.redirect(`/admin/data/${cfg.slug}`);
+  return res.redirect(homeOf(cfg));
 });
 
 // ---------------------------------------------------------------- archive and restore
@@ -348,8 +358,8 @@ router.post('/data/:table/:id/archive', async (req, res, next) => {
     await trx(cfg.table).where({ id: row.id }).update(update);
     await audit.log(req, { action: restore ? 'restore' : 'archive', table: cfg.table, recordId: row.id, summary: `${restore ? 'Restored' : 'Archived'} ${cfg.singular} "${cfg.describe(row)}"`, trx });
   });
-  req.flash('success', restore ? `Restored "${cfg.describe(row)}".` : `Archived "${cfg.describe(row)}". Find it again with the Archived filter.`);
-  return res.redirect(`/admin/data/${cfg.slug}`);
+  req.flash('success', restore ? `Restored "${cfg.describe(row)}".` : `Archived "${cfg.describe(row)}". Find it again under the ${cfg.archive === 'is_active' ? 'Deactivated' : 'Archived'} tab.`);
+  return res.redirect(homeOf(cfg));
 });
 
 module.exports = router;

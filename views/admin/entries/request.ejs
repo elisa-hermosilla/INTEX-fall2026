@@ -10,7 +10,7 @@
   const isOpen = ['pending', 'conflict'].includes(request.status);
   const cell = (text) => text === '' ? '<span class="muted">(empty)</span>' : escapeHtml(text);
 %>
-<p class="crumbs"><a href="/admin/entries">Field entries</a> / <a href="/admin/edit-requests">Change requests</a> / <%= request.project_name %></p>
+<a class="back-link" href="/admin/entries?tab=pending"><%- icon('arrow-left', { size: 16 }) %> Back to list</a>
 <div class="page-head">
   <div>
     <h1>Change request</h1>

@@ -1,73 +1,196 @@
+<%#
+  Users & Access: one page with three tabs (v0.2).
+    users    search, role and status filters, two sections each with an Invite User pop-up
+    signins  live sessions, with remote sign-out
+    roles    the permission grid (moved here from its own page)
+  Locals: tab, tabs, search, role, status, filtersOpen, roles, projects, and
+  per tab: sections | signIns | roleRows, labels, permissions.
+%>
 <%- include('../partials/top') %>
 <div class="page-head">
   <div>
-    <h1>Users and access</h1>
+    <h1>Users &amp; Access</h1>
     <p>One account system for the admin site and the SR&amp;C app.</p>
   </div>
-  <a class="button" href="/admin/users/new"><%- icon('plus') %> Invite user</a>
 </div>
 
-<div class="tabs" role="navigation" aria-label="Show">
-  <a href="/admin/users" <% if (!showArchived) { %>aria-current="page"<% } %>>Active</a>
-  <a href="/admin/users?archived=1" <% if (showArchived) { %>aria-current="page"<% } %>>Deactivated</a>
-</div>
+<% if (tab === 'users') { %>
+  <%- include('../partials/list-head', {
+    action: '/admin/users', tabs: tabs, tab: tab, q: search, searchLabel: 'Search by name or email', filtersOpen: filtersOpen,
+    filters: [
+      { name: 'role', label: 'Role', all: 'All roles', value: role, options: roles.map(function (r) { return { value: r.code, label: r.label }; }) },
+      { name: 'status', label: 'Status', all: 'Active', value: status, options: [{ value: 'deactivated', label: 'Deactivated' }] },
+    ],
+  }) %>
 
-<div class="table-wrap" role="region" aria-label="Users" tabindex="0">
-  <table>
-    <thead>
-      <tr><th>User</th><th>Role</th><th>Signs in to</th><th>Projects</th><th>Last active</th><th><span class="visually-hidden">Actions</span></th></tr>
-    </thead>
-    <tbody>
-      <% if (users.length === 0) { %>
-        <tr><td colspan="6"><%= showArchived ? 'No deactivated users.' : 'No users yet.' %></td></tr>
-      <% } %>
-      <% users.forEach(function (u) {
-           const codes = u.roles.map((r) => r.code);
-           const targets = [];
-           if (codes.some((c) => ['admin', 'editor', 'viewer'].includes(c))) targets.push('Admin site');
-           if (codes.includes('field_staff')) targets.push('SR&C app'); %>
-        <tr>
-          <td><strong><%= u.first_name %> <%= u.last_name %></strong><br><span class="small muted"><%= u.email %></span></td>
-          <td><% u.roles.forEach(function (r) { %><span class="pill <%= pillClass(r.code) %>"><%= r.label %></span> <% }) %></td>
-          <td><%= targets.join(', ') || 'Nothing (no role)' %></td>
-          <td><%= codes.includes('field_staff') ? (u.projects.length ? u.projects.join(', ') : 'None assigned') : 'All projects' %></td>
-          <td>
-            <% if (u.online) { %><span class="pill pill-success">Online now</span>
-            <% } else if (u.last_synced_at && codes.includes('field_staff')) { %>Synced <%= fmtDateTime(u.last_synced_at) %>
-            <% } else if (u.last_active_at) { %><%= fmtDateTime(u.last_active_at) %>
-            <% } else { %><span class="muted">Never</span><% } %>
-          </td>
-          <td><a class="button button-outline button-small" href="/admin/users/<%= u.id %>">Edit<span class="visually-hidden"> <%= u.first_name %> <%= u.last_name %></span></a></td>
-        </tr>
-      <% }) %>
-    </tbody>
-  </table>
-</div>
+  <% sections.forEach(function (section) { %>
+    <section class="user-section" aria-labelledby="users-<%= section.key %>">
+      <div class="section-head">
+        <div>
+          <h2 id="users-<%= section.key %>"><%= section.title %></h2>
+          <p class="muted"><%= section.text %></p>
+        </div>
+        <%# Opens the pop-up below; without JavaScript it goes to the full-page form with the same role ticked. %>
+        <a class="button" href="/admin/users/new?role=<%= section.presetRole %>" data-open-dialog="invite-<%= section.key %>"><%- icon('plus') %> Invite User</a>
+      </div>
+      <div class="table-wrap" role="region" aria-label="<%= section.title %>" tabindex="0">
+        <table>
+          <thead>
+            <tr><th scope="col">User</th><th scope="col">Role</th><% if (section.key === 'field') { %><th scope="col">Projects</th><% } %><th scope="col">Last sign-in</th><th scope="col">Last active</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            <% if (section.users.length === 0) { %>
+              <tr><td colspan="6"><%= search || role ? 'Nobody matches this search and these filters.' : status ? 'No deactivated users.' : 'No users yet.' %></td></tr>
+            <% } %>
+            <% section.users.forEach(function (u) { %>
+              <tr>
+                <td><a href="/admin/users/<%= u.id %>"><%= u.first_name %> <%= u.last_name %></a><br><span class="small muted"><%= u.email %></span></td>
+                <td><% u.roles.forEach(function (r) { %><span class="pill <%= pillClass(r.code) %>"><%= r.label %></span> <% }) %><% if (u.roles.length === 0) { %><span class="muted">No role</span><% } %></td>
+                <% if (section.key === 'field') { %><td><%= u.projects.length ? u.projects.join(', ') : 'None assigned' %></td><% } %>
+                <td><% if (u.last_sign_in_at) { %><%= fmtDateTime(u.last_sign_in_at) %><% } else { %><span class="muted">Never</span><% } %></td>
+                <td>
+                  <% if (u.online) { %><span class="pill pill-success">Online now</span>
+                  <% } else if (section.key === 'field' && u.last_synced_at) { %>Synced <%= fmtDateTime(u.last_synced_at) %>
+                  <% } else if (u.last_active_at) { %><%= fmtDateTime(u.last_active_at) %>
+                  <% } else { %><span class="muted">Never</span><% } %>
+                </td>
+                <td><a class="button button-outline button-small" href="/admin/users/<%= u.id %>">Edit<span class="visually-hidden"> <%= u.first_name %> <%= u.last_name %></span></a></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
 
-<div class="cols cols-2" style="margin-top: var(--space-5)">
-  <section class="card">
-    <h2>Active sign-ins</h2>
-    <% if (signIns.length === 0) { %><p class="muted">Nobody is signed in.</p><% } %>
-    <ul class="item-list">
-      <% signIns.forEach(function (s) { %>
-        <li class="row row-between" style="padding: var(--space-3) 0">
-          <div>
-            <strong><%= s.first_name %> <%= s.last_name %></strong><br>
-            <span class="small muted">Since <%= fmtDateTime(s.started_at) %> &middot; <%= s.browser || 'Browser' %> &middot; <%= s.app === 'field' ? 'SR&C app' : 'Admin site' %></span>
+      <dialog id="invite-<%= section.key %>" aria-labelledby="invite-<%= section.key %>-title">
+        <h2 id="invite-<%= section.key %>-title">Invite <%= section.key === 'field' ? 'a field staff member' : 'an admin site user' %></h2>
+        <%# The same fields and address as the full-page form; a mistake brings the user to that page with the errors shown. %>
+        <form method="post" action="/admin/users" data-once>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="setup" value="invite">
+          <div class="form-grid">
+            <div class="field">
+              <label for="<%= section.key %>-first_name">First name</label>
+              <input id="<%= section.key %>-first_name" name="first_name" type="text" maxlength="100" required>
+            </div>
+            <div class="field">
+              <label for="<%= section.key %>-last_name">Last name</label>
+              <input id="<%= section.key %>-last_name" name="last_name" type="text" maxlength="100" required>
+            </div>
+            <div class="field full">
+              <label for="<%= section.key %>-email">Email</label>
+              <input id="<%= section.key %>-email" name="email" type="email" maxlength="254" required aria-describedby="<%= section.key %>-email-hint">
+              <span class="hint" id="<%= section.key %>-email-hint">They get a link (good for 72 hours) to set their own password.</span>
+            </div>
           </div>
-          <form method="post" action="/admin/sign-ins/<%= s.id %>/end" data-confirm="Sign this session out? They will need to sign in again.">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button button-outline button-small" type="submit">Sign out<span class="visually-hidden"> <%= s.first_name %> <%= s.last_name %></span></button>
-          </form>
-        </li>
-      <% }) %>
-    </ul>
-    <p><a href="/admin/audit?action=sign_in">See all sign-ins in the audit log</a></p>
-  </section>
-  <section class="card">
-    <h2>Roles and permissions</h2>
-    <p>Admins manage everything. Editors run the CRM, review field entries and publish. Viewers can read. Field staff use the SR&amp;C app only.</p>
-    <p><a href="/admin/roles">See or change what each role can do</a></p>
-  </section>
-</div>
+          <fieldset class="field">
+            <legend>Roles</legend>
+            <div class="chips">
+              <% roles.forEach(function (r) { %>
+                <label class="chip"><input type="checkbox" name="roles" value="<%= r.id %>" <%= r.code === section.presetRole ? 'checked' : '' %>> <%= r.label %></label>
+              <% }) %>
+            </div>
+          </fieldset>
+          <% if (section.key === 'field') { %>
+            <div class="field">
+              <label for="field-preferred_language">App language</label>
+              <select id="field-preferred_language" name="preferred_language">
+                <option value="en">English</option>
+                <option value="pis">Solomon Islands Pijin</option>
+              </select>
+            </div>
+            <fieldset class="field">
+              <legend>Assigned projects</legend>
+              <div class="chips">
+                <% projects.forEach(function (p) { %>
+                  <label class="chip"><input type="checkbox" name="projects" value="<%= p.id %>"> <%= p.name %></label>
+                <% }) %>
+              </div>
+            </fieldset>
+          <% } %>
+          <div class="button-row">
+            <button class="button" type="submit"><%- icon('send') %> Send invite</button>
+            <button class="button button-outline" type="button" data-close-dialog>Cancel</button>
+          </div>
+          <p class="hint">To set a temporary password yourself, use the <a href="/admin/users/new?role=<%= section.presetRole %>">full form</a>.</p>
+        </form>
+      </dialog>
+    </section>
+  <% }) %>
+
+<% } else if (tab === 'signins') { %>
+  <%- include('../partials/list-head', { action: '/admin/users', tabs: tabs, tab: tab, q: search, searchLabel: 'Search by name, email or browser' }) %>
+  <p class="muted">Everyone signed in right now. Signing a session out makes that person sign in again.</p>
+  <div class="table-wrap" role="region" aria-label="Active sign-ins" tabindex="0">
+    <table>
+      <thead>
+        <tr><th scope="col">User</th><th scope="col">Signed in to</th><th scope="col">Browser</th><th scope="col">Since</th><th scope="col">Last seen</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        <% if (signIns.length === 0) { %><tr><td colspan="6"><%= search ? 'No active sign-in matches this search.' : 'Nobody is signed in.' %></td></tr><% } %>
+        <% signIns.forEach(function (s) { %>
+          <tr>
+            <td><%= s.first_name %> <%= s.last_name %><br><span class="small muted"><%= s.email %></span></td>
+            <td><%= s.app === 'field' ? 'SR&C app' : 'Admin site' %></td>
+            <td><%= s.browser || 'Browser' %></td>
+            <td class="nowrap"><%= fmtDateTime(s.started_at) %></td>
+            <td class="nowrap"><%= fmtDateTime(s.last_seen_at) %></td>
+            <td>
+              <form method="post" action="/admin/sign-ins/<%= s.id %>/end" data-confirm="Sign this session out? They will need to sign in again.">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="button button-outline button-small" type="submit">Sign out<span class="visually-hidden"> <%= s.first_name %> <%= s.last_name %></span></button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p><a href="/admin/audit?action=sign_in">See past sign-ins in the Audit Log</a></p>
+
+<% } else { %>
+  <%# No search on this tab, so only the tab row is shown. %>
+  <nav class="tabs" aria-label="Views">
+    <% tabs.forEach(function (t) { %>
+      <a href="/admin/users?tab=<%= t.key %>" <% if (t.key === tab) { %>aria-current="page"<% } %>><%= t.label %><% if (t.count !== undefined) { %> <span class="tab-count"><%= t.count %></span><% } %></a>
+    <% }) %>
+  </nav>
+  <p class="muted">What each role can do. Everyone with an admin-site role can view the CRM, entries and pages.</p>
+  <form method="post" action="/admin/roles">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="table-wrap" role="region" aria-label="Permissions by role" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Permission</th>
+            <% roleRows.forEach(function (r) { %><th scope="col"><%= r.label %></th><% }) %>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>View CRM, entries and pages</td>
+            <% roleRows.forEach(function (r) { %>
+              <td><% if (r.code === 'field_staff') { %><span class="muted">App only</span><% } else { %><%- icon('check', { label: 'Yes', cls: 'ok' }) %><% } %></td>
+            <% }) %>
+          </tr>
+          <% permissions.forEach(function (p) { %>
+            <tr>
+              <td><%= labels[p] %></td>
+              <% roleRows.forEach(function (r) { %>
+                <td>
+                  <% if (r.code === 'admin') { %>
+                    <%- icon('check', { label: 'Always yes', cls: 'ok' }) %>
+                  <% } else { %>
+                    <input type="checkbox" name="<%= r.id %>_<%= p %>" value="1" <%= r[p] ? 'checked' : '' %> aria-label="<%= r.label %>: <%= labels[p] %>">
+                  <% } %>
+                </td>
+              <% }) %>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">The Admin role always has every permission. Field staff sign in to the SR&amp;C app only; giving that role a permission does not open the admin site to them.</p>
+    <button class="button" type="submit">Save permissions</button>
+  </form>
+<% } %>
 <%- include('../partials/bottom') %>

@@ -34,12 +34,78 @@ async function problemOptions() {
   return { pillars, statuses };
 }
 
+// One page, three tabs (v0.2): Applications to Review, Progress Reports to
+// Accept, Problems. Each tab uses the shared list header (search + Filters).
+const likeOf = (text) => `%${text.replace(/[%_\\]/g, '\\$&')}%`; // bound as a parameter; % and _ match literally
+
+// Applications still waiting for a decision.
+const waitingApplications = () =>
+  knex('application as a')
+    .join('application_status as st', 'st.id', 'a.application_status_id')
+    .join('open_problem as p', 'p.id', 'a.problem_id')
+    .whereIn('st.code', ['submitted', 'under_review']);
+
+// Progress reports nobody has accepted yet.
+const waitingReports = () =>
+  knex('progress_report as r')
+    .join('milestone as m', 'm.id', 'r.milestone_id')
+    .join('application as a', 'a.id', 'm.application_id')
+    .join('open_problem as p', 'p.id', 'a.problem_id')
+    .whereNull('r.accepted_at');
+
 router.get('/university', async (req, res) => {
-  const showArchived = req.query.archived === '1';
+  const tab = ['applications', 'reports', 'problems'].includes(req.query.tab) ? req.query.tab : 'applications';
+  const search = clean(req.query.q, 100);
+  const options = await problemOptions();
+  const [appCount, reportCount, problemCount, problemList] = await Promise.all([
+    waitingApplications().count('* as n').first(),
+    waitingReports().count('* as n').first(),
+    knex('open_problem').whereNull('archived_at').count('* as n').first(),
+    knex('open_problem').whereNull('archived_at').orderBy('title').select('id', 'title'),
+  ]);
+  const tabs = [
+    { key: 'applications', label: 'Applications to Review', count: Number(appCount.n) },
+    { key: 'reports', label: 'Progress Reports to Accept', count: Number(reportCount.n) },
+    { key: 'problems', label: 'Problems', count: Number(problemCount.n) },
+  ];
+  const problemFilter = toId(req.query.problem);
+  const view = { title: 'University Board', section: 'university', styles: ['/css/admin-updates.css', '/css/admin-manage.css'], tab, tabs, search, filtersOpen: req.query.filters === 'open', problemList, problemFilter, ...options };
+
+  if (tab === 'applications') {
+    const queue = await waitingApplications()
+      .modify((q) => {
+        if (search) q.where((w) => w.where('a.team_name', 'ilike', likeOf(search)).orWhere('a.university', 'ilike', likeOf(search)).orWhere('p.title', 'ilike', likeOf(search)));
+        if (problemFilter) q.where('a.problem_id', problemFilter);
+      })
+      .orderBy('a.submitted_at')
+      .select('a.id', 'a.team_name', 'a.university', 'a.program', 'a.submitted_at', 'st.code as status', 'st.label as status_label', 'p.title as problem_title');
+    return res.render('admin/university/index', { ...view, queue });
+  }
+
+  if (tab === 'reports') {
+    const reports = await waitingReports()
+      .modify((q) => {
+        if (search) q.where((w) => w.where('a.team_name', 'ilike', likeOf(search)).orWhere('m.title', 'ilike', likeOf(search)).orWhere('p.title', 'ilike', likeOf(search)));
+        if (problemFilter) q.where('a.problem_id', problemFilter);
+      })
+      .orderBy('r.submitted_at')
+      .select('r.id', 'r.submitted_at', 'm.title as milestone_title', 'm.amount', 'a.id as application_id', 'a.team_name', 'p.title as problem_title');
+    return res.render('admin/university/index', { ...view, reports });
+  }
+
+  // Problems. "?archived=1" is the older address for the archived list.
+  const status = req.query.status === 'archived' || req.query.archived === '1' ? 'archived' : options.statuses.some((s) => s.code === req.query.status) ? req.query.status : '';
+  const pillar = options.pillars.some((p) => p.id === toId(req.query.pillar)) ? toId(req.query.pillar) : '';
   const problems = await knex('open_problem as p')
     .join('problem_status as s', 's.id', 'p.problem_status_id')
     .join('pillar as pl', 'pl.id', 'p.pillar_id')
-    .modify((q) => (showArchived ? q.whereNotNull('p.archived_at') : q.whereNull('p.archived_at')))
+    .modify((q) => {
+      if (status === 'archived') q.whereNotNull('p.archived_at');
+      else q.whereNull('p.archived_at');
+      if (status && status !== 'archived') q.where('s.code', status);
+      if (pillar) q.where('p.pillar_id', pillar);
+      if (search) q.where((w) => w.where('p.title', 'ilike', likeOf(search)).orWhere('p.skills_needed', 'ilike', likeOf(search)).orWhere('p.description', 'ilike', likeOf(search)));
+    })
     .orderByRaw('s.sort_order, p.posted_at desc nulls last, p.id desc')
     .select(
       'p.*',
@@ -49,20 +115,7 @@ router.get('/university', async (req, res) => {
       knex.raw('(select count(*)::int from application a where a.problem_id = p.id) as applications'),
       knex.raw("(select count(*)::int from application a join application_status st on st.id = a.application_status_id where a.problem_id = p.id and st.code in ('submitted','under_review')) as waiting")
     );
-  // Everything that needs a decision, across all problems.
-  const queue = await knex('application as a')
-    .join('application_status as st', 'st.id', 'a.application_status_id')
-    .join('open_problem as p', 'p.id', 'a.problem_id')
-    .whereIn('st.code', ['submitted', 'under_review'])
-    .orderBy('a.submitted_at')
-    .select('a.id', 'a.team_name', 'a.university', 'a.submitted_at', 'st.code as status', 'st.label as status_label', 'p.title as problem_title');
-  const reports = await knex('progress_report as r')
-    .join('milestone as m', 'm.id', 'r.milestone_id')
-    .join('application as a', 'a.id', 'm.application_id')
-    .whereNull('r.accepted_at')
-    .orderBy('r.submitted_at')
-    .select('r.id', 'r.submitted_at', 'm.title as milestone_title', 'a.id as application_id', 'a.team_name');
-  res.render('admin/university/index', { title: 'University board', section: 'university', problems, queue, reports, showArchived });
+  return res.render('admin/university/index', { ...view, problems, status, pillar });
 });
 
 function readProblem(body, options) {
@@ -86,14 +139,14 @@ function readProblem(body, options) {
 router.get('/university/problems/new', canWrite, async (req, res) => {
   const options = await problemOptions();
   const draft = options.statuses.find((s) => s.code === 'draft');
-  res.render('admin/university/problem-form', { title: 'New problem', section: 'university', problem: null, values: { title: '', pillar_id: null, description: '', skills_needed: '', total_funding: '', problem_status_id: draft ? draft.id : null }, errors: {}, ...options });
+  res.render('admin/university/problem-form', { title: 'New Problem', section: 'university', problem: null, values: { title: '', pillar_id: null, description: '', skills_needed: '', total_funding: '', problem_status_id: draft ? draft.id : null }, errors: {}, ...options });
 });
 
 router.post('/university/problems', canWrite, async (req, res) => {
   const options = await problemOptions();
   const { values, errors } = readProblem(req.body, options);
   if (Object.keys(errors).length) {
-    return res.status(400).render('admin/university/problem-form', { title: 'New problem', section: 'university', problem: null, values, errors, ...options });
+    return res.status(400).render('admin/university/problem-form', { title: 'New Problem', section: 'university', problem: null, values, errors, ...options });
   }
   const isOpen = options.statuses.find((s) => s.id === values.problem_status_id).code === 'open';
   const [row] = await knex('open_problem')
@@ -173,7 +226,7 @@ router.post('/university/problems/:id/archive', canWrite, async (req, res, next)
   await knex('open_problem').where({ id: problem.id }).update(archive ? { archived_at: knex.fn.now(), archived_by: req.user.id } : { archived_at: null, archived_by: null });
   await audit.log(req, { action: archive ? 'archive' : 'restore', table: 'uni.open_problem', recordId: problem.id, summary: `${archive ? 'Archived' : 'Restored'} university problem "${problem.title}"` });
   req.flash('success', archive ? 'Problem archived. It is no longer public.' : 'Problem restored.');
-  return res.redirect(archive ? '/admin/university' : `/admin/university/problems/${problem.id}`);
+  return res.redirect(archive ? '/admin/university?tab=problems' : `/admin/university/problems/${problem.id}`);
 });
 
 // ---------------------------------------------------------------- applications

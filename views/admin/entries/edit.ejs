@@ -8,7 +8,7 @@
   const uses = (field) => ({ visit: ['people_served'], people_served: ['people_served'], business_metrics: ['employees', 'hours', 'monthly_revenue'], story: [] }[entry.entry_type] || []).includes(field);
   const val = (name) => values[name] === null || values[name] === undefined ? '' : values[name];
 %>
-<p class="crumbs"><a href="/admin/entries">Field entries</a> / <a href="/admin/entries/<%= entry.id %>"><%= entry.project_name %></a> / Edit</p>
+<a class="back-link" href="/admin/entries/<%= entry.id %>"><%- icon('arrow-left', { size: 16 }) %> Back to the entry</a>
 <div class="page-head">
   <div>
     <h1>Edit entry</h1>

@@ -1,6 +1,6 @@
 <%# Full-page version of the "Change triage" dialog: works without JavaScript and shows validation errors. %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
-<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / <a href="/admin/inquiries/<%= inquiry.id %>"><%= contact.first_name %> <%= contact.last_name %></a> / Change triage</p>
+<a class="back-link" href="/admin/inquiries/<%= inquiry.id %>"><%- icon('arrow-left', { size: 16 }) %> Back to the inquiry</a>
 <div class="page-head">
   <div>
     <h1>Change triage</h1>

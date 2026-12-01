@@ -15,6 +15,7 @@ const { requirePermission } = require('../../middleware/auth');
 const router = express.Router();
 const canReview = requirePermission('can_review_entries');
 const { isUuid } = entries;
+const OPEN_REQUEST = ['pending', 'conflict']; // change requests still waiting for a reviewer
 
 // The fields a reviewer or a change request may alter.
 const EDITABLE = ['project_id', 'entry_date', 'people_served', 'hours', 'employees', 'monthly_revenue', 'note'];
@@ -52,11 +53,18 @@ async function loadEntry(id) {
   if (!isUuid(id)) return null;
   const entry = await entryQuery().where('e.id', id).first();
   if (!entry) return null;
-  const [photos, people, assigned, openRequests, duplicate] = await Promise.all([
+  const [photos, people, assigned, requests, duplicate] = await Promise.all([
     knex('photo').where({ entry_id: id }).orderBy('created_at'),
     consent.peopleForEntry(id),
     knex('user_assignment').where({ user_id: entry.recorded_by, project_id: entry.project_id }).first('id'),
-    knex('entry_edit_request as r').join('edit_request_status as s', 's.id', 'r.status_id').where('r.entry_id', id).whereIn('s.code', ['pending', 'conflict']).select('r.id', 's.code as status'),
+    // Every change request for this entry, newest first. The separate Change
+    // Requests list is gone (v0.2), so the entry page is where the history lives.
+    knex('entry_edit_request as r')
+      .join('edit_request_status as s', 's.id', 'r.status_id')
+      .join('staff_user as u', 'u.id', 'r.requested_by')
+      .where('r.entry_id', id)
+      .orderBy('r.requested_at', 'desc')
+      .select('r.id', 'r.reason', 'r.requested_at', 's.code as status', 's.label as status_label', knex.raw("u.first_name || ' ' || u.last_name as requested_by_name")),
     entry.possible_duplicate_of_id ? entryQuery().where('e.id', entry.possible_duplicate_of_id).first() : null,
   ]);
 
@@ -68,67 +76,103 @@ async function loadEntry(id) {
   });
   entry.people = people;
   entry.assigned = Boolean(assigned);
-  entry.openRequests = openRequests;
+  entry.requests = requests;
+  entry.openRequests = requests.filter((r) => OPEN_REQUEST.includes(r.status));
   entry.duplicate = duplicate;
   entry.photosReceived = photos.filter((ph) => ph.upload_status === 'uploaded').length;
   return entry;
 }
 
-// ---------------------------------------------------------------- queue
-router.get('/entries', async (req, res) => {
-  const tab = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
-  const projectId = Number(req.query.project) || null;
-  const byUser = Number(req.query.by) || null;
-  const q = String(req.query.q || '').trim();
+// ---------------------------------------------------------------- list
+// One list with three tabs (v0.2). Change requests no longer have their own
+// list: an entry with a waiting change request shows in Pending with a
+// "Change request" or "Conflict" badge, whatever the entry's own status.
+const TABS = ['pending', 'approved', 'rejected'];
+const OPEN_REQUEST_SQL = "exists (select 1 from entry_edit_request r join edit_request_status s on s.id = r.status_id where r.entry_id = e.id and s.code in ('pending', 'conflict'))";
 
-  const filter = (query) => {
-    if (projectId) query.where('e.project_id', projectId);
-    if (byUser) query.where('e.recorded_by', byUser);
-    if (q) query.where((w) => w.whereILike('e.note', `%${q}%`).orWhereILike('p.name', `%${q}%`));
-    return query;
+// The tab, search and filters, read from the address. The detail page gets
+// the same values so "Back to list" and Previous / Next follow the same list.
+// (?status= is the older name for ?tab= and still works.)
+function listContext(query) {
+  const raw = String(query.tab || query.status || '');
+  return {
+    tab: TABS.includes(raw) ? raw : 'pending',
+    q: String(query.q || '').trim().slice(0, 100),
+    project: Number(query.project) || '',
+    by: Number(query.by) || '',
+    type: Number(query.type) || '',
   };
-  // "Pending" also holds entries with a conflicting change request.
-  const codes = tab === 'pending' ? ['pending', 'conflict'] : [tab];
-  const list = await filter(entryQuery().whereIn('rs.code', codes))
-    .orderBy('e.synced_at', 'desc')
-    .limit(100)
-    .select(knex.raw("(select count(*)::int from photo ph where ph.entry_id = e.id and ph.upload_status = 'uploaded') as photos_received"));
+}
 
-  const [counts, projects, staff, openRequests] = await Promise.all([
-    knex('field_entry as e').join('review_status as rs', 'rs.id', 'e.review_status_id').groupBy('rs.code').select('rs.code', knex.raw('count(*)::int as n')),
+function listQuery(ctx, tab = ctx.tab) {
+  const query = entryQuery();
+  if (tab === 'pending') query.where((w) => w.whereIn('rs.code', ['pending', 'conflict']).orWhereRaw(OPEN_REQUEST_SQL));
+  else query.where('rs.code', tab);
+  if (ctx.project) query.where('e.project_id', ctx.project);
+  if (ctx.by) query.where('e.recorded_by', ctx.by);
+  if (ctx.type) query.where('e.entry_type_id', ctx.type);
+  if (ctx.q) query.where((w) => w.whereILike('e.note', `%${ctx.q}%`).orWhereILike('p.name', `%${ctx.q}%`));
+  return query;
+}
+
+// Newest upload first; the id breaks ties so the order never shuffles between pages.
+const ordered = (query) => query.orderBy([{ column: 'e.synced_at', order: 'desc' }, { column: 'e.id', order: 'asc' }]);
+const countOf = async (query) => Number((await query.clearSelect().count('* as n').first()).n);
+
+router.get('/entries', async (req, res) => {
+  const ctx = listContext(req.query);
+  const [list, counts, projects, staff, types] = await Promise.all([
+    ordered(listQuery(ctx))
+      .limit(200)
+      .select(
+        knex.raw("(select count(*)::int from photo ph where ph.entry_id = e.id and ph.upload_status = 'uploaded') as photos_received"),
+        // The waiting change request, if any: the row opens it directly.
+        knex.raw("(select r.id from entry_edit_request r join edit_request_status s on s.id = r.status_id where r.entry_id = e.id and s.code in ('pending', 'conflict') order by (s.code = 'conflict') desc, r.requested_at limit 1) as open_request_id"),
+        knex.raw("(select s.code from entry_edit_request r join edit_request_status s on s.id = r.status_id where r.entry_id = e.id and s.code in ('pending', 'conflict') order by (s.code = 'conflict') desc, r.requested_at limit 1) as open_request_status")
+      ),
+    Promise.all(TABS.map((tab) => countOf(listQuery(ctx, tab)))),
     knex('project').orderBy('name').select('id', 'name'),
     knex('staff_user as u').whereExists(knex('field_entry as f').whereRaw('f.recorded_by = u.id')).orderBy('u.first_name').select('u.id', 'u.first_name', 'u.last_name'),
-    knex('entry_edit_request as r').join('edit_request_status as s', 's.id', 'r.status_id').whereIn('s.code', ['pending', 'conflict']).count('* as n').first(),
+    knex('entry_type').orderBy('sort_order').select('id', 'label'),
   ]);
-  const count = Object.fromEntries(counts.map((c) => [c.code, c.n]));
-
-  // Master-detail: show the chosen entry, or the first in the list.
-  const selectedId = isUuid(req.query.id) ? req.query.id : list[0] ? list[0].id : null;
-  const entry = selectedId ? await loadEntry(selectedId) : null;
 
   res.render('admin/entries/index', {
-    title: 'Field entry review',
+    title: 'Field Entries',
     section: 'entries',
-    tab,
+    ctx,
     list,
-    entry,
+    counts: Object.fromEntries(TABS.map((tab, i) => [tab, counts[i]])),
     projects,
     staff,
-    filters: { status: tab, project: projectId || '', by: byUser || '', q },
-    pendingCount: (count.pending || 0) + (count.conflict || 0),
-    requestCount: Number(openRequests.n),
+    types,
+    filtersOpen: req.query.filters === 'open',
+  });
+});
+
+// One entry on its own full page. When it was opened from the list, the
+// address carries the tab, search and filters, so the page can offer "Back
+// to list" and Previous / Next in the same order as the list.
+router.get('/entries/:id', async (req, res, next) => {
+  const entry = await loadEntry(req.params.id);
+  if (!entry) return next();
+  const ctx = listContext(req.query);
+  const ids = (await ordered(listQuery(ctx)).clearSelect().select('e.id').limit(500)).map((r) => r.id);
+  const at = ids.indexOf(entry.id);
+  return res.render('admin/entries/show', {
+    title: `${entry.project_name}: ${entry.entry_type_label}`,
+    section: 'entries',
+    entry,
+    ctx,
+    nav: { position: at + 1, total: ids.length, prevId: at > 0 ? ids[at - 1] : null, nextId: at >= 0 && at < ids.length - 1 ? ids[at + 1] : null },
     labels: FIELD_LABELS,
   });
 });
 
-// The same review screen on its own page (linked from emails, the dashboard and the phone layout).
-router.get('/entries/:id', async (req, res, next) => {
-  const entry = await loadEntry(req.params.id);
-  if (!entry) return next();
-  return res.render('admin/entries/show', { title: `${entry.project_name}: ${entry.entry_type_label}`, section: 'entries', entry, labels: FIELD_LABELS });
-});
-
-const back = (req, id) => (typeof req.body.return_to === 'string' && req.body.return_to.startsWith('/admin/') ? req.body.return_to : `/admin/entries/${id}`);
+const inside = (v) => typeof v === 'string' && v.startsWith('/admin/') && !v.includes('//') && !v.includes('\\');
+const back = (req, id) => (inside(req.body.return_to) ? req.body.return_to : `/admin/entries/${id}`);
+// After approving or rejecting from the Pending list, the reviewer moves
+// straight on to the next entry in the list (the form names it in "after").
+const afterDecision = (req, id) => (inside(req.body.after) ? req.body.after : back(req, id));
 
 // ---------------------------------------------------------------- decisions
 router.post('/entries/:id/approve', canReview, async (req, res, next) => {
@@ -143,8 +187,8 @@ router.post('/entries/:id/approve', canReview, async (req, res, next) => {
     await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'approved'), reviewed_by: req.user.id, reviewed_at: trx.fn.now(), review_note: note });
     await audit.log(req, { action: 'approve_entry', table: 'field.field_entry', recordId: entry.id, summary: `Approved ${entry.entry_type_label} for ${entry.project_name} (${dateText(entry.entry_date)})`, changes: { status: [entry.status, 'approved'] }, trx });
   });
-  req.flash('success', 'Entry approved. It now counts toward the public results.');
-  return res.redirect(back(req, entry.id));
+  req.flash('success', `Approved: ${entry.entry_type_label} for ${entry.project_name}. It now counts toward the public results.`);
+  return res.redirect(afterDecision(req, entry.id));
 });
 
 router.post('/entries/:id/reject', canReview, async (req, res, next) => {
@@ -160,8 +204,8 @@ router.post('/entries/:id/reject', canReview, async (req, res, next) => {
     await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'rejected'), reviewed_by: req.user.id, reviewed_at: trx.fn.now(), review_note: note });
     await audit.log(req, { action: 'reject_entry', table: 'field.field_entry', recordId: entry.id, summary: `Rejected ${entry.entry_type_label} for ${entry.project_name}: ${note}`, changes: { status: [entry.status, 'rejected'] }, trx });
   });
-  req.flash('success', 'Entry rejected. The worker will see your note after their next sync.');
-  return res.redirect(back(req, entry.id));
+  req.flash('success', `Rejected: ${entry.entry_type_label} for ${entry.project_name}. The worker will see your note after their next sync.`);
+  return res.redirect(afterDecision(req, entry.id));
 });
 
 // Flagged duplicates: reject one as a duplicate, or clear the flag.
@@ -259,14 +303,9 @@ function requestQuery() {
       knex.raw("u.first_name || ' ' || u.last_name as requested_by_name"), knex.raw("rv.first_name || ' ' || rv.last_name as resolved_by_name"));
 }
 
-router.get('/edit-requests', async (req, res) => {
-  const tab = req.query.status === 'resolved' ? 'resolved' : 'open';
-  const list = await requestQuery()
-    .whereIn('s.code', tab === 'open' ? ['pending', 'conflict'] : ['merged', 'rejected'])
-    .orderBy('r.requested_at', 'desc')
-    .limit(100);
-  res.render('admin/entries/requests', { title: 'Change requests', section: 'entries', tab, list });
-});
+// The separate Change Requests list was merged into the Pending tab (v0.2).
+// Old links and bookmarks land there.
+router.get('/edit-requests', (req, res) => res.redirect(301, '/admin/entries?tab=pending'));
 
 // The entry's values as they were at an earlier version, rebuilt by undoing
 // the audited edits made since. This is the "original" on the conflict screen.
@@ -348,7 +387,7 @@ router.post('/edit-requests/:id/accept', canReview, async (req, res, next) => {
   data.rows.forEach((row) => { chosen[row.field] = request[row.field]; });
   await applyRequest(req, data, chosen, `Accepted a change request from ${request.requested_by_name}: ${request.reason || ''}`.trim(), null);
   req.flash('success', 'Change accepted. The entry was updated and the worker will see the result after their next sync.');
-  return res.redirect('/admin/edit-requests');
+  return res.redirect('/admin/entries?tab=pending');
 });
 
 router.post('/edit-requests/:id/reject', canReview, async (req, res, next) => {
@@ -368,7 +407,7 @@ router.post('/edit-requests/:id/reject', canReview, async (req, res, next) => {
     await audit.log(req, { action: 'reject_request', table: 'field.entry_edit_request', recordId: request.id, summary: `Rejected a change request from ${request.requested_by_name}: ${note}`, trx });
   });
   req.flash('success', 'Change request rejected. The worker will see your note.');
-  return res.redirect('/admin/edit-requests');
+  return res.redirect('/admin/entries?tab=pending');
 });
 
 // Conflict: the reviewer picks, field by field, the current or the requested value.
@@ -387,7 +426,7 @@ router.post('/edit-requests/:id/resolve', canReview, async (req, res, next) => {
   const note = picked.join('; ') || 'No differences remained.';
   await applyRequest(req, data, chosen, `Resolved a conflicting change request from ${request.requested_by_name}. ${note}`, note);
   req.flash('success', 'Conflict resolved. Both versions stay in the audit log.');
-  return res.redirect('/admin/edit-requests');
+  return res.redirect('/admin/entries?tab=pending');
 });
 
 module.exports = router;

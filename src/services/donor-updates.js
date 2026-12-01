@@ -1,4 +1,5 @@
-// Donor updates: a period's approved field results turned into a draft
+// Donor Newsletter (called "Donor updates" before v0.2; the tables keep the
+// old name): a period's approved field results turned into a draft
 // newsletter that staff edit, approve and send.
 //
 // The rule that shapes this file: SQL calculates every figure, never the AI.
@@ -133,7 +134,12 @@ function periodLabel(update) {
 async function draftWithAi(update, figures, userId) {
   const stories = await storiesForAi(update.period_start, update.period_end);
   // Labels and units only: the AI never receives a value, a name or a photo.
-  const result = await ai.donorUpdate({ periodLabel: periodLabel(update), figures: figures.map((f) => ({ key: figureKey(f), label: f.label, unit: f.unit })), stories }, userId);
+  // Team decision (v0.2): a figure that is zero is left out of the draft
+  // ("0 field visits" reads badly and tells donors nothing). The AI is only
+  // told about the figures that have something to report. Zero figures stay
+  // in the list beside the editor, so staff can still add one by hand.
+  const worthSaying = figures.filter((f) => Number(f.value) !== 0);
+  const result = await ai.donorUpdate({ periodLabel: periodLabel(update), figures: worthSaying.map((f) => ({ key: figureKey(f), label: f.label, unit: f.unit })), stories }, userId);
   return { ok: result.ok, text: result.ok ? result.data.text : '', callId: result.callId || null };
 }
 
@@ -270,7 +276,7 @@ function recipients() {
 function emailText(update, figures, firstName, unsubscribeLink) {
   // The update text carries its own greeting and sign-off, so none is added.
   const body = toPlainText(fillPlaceholders(update.body, figures));
-  return `${body}\n\n--\nYou are receiving this because you asked for SR&C updates.\nUnsubscribe with one click: ${unsubscribeLink}`;
+  return `${body}\n\n--\nYou are receiving this because you asked for the SR&C donor newsletter.\nUnsubscribe with one click: ${unsubscribeLink}`;
 }
 
 /** Sends the update to one address. contact is null for "Send test to me". */
