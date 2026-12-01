@@ -1,0 +1,187 @@
+# Runbook
+
+**DRAFT – team to review**
+
+December 1, 2026
+
+Check against the finished build before publishing.
+
+Step-by-step instructions for common tasks. Commands are run from the project folder. "Environment variables" means the `.env` file on a developer's computer, or the environment properties of the Elastic Beanstalk environment in production.
+
+## Everyday tasks
+
+### Start the app on your computer
+
+1. Install Node.js 24.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env` and fill it in. Ask a teammate for the database connection string. Never commit `.env`.
+4. Run `npm run db:check`. It lists the tables if the database is reachable.
+5. Run `npm run dev`.
+6. Open `http://localhost:3000`. The admin site is at `/admin` and the field app at `/app/`.
+
+In development the sign-in code is printed in the terminal where the app is running.
+
+### Run migrations
+
+1. Tell anyone sharing the database.
+2. Run `npm run migrate`.
+3. Run `npm run db:check` to confirm the app still connects.
+
+### Reseed the demo data
+
+This clears projects, field entries, contacts, inquiries, stories and university data, then rebuilds the demo. Staff accounts and the audit log are kept.
+
+1. Tell the team. Their test data will be replaced.
+2. Run `npm run db:seed`.
+3. The command prints the test accounts and their password.
+
+Do not run `npm run db:setup` unless you mean to wipe the whole database. Both commands refuse to run when `NODE_ENV=production`.
+
+### Create the first admin
+
+The baseline script creates one admin account, `admin@example.org`, with a temporary password written in a comment near the end of `db/srandc_database.sql`.
+
+1. Sign in with that account.
+2. Open **Users** and invite the real admin with their own email and the Admin role.
+3. Sign in as the new admin.
+4. Open the starter account and select **Deactivate account**.
+
+### Reset a password
+
+1. Sign in as an admin and open **Users**.
+2. Open the person's page.
+3. Select **Send set-password link**. The link lasts 72 hours and works once.
+
+If the only admin is locked out, wait 15 minutes for the lockout to end. If the only admin has forgotten their password, a developer must set a new bcrypt hash in `core.staff_user.password_hash`. `[TBD: decide who at SRCA may do this]`
+
+### Deactivate a user
+
+1. Sign in as an admin and open **Users**.
+2. Open the person's page and select **Deactivate account**.
+
+They are signed out everywhere at once. Their entries, notes and history stay.
+
+### Check health
+
+Open `[TBD: site address]/health`.
+
+- `{"status":"ok","database":"ok"}` means the app and database are both working.
+- A 503 answer with `"database":"unreachable"` means the app is running but cannot reach the database.
+- No answer means the app itself is down.
+
+The load balancer uses the same address for its health check.
+
+### Read logs
+
+- **On your computer:** the terminal running `npm run dev`.
+- **In production:** `[TBD: Elastic Beanstalk log location or CloudWatch log group]`.
+
+The app logs errors with their details on the server and shows visitors a plain message.
+
+## Changing modes
+
+Each change is a configuration change followed by a restart. No code changes.
+
+### Email: dev to Amazon SES
+
+1. Verify SRCA's sending domain in SES and set up SPF, DKIM and DMARC. `[TBD: domain and DNS owner]`
+2. Move the SES account out of the sandbox so it can send to any address.
+3. Give the app's instance role permission to send email with SES.
+4. Set `EMAIL_MODE=ses`, `EMAIL_FROM` to an address on the verified domain, and `AWS_REGION` to the SES region.
+5. Restart the app.
+6. Sign in. The code should arrive by email. Check `crm.email_message` for a row with status `sent`.
+
+### AI: mock to Claude
+
+1. Create an API key in the Claude Console under an SRCA-owned account. `[TBD: account owner]`
+2. Set `AI_MODE=claude` and `ANTHROPIC_API_KEY`. Leave `AI_MODEL` as it is unless you mean to change the model.
+3. Restart the app.
+4. Send a test inquiry from the public form. The inquiry page should show a suggested triage. Check `core.ai_call_log` for a row with status `ok`.
+
+To turn AI off, set `AI_MODE=mock` and restart.
+
+### Storage: disk to S3
+
+1. Create a private S3 bucket. Block all public access. `[TBD: bucket name]`
+2. Give the app's instance role read, write and delete permission on that bucket only.
+3. Copy any existing files from the storage folder to the bucket, keeping the same paths.
+4. Set `STORAGE_MODE=s3`, `S3_BUCKET` and `AWS_REGION`.
+5. Restart the app.
+6. Open a page with photos. Upload a test photo in the admin site.
+
+## When something goes wrong
+
+### Email is not arriving
+
+1. Open **Manage data** and look at the email log, or query `crm.email_message`. A status of `failed` means the send was refused.
+2. Check the server log for a line starting "Email to".
+3. Check that `EMAIL_MODE` is `ses`, `EMAIL_FROM` is on the verified domain, and the SES account is out of the sandbox.
+4. If emails are sent but land in spam, check SPF, DKIM and DMARC.
+
+Nothing else stops when email fails. Inquiries are still saved. But staff cannot sign in on a new device without the emailed code, so treat a mail outage as urgent.
+
+### The AI service is down
+
+Nothing is lost.
+
+- New inquiries are saved and show **Not triaged** with a **Retry** button.
+- Draft replies are not created. Staff write the reply themselves.
+- A donor update is created with its figures and an empty text area.
+
+Check `core.ai_call_log` for rows with status `error` or `timeout` and their messages. When the service is back, use **Retry** on the waiting inquiries.
+
+### Sync is failing for a field worker
+
+1. Ask what the app shows.
+   - **Offline:** they have no signal. Entries are safe on the phone.
+   - **Sign in to upload:** their sign-in ended. They sign in again where there is signal.
+   - **Needs attention** on an entry: the server refused it. They open the entry, read the message, fix it and save.
+2. Ask them to open **Settings** and tap **Sync now** while they have signal.
+3. Check that their account is active in **Users**.
+4. Warn them not to clear browser data or uninstall the browser while entries are waiting.
+
+### The database is unreachable
+
+1. Open `/health` to confirm.
+2. Check the database status in the AWS console. `[TBD: RDS instance name]`
+3. Check that the database security group still allows the app's instances.
+4. Check that the credentials in the environment match those in AWS Secrets Manager.
+5. If the database was restarted, the app reconnects by itself. Restart the app if it does not.
+
+### Restore from a backup
+
+`[TBD: RDS backup settings: retention period, backup window, and whether point-in-time recovery is on]`
+
+1. In the AWS console, restore the latest automated backup or a point in time to a **new** database instance.
+2. Check the restored data.
+3. Point the app at the new instance by updating the database setting, then restart.
+4. Record the date and result of the test restore here: `[TBD: date and outcome of the pre-launch restore test]`
+
+Photos and documents are in S3, not in the database. `[TBD: S3 versioning or backup setting]`
+
+## Releasing
+
+### Deploy a new version
+
+1. Merge the change into `main` through a pull request.
+2. Run the migrations against the production database **before** the new code receives traffic: `npm run migrate` with the production settings. `[TBD: who runs this and from where]`
+3. Deploy the new version to Elastic Beanstalk. `[TBD: deploy command or console steps]`
+4. Open `/health`, then sign in and check one page of each part: public, admin and field app.
+
+The field app updates itself. Phones download the new version in the background and use it the next time the app is opened.
+
+### Replace the placeholder logo
+
+1. Put the real files in `public/brand/` with the same names: `icon.svg`, `icon-white.svg`, `logo.svg`, `logo-white.svg`, `favicon.ico`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`.
+2. Deploy. No other file changes.
+
+### Rotate secrets
+
+Do this at handoff, and whenever a secret may have been seen by someone who should not have it. Secrets shared in chat during the build should be rotated before launch.
+
+| Secret | How to rotate | Effect |
+| --- | --- | --- |
+| `SESSION_SECRET` | Set a new long random value and restart. | Everyone is signed out. Trusted devices, unused invite links, pending codes and unsubscribe links stop working. |
+| Database password | Change it in RDS and Secrets Manager, update the app setting, restart. | Brief reconnect. |
+| `ANTHROPIC_API_KEY` | Create a new key, update the setting, restart, delete the old key. | None. |
+| Supabase keys and password | Reset in the Supabase dashboard. | Development only. |
