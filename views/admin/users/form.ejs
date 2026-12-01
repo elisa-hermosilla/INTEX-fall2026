@@ -1,0 +1,118 @@
+<%# Create or edit a staff user. Locals: person (null when creating), values, errors, roles, projects. %>
+<%- include('../partials/top') %>
+<% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
+<p class="crumbs"><a href="/admin/users">Users</a> / <%= person ? 'Edit' : 'Invite user' %></p>
+<div class="page-head">
+  <h1><%= person ? `${person.first_name} ${person.last_name}` : 'Invite user' %></h1>
+  <% if (person && !person.is_active) { %><span class="pill pill-closed">Deactivated</span><% } %>
+</div>
+
+<% if (Object.keys(errors).length) { %>
+  <div class="error-summary" role="alert">
+    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
+    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
+  </div>
+<% } %>
+
+<div class="cols cols-main-rail">
+  <form class="card" method="post" action="<%= person ? `/admin/users/${person.id}` : '/admin/users' %>" novalidate data-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-grid">
+      <div class="field <%= errors.first_name ? 'has-error' : '' %>">
+        <label for="first_name">First name</label>
+        <input id="first_name" name="first_name" type="text" value="<%= values.first_name %>" maxlength="100" required>
+        <%- err('first_name') %>
+      </div>
+      <div class="field <%= errors.last_name ? 'has-error' : '' %>">
+        <label for="last_name">Last name</label>
+        <input id="last_name" name="last_name" type="text" value="<%= values.last_name %>" maxlength="100" required>
+        <%- err('last_name') %>
+      </div>
+      <div class="field full <%= errors.email ? 'has-error' : '' %>">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="<%= values.email %>" maxlength="254" required aria-describedby="email-hint">
+        <span class="hint" id="email-hint">Used to sign in and to receive the 6-digit sign-in code.</span>
+        <%- err('email') %>
+      </div>
+    </div>
+
+    <fieldset class="field <%= errors.roles ? 'has-error' : '' %>">
+      <legend>Roles</legend>
+      <div class="chips">
+        <% roles.forEach(function (r) { %>
+          <label class="chip"><input type="checkbox" name="roles" value="<%= r.id %>" <%= values.roleIds.includes(r.id) ? 'checked' : '' %>> <%= r.label %></label>
+        <% }) %>
+      </div>
+      <span class="hint">Admin, Editor and Viewer sign in to the admin site. Field staff sign in to the SRCA app only. A person can hold more than one role.</span>
+      <%- err('roles') %>
+    </fieldset>
+
+    <div class="field">
+      <label for="preferred_language">App language</label>
+      <select id="preferred_language" name="preferred_language">
+        <option value="en" <%= values.preferred_language === 'en' ? 'selected' : '' %>>English</option>
+        <option value="pis" <%= values.preferred_language === 'pis' ? 'selected' : '' %>>Solomon Islands Pijin</option>
+      </select>
+      <span class="hint">The SRCA app starts in this language. The user can switch it in Settings.</span>
+    </div>
+
+    <fieldset class="field">
+      <legend>Assigned projects (field staff)</legend>
+      <% if (projects.length === 0) { %><p class="muted">No projects yet. Add them under Projects.</p><% } %>
+      <div class="chips">
+        <% projects.forEach(function (p) { %>
+          <label class="chip"><input type="checkbox" name="projects" value="<%= p.id %>" <%= values.projectIds.includes(p.id) ? 'checked' : '' %>> <%= p.name %></label>
+        <% }) %>
+      </div>
+      <span class="hint">These appear first in the worker's project list on the phone. Other projects stay available under "Show all projects".</span>
+    </fieldset>
+
+    <% if (!person) { %>
+      <fieldset class="field <%= errors.temp_password ? 'has-error' : '' %>">
+        <legend>How should they get in?</legend>
+        <label class="check"><input type="radio" name="setup" value="invite" <%= values.setup !== 'password' ? 'checked' : '' %>> <span><strong>Send an invite.</strong> They get an email link (expires in 72 hours) to set their own password.</span></label>
+        <label class="check"><input type="radio" name="setup" value="password" <%= values.setup === 'password' ? 'checked' : '' %>> <span><strong>Set a password now.</strong> You type a temporary password and tell them. They must change it at first sign-in.</span></label>
+        <label for="temp_password">Temporary password <span class="opt">(only for "Set a password now")</span></label>
+        <input id="temp_password" name="temp_password" type="text" autocomplete="off" minlength="10">
+        <%- err('temp_password') %>
+      </fieldset>
+    <% } %>
+
+    <div class="button-row">
+      <button class="button" type="submit"><%= person ? 'Save changes' : 'Create account' %></button>
+      <a class="button button-outline" href="/admin/users">Cancel</a>
+    </div>
+  </form>
+
+  <% if (person) { %>
+    <div class="stack">
+      <section class="card">
+        <h2>Password</h2>
+        <p>Email a link that lets <%= person.first_name %> set a new password. Use this for a forgotten password or an expired invite.</p>
+        <form method="post" action="/admin/users/<%= person.id %>/invite">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="button button-outline" type="submit"><%- icon('mail') %> Send set-password link</button>
+        </form>
+      </section>
+      <section class="card">
+        <h2><%= person.is_active ? 'Deactivate' : 'Restore' %></h2>
+        <% if (person.is_active) { %>
+          <p>Deactivating signs this person out everywhere and stops them signing in. Their entries, notes and history are kept. You can restore the account later.</p>
+          <form method="post" action="/admin/users/<%= person.id %>/active" data-confirm="Deactivate <%= person.first_name %> <%= person.last_name %>? They will be signed out and unable to sign in.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="active" value="0">
+            <button class="button button-danger" type="submit">Deactivate account</button>
+          </form>
+        <% } else { %>
+          <p>This account is deactivated. Restoring it lets the person sign in again.</p>
+          <form method="post" action="/admin/users/<%= person.id %>/active">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="active" value="1">
+            <button class="button" type="submit">Restore account</button>
+          </form>
+        <% } %>
+      </section>
+    </div>
+  <% } %>
+</div>
+<%- include('../partials/bottom') %>

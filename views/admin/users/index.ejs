@@ -1,0 +1,73 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Users and access</h1>
+    <p>One account system for the admin site and the SRCA app.</p>
+  </div>
+  <a class="button" href="/admin/users/new"><%- icon('plus') %> Invite user</a>
+</div>
+
+<div class="tabs" role="navigation" aria-label="Show">
+  <a href="/admin/users" <% if (!showArchived) { %>aria-current="page"<% } %>>Active</a>
+  <a href="/admin/users?archived=1" <% if (showArchived) { %>aria-current="page"<% } %>>Deactivated</a>
+</div>
+
+<div class="table-wrap" role="region" aria-label="Users" tabindex="0">
+  <table>
+    <thead>
+      <tr><th>User</th><th>Role</th><th>Signs in to</th><th>Projects</th><th>Last active</th><th><span class="visually-hidden">Actions</span></th></tr>
+    </thead>
+    <tbody>
+      <% if (users.length === 0) { %>
+        <tr><td colspan="6"><%= showArchived ? 'No deactivated users.' : 'No users yet.' %></td></tr>
+      <% } %>
+      <% users.forEach(function (u) {
+           const codes = u.roles.map((r) => r.code);
+           const targets = [];
+           if (codes.some((c) => ['admin', 'editor', 'viewer'].includes(c))) targets.push('Admin site');
+           if (codes.includes('field_staff')) targets.push('SRCA app'); %>
+        <tr>
+          <td><strong><%= u.first_name %> <%= u.last_name %></strong><br><span class="small muted"><%= u.email %></span></td>
+          <td><% u.roles.forEach(function (r) { %><span class="pill <%= pillClass(r.code) %>"><%= r.label %></span> <% }) %></td>
+          <td><%= targets.join(', ') || 'Nothing (no role)' %></td>
+          <td><%= codes.includes('field_staff') ? (u.projects.length ? u.projects.join(', ') : 'None assigned') : 'All projects' %></td>
+          <td>
+            <% if (u.online) { %><span class="pill pill-success">Online now</span>
+            <% } else if (u.last_synced_at && codes.includes('field_staff')) { %>Synced <%= fmtDateTime(u.last_synced_at) %>
+            <% } else if (u.last_active_at) { %><%= fmtDateTime(u.last_active_at) %>
+            <% } else { %><span class="muted">Never</span><% } %>
+          </td>
+          <td><a class="button button-outline button-small" href="/admin/users/<%= u.id %>">Edit<span class="visually-hidden"> <%= u.first_name %> <%= u.last_name %></span></a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<div class="cols cols-2" style="margin-top: var(--space-5)">
+  <section class="card">
+    <h2>Active sign-ins</h2>
+    <% if (signIns.length === 0) { %><p class="muted">Nobody is signed in.</p><% } %>
+    <ul class="item-list">
+      <% signIns.forEach(function (s) { %>
+        <li class="row row-between" style="padding: var(--space-3) 0">
+          <div>
+            <strong><%= s.first_name %> <%= s.last_name %></strong><br>
+            <span class="small muted">Since <%= fmtDateTime(s.started_at) %> &middot; <%= s.browser || 'Browser' %> &middot; <%= s.app === 'field' ? 'SRCA app' : 'Admin site' %></span>
+          </div>
+          <form method="post" action="/admin/sign-ins/<%= s.id %>/end" data-confirm="Sign this session out? They will need to sign in again.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="button button-outline button-small" type="submit">Sign out<span class="visually-hidden"> <%= s.first_name %> <%= s.last_name %></span></button>
+          </form>
+        </li>
+      <% }) %>
+    </ul>
+    <p><a href="/admin/audit?action=sign_in">See all sign-ins in the audit log</a></p>
+  </section>
+  <section class="card">
+    <h2>Roles and permissions</h2>
+    <p>Admins manage everything. Editors run the CRM, review field entries and publish. Viewers can read. Field staff use the SRCA app only.</p>
+    <p><a href="/admin/roles">See or change what each role can do</a></p>
+  </section>
+</div>
+<%- include('../partials/bottom') %>
