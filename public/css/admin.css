@@ -631,3 +631,184 @@ dialog::backdrop {
   border: 2px solid var(--surface);
   box-shadow: 0 1px 3px rgba(14, 48, 56, 0.4);
 }
+
+/* ================================================================ v0.2 shared look
+   Team decisions after the first draft: no underlined links in admin (linked
+   names are plain blue text), bold only for page titles and truly important
+   items, a plain "Back" link instead of breadcrumbs, and one list pattern
+   (tabs with counts, search, Filters pop-up) on every list page. */
+.staff-layout a {
+  text-decoration: none;
+}
+
+.staff-layout a:not(.button):not(.item):hover {
+  color: var(--accent-dark);
+}
+
+.staff-layout td strong,
+.staff-layout th[scope='row'],
+.item-list .item-title,
+.staff-layout .dl dt,
+.staff-layout .kv-grid dt {
+  font-weight: 400;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  margin-bottom: var(--space-3);
+  font-size: 0.95rem;
+}
+
+.sidebar nav li.nested a {
+  padding-left: var(--space-7);
+  font-size: 0.92rem;
+}
+
+/* Tabs carry a count badge. */
+.tabs a {
+  gap: var(--space-2);
+  font-weight: 400;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+.tabs a:hover {
+  background: var(--accent-tint);
+}
+
+.tabs a[aria-current='page'] {
+  font-weight: 700;
+}
+
+.tabs a[aria-current='page']:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.tab-count {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Search box (always visible), Filters button and Clear filters. */
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.list-search {
+  display: flex;
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  gap: var(--space-2);
+}
+
+.list-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.button-icon {
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+}
+
+.clear-filters {
+  font-size: 0.95rem;
+}
+
+.filters-dialog {
+  width: min(24rem, calc(100vw - 2 * var(--space-4)));
+}
+
+.filters-dialog h2 {
+  margin-top: 0;
+}
+
+/* Rendered open by the server when there is no JavaScript: show it in the page flow. */
+.filters-dialog[open]:not(:modal) {
+  position: static;
+  flex-basis: 100%;
+  margin: 0;
+  box-shadow: none;
+}
+
+.load-more {
+  display: block;
+  padding: var(--space-4);
+  text-align: center;
+}
+
+/* Gentle motion: rows and cards respond to the pointer, messages slide in,
+   dialogs fade out as well as in. All of it is switched off for people who
+   ask their device for reduced motion (see the end of this block). */
+.item-list a.item,
+.staff-layout tbody tr,
+.staff-layout .card,
+.staff-layout .button {
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease);
+}
+
+.staff-layout tbody tr:hover {
+  background: var(--accent-tint);
+}
+
+.staff-layout .button:hover {
+  transform: translateY(-1px);
+}
+
+.staff-main > .alert {
+  animation: toast-in 300ms var(--ease);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+dialog {
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease), overlay 180ms allow-discrete, display 180ms allow-discrete;
+}
+
+dialog:not([open]) {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+dialog::backdrop {
+  animation: backdrop-in 200ms var(--ease);
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-layout *,
+  dialog,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .staff-layout .button:hover {
+    transform: none;
+  }
+}

@@ -1,0 +1,67 @@
+<%#
+  The shared top of every admin list page (v0.2 "shared list pattern"):
+  tabs with count badges, a search box that is always visible, and a Filters
+  button that opens a pop-up. Filters apply as soon as one is changed
+  (public/js/admin-list.js). Without JavaScript the Filters link reloads the
+  page with the filter panel open and an Apply button, so it all still works.
+
+  Locals:
+    action   URL the form sends to (GET), for example '/admin/inquiries'
+    tabs     [{ key, label, count }]   (optional; count may be null)
+    tab      key of the tab being shown
+    q        current search text
+    searchLabel  placeholder and accessible name for the search box
+    filters  [{ name, label, value, options: [{ value, label }], all }]   (optional)
+             'all' is the label of the empty choice, for example 'All types'
+    keep     { name: value } extra query values to carry along (optional)
+    filtersOpen  true when the page was loaded with ?filters=open (no JavaScript)
+%>
+<%
+  const lhTabs = locals.tabs || [];
+  const lhFilters = locals.filters || [];
+  const lhKeep = locals.keep || {};
+  const lhActive = lhFilters.filter((f) => f.value !== undefined && f.value !== null && String(f.value) !== '');
+  const lhQuery = (extra) => qs(Object.assign({}, lhKeep, locals.tab ? { tab: locals.tab } : {}, extra));
+  const lhCurrent = Object.assign({ q: locals.q || '' }, Object.fromEntries(lhActive.map((f) => [f.name, f.value])));
+%>
+<% if (lhTabs.length) { %>
+  <nav class="tabs" aria-label="Views">
+    <% lhTabs.forEach(function (t) { %>
+      <a href="<%= action %><%= qs(Object.assign({}, lhKeep, { tab: t.key })) %>" <% if (t.key === locals.tab) { %>aria-current="page"<% } %>><%= t.label %><% if (t.count !== undefined && t.count !== null) { %> <span class="tab-count"><%= t.count %></span><% } %></a>
+    <% }) %>
+  </nav>
+<% } %>
+<form class="list-tools" method="get" action="<%= action %>" data-list-form>
+  <% if (locals.tab) { %><input type="hidden" name="tab" value="<%= tab %>"><% } %>
+  <% Object.keys(lhKeep).forEach(function (name) { %><input type="hidden" name="<%= name %>" value="<%= lhKeep[name] %>"><% }) %>
+  <div class="list-search">
+    <label class="visually-hidden" for="list-q"><%= locals.searchLabel || 'Search' %></label>
+    <input id="list-q" name="q" type="search" value="<%= locals.q || '' %>" placeholder="<%= locals.searchLabel || 'Search' %>">
+    <button class="button button-outline button-icon" type="submit" aria-label="Search"><%- icon('search') %></button>
+  </div>
+  <% if (lhFilters.length) { %>
+    <a class="button button-outline" href="<%= action %><%= lhQuery(Object.assign({}, lhCurrent, { filters: 'open' })) %>" data-open-dialog="list-filters"><%- icon('filter') %> Filters<% if (lhActive.length) { %> <span class="tab-count"><%= lhActive.length %></span><% } %></a>
+  <% } %>
+  <% if (lhActive.length || locals.q) { %>
+    <a class="clear-filters" href="<%= action %><%= lhQuery({}) %>">Clear filters</a>
+  <% } %>
+  <% if (lhFilters.length) { %>
+    <dialog id="list-filters" class="filters-dialog" aria-labelledby="list-filters-title" <%= locals.filtersOpen ? 'open' : '' %>>
+      <h2 id="list-filters-title">Filters</h2>
+      <% lhFilters.forEach(function (f) { %>
+        <div class="field">
+          <label for="filter-<%= f.name %>"><%= f.label %></label>
+          <select id="filter-<%= f.name %>" name="<%= f.name %>" data-autosubmit>
+            <option value=""><%= f.all || 'All' %></option>
+            <% f.options.forEach(function (o) { %><option value="<%= o.value %>" <%= String(f.value === undefined || f.value === null ? '' : f.value) === String(o.value) ? 'selected' : '' %>><%= o.label %></option><% }) %>
+          </select>
+        </div>
+      <% }) %>
+      <div class="button-row">
+        <%# Only needed without JavaScript; admin-list.js hides it because changes apply at once. %>
+        <button class="button" type="submit" data-filters-apply>Apply</button>
+        <button class="button button-outline" type="button" data-close-dialog hidden data-filters-close>Close</button>
+      </div>
+    </dialog>
+  <% } %>
+</form>

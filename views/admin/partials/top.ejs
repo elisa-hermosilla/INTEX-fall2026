@@ -1,6 +1,8 @@
 <%#
   Opening of every admin page: head, sidebar and the start of <main>.
   Locals: title, section (which sidebar item is active), styles, wide.
+  Sections: dashboard, inquiries, entries, stories, consent, updates, projects,
+  university, site, users, data, audit.
   The sidebar is a <details> element so it collapses to a "Menu" button on
   phones without any JavaScript; CSS keeps it open on desktop.
 %>
@@ -8,8 +10,8 @@
 <%
   const section = locals.section || '';
   const counts = locals.navCounts || {};
-  const item = (key, href, iconName, label, badge) =>
-    `<li><a href="${href}" ${section === key ? 'aria-current="page"' : ''}>${icon(iconName)}<span>${label}</span>${badge ? `<span class="badge">${badge}<span class="visually-hidden"> waiting</span></span>` : ''}</a></li>`;
+  const item = (key, href, iconName, label, badge, nested) =>
+    `<li${nested ? ' class="nested"' : ''}><a href="${href}" ${section === key ? 'aria-current="page"' : ''}>${icon(iconName)}<span>${label}</span>${badge ? `<span class="badge">${badge}<span class="visually-hidden"> waiting</span></span>` : ''}</a></li>`;
 %>
 <a class="skip-link" href="#main">Skip to main content</a>
 <div class="staff-layout">
@@ -23,21 +25,21 @@
         <ul>
           <%- item('dashboard', '/admin', 'bar-chart', 'Dashboard') %>
           <%- item('inquiries', '/admin/inquiries', 'mail', 'Inquiries', counts.inquiries) %>
-          <%- item('entries', '/admin/entries', 'list', 'Field entries', counts.entries) %>
-          <%- item('site', '/admin/site', 'pencil', 'Site management') %>
-          <%- item('stories', '/admin/stories', 'image', 'Stories and consent') %>
-          <%- item('updates', '/admin/updates', 'send', 'Donor updates') %>
-          <%- item('university', '/admin/university', 'graduation-cap', 'University board') %>
+          <%- item('entries', '/admin/entries', 'list', 'Field Entries', counts.entries) %>
+          <%- item('stories', '/admin/stories', 'image', 'Stories') %>
+          <%# Photos & Consent belongs to Stories, so it sits indented under it. %>
+          <%- item('consent', '/admin/stories/consent', 'shield', 'Photos &amp; Consent', null, true) %>
+          <%- item('updates', '/admin/updates', 'send', 'Donor Newsletter') %>
+          <%- item('projects', '/admin/projects', 'map-pin', 'Projects &amp; Businesses') %>
+          <%- item('university', '/admin/university', 'graduation-cap', 'University Board') %>
+          <%- item('site', '/admin/site', 'pencil', 'Site Management') %>
         </ul>
         <% if (user.isAdmin) { %>
-          <p class="sidebar-group" id="nav-access">Access</p>
-          <ul aria-labeledby="nav-access">
-            <%- item('users', '/admin/users', 'users', 'Users') %>
-            <%- item('roles', '/admin/roles', 'shield', 'Roles and permissions') %>
-            <%- item('projects', '/admin/data/projects', 'map-pin', 'Projects') %>
-            <%- item('data', '/admin/data', 'database', 'Manage data') %>
-            <%- item('ai', '/admin/ai', 'sparkle', 'AI accuracy') %>
-            <%- item('audit', '/admin/audit', 'clock', 'Audit log') %>
+          <p class="sidebar-group" id="nav-access">Admin only</p>
+          <ul aria-labelledby="nav-access">
+            <%- item('users', '/admin/users', 'users', 'Users &amp; Access') %>
+            <%- item('data', '/admin/data', 'database', 'Manage Data') %>
+            <%- item('audit', '/admin/audit', 'clock', 'Audit Log') %>
           </ul>
         <% } %>
       </nav>

@@ -4,6 +4,8 @@
 // Inline SVG icons: one request-free, tiny set drawn in the current text
 // color. Paths are simple 24x24 line drawings.
 const ICONS = {
+  filter: '<path d="M4 5h16l-6 7.500V19l-4-2v-4.500z"/>',
+  'arrow-left': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   'graduation-cap': '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/>',
   droplet: '<path d="M12 3s6 6.2 6 11a6 6 0 0 1-12 0c0-4.8 6-11 6-11z"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
