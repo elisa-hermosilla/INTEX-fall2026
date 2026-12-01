@@ -1,0 +1,11 @@
+<%# Previous / Next links that keep the current filters. Locals: list, params, base (path), noun. %>
+<nav class="pagination" aria-label="Pages">
+  <span>
+    <% if (list.total === 0) { %>Nothing to show.
+    <% } else { %>Showing <%= (list.page - 1) * list.pageSize + 1 %> to <%= Math.min(list.page * list.pageSize, list.total) %> of <%= list.total %> <%= noun %><% } %>
+  </span>
+  <span class="button-row">
+    <% if (list.page > 1) { %><a class="button button-outline button-small" href="<%= base %><%= qs({ ...params, page: list.page - 1 }) %>">Previous</a><% } %>
+    <% if (list.page < list.pages) { %><a class="button button-outline button-small" href="<%= base %><%= qs({ ...params, page: list.page + 1 }) %>">Next</a><% } %>
+  </span>
+</nav>

@@ -1,0 +1,82 @@
+<%# Add or edit a contact. Locals: contact (null when adding), values, errors, statuses, owners, regions. %>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
+<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / <a href="/admin/contacts">Contacts</a> / <%= contact ? 'Edit' : 'Add contact' %></p>
+<div class="page-head">
+  <div>
+    <h1><%= contact ? 'Edit contact' : 'Add contact' %></h1>
+    <p><%= contact ? 'Changes are recorded in the audit log.' : 'For partners and donors who did not come through the inquiry form.' %></p>
+  </div>
+</div>
+
+<% if (Object.keys(errors).length) { %>
+  <div class="error-summary" role="alert">
+    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
+    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
+  </div>
+<% } %>
+
+<form class="card narrow-form" method="post" action="<%= contact ? `/admin/contacts/${contact.id}` : '/admin/contacts' %>" novalidate data-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field <%= errors.first_name ? 'has-error' : '' %>">
+      <label for="first_name">First name</label>
+      <input id="first_name" name="first_name" type="text" value="<%= values.first_name %>" maxlength="100" required>
+      <%- err('first_name') %>
+    </div>
+    <div class="field <%= errors.last_name ? 'has-error' : '' %>">
+      <label for="last_name">Last name</label>
+      <input id="last_name" name="last_name" type="text" value="<%= values.last_name %>" maxlength="100" required>
+      <%- err('last_name') %>
+    </div>
+    <div class="field <%= errors.email ? 'has-error' : '' %>">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" value="<%= values.email %>" maxlength="254" required aria-describedby="email-hint">
+      <span class="hint" id="email-hint">Form submissions from this address attach to this contact.</span>
+      <%- err('email') %>
+    </div>
+    <div class="field">
+      <label for="phone">Phone <span class="opt">(optional)</span></label>
+      <input id="phone" name="phone" type="tel" value="<%= values.phone %>" maxlength="30">
+    </div>
+    <div class="field">
+      <label for="organization">Organization <span class="opt">(optional)</span></label>
+      <input id="organization" name="organization" type="text" value="<%= values.organization %>" maxlength="200" aria-describedby="organization-hint">
+      <span class="hint" id="organization-hint">People at the same organization appear as each other's additional contacts.</span>
+    </div>
+    <div class="field">
+      <label for="job_title">Role <span class="opt">(optional)</span></label>
+      <input id="job_title" name="job_title" type="text" value="<%= values.job_title %>" maxlength="100">
+    </div>
+    <div class="field <%= errors.region ? 'has-error' : '' %>">
+      <label for="region">Country / state <span class="opt">(optional)</span></label>
+      <select id="region" name="region">
+        <option value="">Not given</option>
+        <% regions.forEach(function (r) { %><option value="<%= r.id %>" <%= values.region_id === r.id ? 'selected' : '' %>><%= [r.country, r.state_province].filter(Boolean).join(' / ') %></option><% }) %>
+      </select>
+      <%- err('region') %>
+    </div>
+    <div class="field <%= errors.status ? 'has-error' : '' %>">
+      <label for="status">Status</label>
+      <select id="status" name="status" required>
+        <% statuses.forEach(function (s) { %><option value="<%= s.id %>" <%= values.contact_status_id === s.id ? 'selected' : '' %>><%= s.label %></option><% }) %>
+      </select>
+      <%- err('status') %>
+    </div>
+    <div class="field full <%= errors.owner ? 'has-error' : '' %>">
+      <label for="owner">Owner</label>
+      <select id="owner" name="owner" aria-describedby="owner-hint">
+        <option value="">Unassigned</option>
+        <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= values.owner_user_id === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %></option><% }) %>
+      </select>
+      <span class="hint" id="owner-hint">The owner is emailed when assigned.</span>
+      <%- err('owner') %>
+    </div>
+  </div>
+  <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter ? 'checked' : '' %>> <span>This person asked to receive the SRCA newsletter and donor updates</span></label>
+  <div class="button-row">
+    <button class="button" type="submit"><%= contact ? 'Save changes' : 'Add contact' %></button>
+    <a class="button button-outline" href="<%= contact ? `/admin/contacts/${contact.id}` : '/admin/contacts' %>">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

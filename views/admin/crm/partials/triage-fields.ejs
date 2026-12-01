@@ -1,0 +1,50 @@
+<%#
+  The fields of the "Change triage" form, shared by the dialog on the inquiry
+  page and the full-page version (which is what shows validation errors).
+  Locals: inquiry, contact, triage, types, allPillars, values, owners, errors, submitted, prefix.
+%>
+<%
+  const errs = locals.errors || {};
+  const sub = locals.submitted || null;
+  // Start from what staff last chose, else the AI's suggestion.
+  const current = {
+    type: sub ? sub.typeId : (triage.final_inquiry_type_id || triage.suggested_inquiry_type_id || inquiry.inquiry_type_id),
+    pillar: sub ? sub.pillarId : (triage.final_pillar_id || triage.suggested_pillar_id),
+    value: sub ? sub.likelyValueId : (triage.final_likely_value_id || triage.suggested_likely_value_id),
+    spam: sub ? sub.isSpam : (triage.decision === 'pending' ? triage.suggested_is_spam : triage.final_is_spam),
+    owner: sub ? sub.ownerId : contact.owner_user_id,
+  };
+  const p = locals.prefix || 't';
+  const err = (name) => errs[name] ? `<span class="field-error">${escapeHtml(errs[name])}</span>` : '';
+%>
+<div class="field <%= errs.type ? 'has-error' : '' %>">
+  <label for="<%= p %>-type">Type</label>
+  <select id="<%= p %>-type" name="type" required>
+    <% types.forEach(function (t) { %><option value="<%= t.id %>" <%= current.type === t.id ? 'selected' : '' %>><%= t.label %><%= triage.suggested_inquiry_type_id === t.id ? ' (suggested)' : '' %></option><% }) %>
+  </select>
+  <%- err('type') %>
+</div>
+<div class="field <%= errs.pillar ? 'has-error' : '' %>">
+  <label for="<%= p %>-pillar">Main pillar</label>
+  <select id="<%= p %>-pillar" name="pillar" required>
+    <% allPillars.forEach(function (x) { %><option value="<%= x.id %>" <%= current.pillar === x.id ? 'selected' : '' %>><%= x.name %><%= triage.suggested_pillar_id === x.id ? ' (suggested)' : '' %></option><% }) %>
+  </select>
+  <%- err('pillar') %>
+</div>
+<div class="field <%= errs.likely_value ? 'has-error' : '' %>">
+  <label for="<%= p %>-value">Likely value</label>
+  <select id="<%= p %>-value" name="likely_value" required>
+    <% values.forEach(function (v) { %><option value="<%= v.id %>" <%= current.value === v.id ? 'selected' : '' %>><%= v.label %><%= triage.suggested_likely_value_id === v.id ? ' (suggested)' : '' %></option><% }) %>
+  </select>
+  <%- err('likely_value') %>
+</div>
+<div class="field <%= errs.owner ? 'has-error' : '' %>">
+  <label for="<%= p %>-owner">Owner</label>
+  <select id="<%= p %>-owner" name="owner" aria-describedby="<%= p %>-owner-hint">
+    <option value="">Unassigned</option>
+    <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= current.owner === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %><%= triage.suggested_owner_user_id === o.id ? ' (suggested)' : '' %></option><% }) %>
+  </select>
+  <span class="hint" id="<%= p %>-owner-hint">A new owner is emailed.</span>
+  <%- err('owner') %>
+</div>
+<label class="check"><input type="checkbox" name="is_spam" value="1" <%= current.spam ? 'checked' : '' %>> This inquiry is spam</label>

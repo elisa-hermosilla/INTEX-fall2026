@@ -1,0 +1,264 @@
+<%#
+  One inquiry, laid out as in the mock-up: status, inquiry, reply and notes in
+  the main column; contact, owner, AI triage and related people in the rail.
+  Status and owner belong to the contact, so those forms post to the contact
+  routes and come back here.
+%>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<%
+  const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, '');
+  const here = `/admin/inquiries/${inquiry.id}`;
+  const canEdit = user.can.can_edit_crm;
+  const erased = Boolean(contact.erased_at);
+  const order = statuses.map((s) => s.code);
+  const position = order.indexOf(contact.status_code);
+  const nextStatus = position >= 0 && position < order.length - 2 ? statuses[position + 1] : null; // never auto-suggest "Closed"
+%>
+<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / <%= inquiry.type_label %> inquiry received <%= fmtDate(inquiry.submitted_at) %></p>
+<div class="page-head">
+  <div>
+    <h1><%= name %></h1>
+    <% if (inquiry.business_days_waiting) { %>
+      <p class="overdue"><%- icon('flag', { size: 16 }) %> Overdue: <%= inquiry.business_days_waiting %> business days with no reply</p>
+    <% } %>
+  </div>
+  <div class="button-row">
+    <% if (inquiry.is_spam) { %><span class="pill pill-danger">Spam</span><% } %>
+    <% if (contact.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
+    <% if (erased) { %><span class="pill pill-closed">Erased</span><% } %>
+    <span class="pill <%= pillClass(contact.status_code) %>"><%= contact.status_label %></span>
+    <a class="button button-outline" href="/admin/contacts/<%= contact.id %>"><%- icon('users') %> Contact page</a>
+    <% if (canEdit && !erased) { %><a class="button button-outline" href="/admin/contacts/<%= contact.id %>/edit"><%- icon('pencil') %> Edit record</a><% } %>
+  </div>
+</div>
+
+<div class="cols cols-main-rail">
+  <div class="stack">
+    <section class="card">
+      <h2>Status</h2>
+      <ol class="stepper" aria-label="Status: <%= contact.status_label %>">
+        <% statuses.forEach(function (s, i) { %>
+          <li class="<%= i <= position ? 'done' : '' %> <%= i === position ? 'current' : '' %>" <% if (i === position) { %>aria-current="step"<% } %>><%= s.label %></li>
+        <% }) %>
+      </ol>
+      <% if (canEdit) { %>
+        <div class="button-row">
+          <% if (nextStatus) { %>
+            <form method="post" action="/admin/contacts/<%= contact.id %>/status">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="back" value="<%= here %>">
+              <input type="hidden" name="status" value="<%= nextStatus.code %>">
+              <button class="button" type="submit">Move to <%= nextStatus.label %></button>
+            </form>
+          <% } %>
+          <% if (contact.status_code !== 'closed') { %>
+            <form method="post" action="/admin/contacts/<%= contact.id %>/status" data-confirm="Close this contact? A new inquiry from them will reopen it.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="back" value="<%= here %>">
+              <input type="hidden" name="status" value="closed">
+              <button class="button button-outline" type="submit">Close</button>
+            </form>
+          <% } %>
+          <form class="row" method="post" action="/admin/contacts/<%= contact.id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="back" value="<%= here %>">
+            <label class="visually-hidden" for="set-status">Set status to</label>
+            <select class="inline-select" id="set-status" name="status">
+              <% statuses.forEach(function (s) { %><option value="<%= s.code %>" <%= s.code === contact.status_code ? 'selected' : '' %>><%= s.label %></option><% }) %>
+            </select>
+            <button class="button button-outline" type="submit">Set status</button>
+          </form>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <h2>Inquiry</h2>
+      <dl class="dl">
+        <dt>Type</dt><dd><%= inquiry.type_label %></dd>
+        <dt>Pillars</dt><dd><%= pillars.join(', ') || 'None chosen' %></dd>
+        <dt>Support</dt><dd><%= support.join(', ') || 'None chosen' %></dd>
+        <% if (inquiry.academic_program) { %><dt>University program</dt><dd><%= inquiry.academic_program %></dd><% } %>
+        <% if (inquiry.giving_range) { %><dt>Giving range</dt><dd><%= inquiry.giving_range %></dd><% } %>
+        <% if (inquiry.likely_value) { %><dt>Likely value</dt><dd><%= inquiry.likely_value %></dd><% } %>
+        <dt>Source page</dt><dd><%= inquiry.source_page %></dd>
+        <dt>Consent</dt><dd>Contact: yes (<%= fmtDate(inquiry.contact_consent_at) %>) &middot; Newsletter: <%= contact.newsletter_opt_in_at ? 'yes' : 'no' %></dd>
+        <dt>First reply</dt><dd><%= inquiry.first_response_at ? fmtDateTime(inquiry.first_response_at) : 'Not yet' %></dd>
+      </dl>
+      <blockquote class="quote"><%= inquiry.message %></blockquote>
+      <% if (canEdit) { %>
+        <form method="post" action="<%= here %>/spam" class="spam-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="spam" value="<%= inquiry.is_spam ? '0' : '1' %>">
+          <button class="link-button" type="submit"><%= inquiry.is_spam ? 'This is not spam' : 'Mark as spam' %></button>
+        </form>
+      <% } %>
+    </section>
+
+    <section class="card" id="reply">
+      <div class="row row-between">
+        <h2>Reply</h2>
+        <% if (draft) { %><span class="pill pill-new"><%- icon('sparkle', { size: 14 }) %> AI draft &middot; not sent</span><% } %>
+      </div>
+      <% if (erased) { %>
+        <p class="muted">This contact was erased, so there is nobody to reply to.</p>
+      <% } else if (canEdit) { %>
+        <% if (replyError) { %><div class="alert alert-error" role="alert"><%= replyError %></div><% } %>
+        <form method="post" action="<%= here %>/reply" data-once>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <% if (draft) { %><input type="hidden" name="draft_id" value="<%= draft.id %>"><% } %>
+          <div class="field <%= replyError ? 'has-error' : '' %>">
+            <label for="reply-body">Reply to <%= contact.email %></label>
+            <textarea id="reply-body" name="body" rows="10" maxlength="10000" aria-describedby="reply-hint"><%= replyText !== null ? replyText : (draft ? draft.draft_text : '') %></textarea>
+            <span class="hint" id="reply-hint">Nothing is sent until you press Send. <%= draft ? 'Check and edit the AI draft first.' : '' %></span>
+          </div>
+          <div class="button-row">
+            <button class="button" type="submit" name="action" value="send" data-confirm="Send this reply to <%= contact.email %>?"><%- icon('mail') %> <%= draft ? 'Review and send' : 'Send reply' %></button>
+            <% if (draft) { %>
+              <button class="button button-outline" type="submit" name="action" value="save">Save draft</button>
+              <button class="button button-outline" type="submit" name="action" value="discard" data-confirm="Discard this draft? Nothing has been sent.">Discard draft</button>
+            <% } %>
+          </div>
+        </form>
+        <form method="post" action="<%= here %>/draft" class="draft-form" data-once>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="button button-outline" type="submit" <% if (draft) { %>data-confirm="Replace the current draft with a new one?"<% } %>><%- icon('sparkle') %> <%= draft ? 'Draft again with AI' : 'Draft with AI' %></button>
+          <span class="hint">The AI sees the first name, inquiry type, pillars and message only. A person always edits and sends.</span>
+        </form>
+      <% } else { %>
+        <p class="muted">Your role can read inquiries but not reply to them.</p>
+      <% } %>
+
+      <% if (replies.length) { %>
+        <h3 class="sub-head">Replies sent</h3>
+        <% replies.forEach(function (m) { %>
+          <article class="note">
+            <header><strong><%= m.first_name ? `${m.first_name} ${m.last_name}` : 'System' %></strong> &middot; <%= fmtDateTime(m.created_at) %> &middot; <span class="pill <%= pillClass(m.status) %>"><%= m.status %></span></header>
+            <div class="note-body"><%= m.body %></div>
+          </article>
+        <% }) %>
+      <% } %>
+    </section>
+
+    <%- include('partials/notes', { contact: contact, notes: notes, back: here }) %>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>Contact</h2>
+      <p><a href="/admin/contacts/<%= contact.id %>"><strong><%= name %></strong></a></p>
+      <dl class="dl">
+        <dt>Email</dt><dd><%= erased ? 'Erased' : contact.email %></dd>
+        <dt>Phone</dt><dd><%= contact.phone || 'Not given' %></dd>
+        <dt>Organization</dt><dd><%= contact.organization || 'Individual' %></dd>
+        <dt>Role</dt><dd><%= contact.job_title || 'Not given' %></dd>
+        <dt>Location</dt><dd><%= contact.country ? [contact.country, contact.state_province].filter(Boolean).join(' / ') : 'Not given' %></dd>
+      </dl>
+      <% if (others.length) { %>
+        <p class="small muted">Matched by email to <%= others.length %> other <%= others.length === 1 ? 'inquiry' : 'inquiries' %>:</p>
+        <ul class="plain-list">
+          <% others.forEach(function (o) { %><li><a href="/admin/inquiries/<%= o.id %>"><%= o.type_label %>, <%= fmtDate(o.submitted_at) %></a></li><% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <h2>Owner</h2>
+      <% if (canEdit) { %>
+        <form method="post" action="/admin/contacts/<%= contact.id %>/owner">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="back" value="<%= here %>">
+          <input type="hidden" name="inquiry_id" value="<%= inquiry.id %>">
+          <div class="field">
+            <label for="owner">Assigned to</label>
+            <select id="owner" name="owner" aria-describedby="owner-hint">
+              <option value="">Unassigned</option>
+              <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= contact.owner_user_id === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %> (<%= o.open_inquiries %> open)</option><% }) %>
+            </select>
+            <span class="hint" id="owner-hint">The owner is emailed when assigned.</span>
+          </div>
+          <button class="button button-outline" type="submit">Save owner</button>
+        </form>
+      <% } else { %>
+        <p><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'Unassigned' %></p>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <h2><%- icon('sparkle') %> Suggested triage</h2>
+      <% if (!triage) { %>
+        <p><span class="pill pill-pending">Not triaged</span></p>
+        <p class="muted">The AI has not classified this inquiry. It is saved and can be handled as normal.</p>
+        <% if (canEdit) { %>
+          <form method="post" action="<%= here %>/triage/retry" data-once>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="button button-outline" type="submit"><%- icon('refresh') %> Retry</button>
+          </form>
+        <% } %>
+      <% } else { %>
+        <dl class="dl">
+          <dt>Type</dt><dd><%= triage.suggested_type || 'None' %></dd>
+          <dt>Pillar</dt><dd><%= triage.suggested_pillar || 'None' %></dd>
+          <dt>Likely value</dt><dd><%= triage.suggested_value || 'None' %></dd>
+          <dt>Spam</dt><dd><%= triage.suggested_is_spam ? 'Likely' : 'Unlikely' %></dd>
+          <dt>Owner</dt><dd><%= triage.suggested_owner || 'Nobody suggested' %></dd>
+        </dl>
+        <% if (triage.decision !== 'pending') { %>
+          <p class="triage-decision">
+            <span class="pill <%= triage.decision === 'accepted' ? 'pill-success' : 'pill-pending' %>"><%= triage.decision === 'accepted' ? 'Accepted' : 'Changed by staff' %></span>
+            <span class="small muted"><%= triage.decided_by_name || 'Staff' %>, <%= fmtDate(triage.decided_at) %></span>
+          </p>
+          <% if (triage.decision === 'changed') { %>
+            <p class="small">Staff chose: <%= [triage.final_type, triage.final_pillar, triage.final_value, triage.final_is_spam ? 'spam' : 'not spam', triage.final_owner || 'unassigned'].filter(Boolean).join(' · ') %></p>
+          <% } %>
+        <% } %>
+        <% if (canEdit) { %>
+          <div class="button-row">
+            <% if (triage.decision === 'pending') { %>
+              <form method="post" action="<%= here %>/triage/accept">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="button" type="submit"><%- icon('check') %> Accept</button>
+              </form>
+            <% } %>
+            <%# Opens the dialog below; without JavaScript the link goes to the full-page form. %>
+            <a class="button button-outline" href="<%= here %>/triage" data-open-dialog="triage-dialog">Change</a>
+          </div>
+          <p class="hint">Changes are logged to measure accuracy.</p>
+        <% } %>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <h2>Additional contacts</h2>
+      <% if (!contact.organization) { %>
+        <p class="muted">This person is not linked to an organization.</p>
+      <% } else if (additional.length === 0) { %>
+        <p class="muted">No other contacts at <%= contact.organization %>.</p>
+      <% } %>
+      <ul class="plain-list">
+        <% additional.forEach(function (a) { %>
+          <li><a href="/admin/contacts/<%= a.id %>"><strong><%= a.first_name %> <%= a.last_name %></strong></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
+        <% }) %>
+      </ul>
+      <% if (canEdit) { %>
+        <a class="button button-outline" href="/admin/contacts/new<%= qs({ organization: contact.organization }) %>"><%- icon('plus') %> Add contact</a>
+      <% } %>
+    </section>
+  </div>
+</div>
+
+<% if (triage && canEdit) { %>
+  <dialog id="triage-dialog" aria-labelledby="triage-dialog-title">
+    <form method="post" action="<%= here %>/triage" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <h2 id="triage-dialog-title">Change triage</h2>
+      <p class="muted">Anything that differs from the AI's suggestion is logged to measure accuracy.</p>
+      <%- include('partials/triage-fields', { prefix: 'dialog', errors: {}, submitted: null }) %>
+      <div class="button-row">
+        <button class="button" type="submit">Save triage</button>
+        <button class="button button-outline" type="button" data-close-dialog>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+<% } %>
+<%- include('../partials/bottom') %>

@@ -325,4 +325,118 @@ function businessDaysSince(date, now = new Date()) {
   return days;
 }
 
-module.exports = { formOptions, validate, create, runTriage, assignOwner, ownerCandidates, loadInquiry, businessDaysSince, OVERDUE_AFTER_DAYS: 5 };
+// ---------------------------------------------------------------- triage decisions
+// What staff decide is stored next to what the AI suggested (final_* beside
+// suggested_*), so report.v_triage_accuracy can measure how often the AI
+// was right. "accepted" = every final value equals the suggestion.
+
+const TRIAGE_FIELDS = ['inquiry_type_id', 'pillar_id', 'likely_value_id', 'is_spam', 'owner_user_id'];
+
+function decisionFor(row) {
+  const same = TRIAGE_FIELDS.every((f) => {
+    const a = row[`suggested_${f}`];
+    const b = row[`final_${f}`];
+    return (a === null || a === undefined ? null : a) === (b === null || b === undefined ? null : b);
+  });
+  return same ? 'accepted' : 'changed';
+}
+
+/**
+ * Staff keep the AI's suggestion. Copies suggested_* to final_* and applies
+ * the type, likely value and spam flag to the inquiry.
+ */
+async function acceptTriage(inquiryId, req) {
+  const triage = await knex('ai_triage').where({ inquiry_id: inquiryId }).first();
+  if (!triage) return null;
+  const final = {};
+  for (const f of TRIAGE_FIELDS) final[`final_${f}`] = triage[`suggested_${f}`];
+  await knex.transaction(async (trx) => {
+    await trx('ai_triage').where({ id: triage.id }).update({ ...final, decision: 'accepted', decided_by: req.user.id, decided_at: trx.fn.now() });
+    const update = { is_spam: Boolean(triage.suggested_is_spam), likely_value_id: triage.suggested_likely_value_id };
+    if (triage.suggested_inquiry_type_id) update.inquiry_type_id = triage.suggested_inquiry_type_id;
+    await trx('inquiry').where({ id: inquiryId }).update(update);
+    await audit.log(req, { action: 'update', table: 'crm.ai_triage', recordId: triage.id, summary: `Accepted the AI triage for inquiry ${inquiryId}`, trx });
+  });
+  return triage;
+}
+
+/**
+ * Staff choose their own values. Saves them as final_*, records whether
+ * anything differs from the suggestion, and applies them to the inquiry.
+ * values: { typeId, pillarId, likelyValueId, isSpam, ownerId }
+ */
+async function changeTriage(inquiryId, values, req) {
+  const triage = await knex('ai_triage').where({ inquiry_id: inquiryId }).first();
+  const inquiry = await loadInquiry(inquiryId);
+  if (!triage || !inquiry) return null;
+  const row = {
+    ...triage,
+    final_inquiry_type_id: values.typeId,
+    final_pillar_id: values.pillarId,
+    final_likely_value_id: values.likelyValueId,
+    final_is_spam: Boolean(values.isSpam),
+    final_owner_user_id: values.ownerId,
+  };
+  const decision = decisionFor(row);
+  await knex.transaction(async (trx) => {
+    await trx('ai_triage').where({ id: triage.id }).update({
+      final_inquiry_type_id: row.final_inquiry_type_id,
+      final_pillar_id: row.final_pillar_id,
+      final_likely_value_id: row.final_likely_value_id,
+      final_is_spam: row.final_is_spam,
+      final_owner_user_id: row.final_owner_user_id,
+      decision,
+      decided_by: req.user.id,
+      decided_at: trx.fn.now(),
+    });
+    await trx('inquiry').where({ id: inquiryId }).update({ inquiry_type_id: values.typeId, likely_value_id: values.likelyValueId, is_spam: Boolean(values.isSpam) });
+    const changes = {};
+    for (const f of TRIAGE_FIELDS) {
+      if ((triage[`suggested_${f}`] ?? null) !== (row[`final_${f}`] ?? null)) changes[f] = [triage[`suggested_${f}`], row[`final_${f}`]];
+    }
+    await audit.log(req, {
+      action: 'update',
+      table: 'crm.ai_triage',
+      recordId: triage.id,
+      summary: decision === 'changed' ? `Overrode the AI triage for inquiry ${inquiryId}` : `Confirmed the AI triage for inquiry ${inquiryId}`,
+      changes: Object.keys(changes).length ? changes : null,
+      trx,
+    });
+  });
+  // The owner lives on the contact; changing it emails the new owner.
+  if ((values.ownerId || null) !== (inquiry.owner_user_id || null)) await assignOwner(inquiry.contact_id, values.ownerId, req, { inquiryId });
+  return { decision };
+}
+
+/**
+ * Records a single change made outside the triage form (reassigning the
+ * owner, or marking spam / not spam) as an override of the AI's suggestion.
+ * Does nothing when the inquiry was never triaged.
+ * override: { owner_user_id } or { is_spam }
+ */
+async function recordTriageOverride(inquiryId, override, userId) {
+  const triage = await knex('ai_triage').where({ inquiry_id: inquiryId }).first();
+  if (!triage) return;
+  const row = { ...triage };
+  // Fields staff have not looked at yet keep the AI's value.
+  if (triage.decision === 'pending') for (const f of TRIAGE_FIELDS) row[`final_${f}`] = triage[`suggested_${f}`];
+  for (const [field, value] of Object.entries(override)) row[`final_${field}`] = value;
+  const update = { decision: decisionFor(row), decided_by: userId, decided_at: knex.fn.now() };
+  for (const f of TRIAGE_FIELDS) update[`final_${f}`] = row[`final_${f}`];
+  await knex('ai_triage').where({ id: triage.id }).update(update);
+}
+
+module.exports = {
+  formOptions,
+  validate,
+  create,
+  runTriage,
+  assignOwner,
+  ownerCandidates,
+  loadInquiry,
+  businessDaysSince,
+  acceptTriage,
+  changeTriage,
+  recordTriageOverride,
+  OVERDUE_AFTER_DAYS: 5,
+};

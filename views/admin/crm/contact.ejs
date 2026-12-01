@@ -1,0 +1,179 @@
+<%# A contact's page: details, owner, status with its history, notes, every inquiry, colleagues and emails sent. %>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<%
+  const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, '');
+  const here = `/admin/contacts/${contact.id}`;
+  const canEdit = user.can.can_edit_crm;
+  const erased = Boolean(contact.erased_at);
+  const emailLabels = { auto_reply: 'Auto-reply', owner_notification: 'Owner notification', staff_reply: 'Staff reply', donor_update: 'Donor update', university: 'University board', other: 'Other' };
+%>
+<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / <a href="/admin/contacts">Contacts</a> / <%= name %></p>
+<div class="page-head">
+  <div>
+    <h1><%= name %></h1>
+    <p><%= [contact.job_title, contact.organization].filter(Boolean).join(', ') || 'Individual' %></p>
+  </div>
+  <div class="button-row">
+    <% if (erased) { %><span class="pill pill-closed">Erased</span><% } %>
+    <% if (contact.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
+    <span class="pill <%= pillClass(contact.status_code) %>"><%= contact.status_label %></span>
+    <% if (canEdit && !erased) { %><a class="button button-outline" href="<%= here %>/edit"><%- icon('pencil') %> Edit record</a><% } %>
+  </div>
+</div>
+
+<% if (contact.archived_at) { %>
+  <div class="alert alert-warning">
+    <span>This contact was archived on <%= fmtDate(contact.archived_at) %>. It is hidden from lists and exports but keeps all its history.</span>
+  </div>
+<% } %>
+
+<div class="cols cols-main-rail">
+  <div class="stack">
+    <section class="card">
+      <h2>Inquiries</h2>
+      <% if (allInquiries.length === 0) { %><p class="muted">No inquiries. This contact was added by staff.</p><% } %>
+      <ul class="item-list">
+        <% allInquiries.forEach(function (i) { %>
+          <li>
+            <a class="item" href="/admin/inquiries/<%= i.id %>">
+              <span class="item-title">
+                <span><%= i.type_label %> inquiry, <%= fmtDate(i.submitted_at) %></span>
+                <% if (i.is_spam) { %><span class="pill pill-danger">Spam</span>
+                <% } else if (i.business_days_waiting) { %><span class="pill pill-danger">Overdue</span>
+                <% } else if (i.first_response_at) { %><span class="pill pill-success">Answered</span>
+                <% } else { %><span class="pill pill-pending">Waiting</span><% } %>
+              </span>
+              <span class="small muted"><%= i.message.length > 140 ? i.message.slice(0, 140) + '…' : i.message %></span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <%- include('partials/notes', { contact: contact, notes: notes, back: here }) %>
+
+    <section class="card">
+      <h2>Emails sent</h2>
+      <% if (emails.length === 0) { %><p class="muted">No emails have been sent to this contact.</p><% } %>
+      <ul class="item-list">
+        <% emails.forEach(function (m) { %>
+          <li class="email-row">
+            <strong><%= m.subject %></strong><br>
+            <span class="small muted"><%= emailLabels[m.email_type] || m.email_type %> &middot; <%= fmtDateTime(m.created_at) %> &middot; <%= m.status %></span>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>Details</h2>
+      <dl class="dl">
+        <dt>Email</dt><dd><%= erased ? 'Erased' : contact.email %></dd>
+        <dt>Phone</dt><dd><%= contact.phone || 'Not given' %></dd>
+        <dt>Organization</dt><dd><%= contact.organization || 'Individual' %></dd>
+        <dt>Role</dt><dd><%= contact.job_title || 'Not given' %></dd>
+        <dt>Location</dt><dd><%= contact.country ? [contact.country, contact.state_province].filter(Boolean).join(' / ') : 'Not given' %></dd>
+        <dt>Newsletter</dt><dd><%= contact.newsletter_opt_in_at ? `Opted in ${fmtDate(contact.newsletter_opt_in_at)}` : 'Not opted in' %></dd>
+        <dt>Added</dt><dd><%= fmtDate(contact.created_at) %> <%= contact.created_by ? 'by staff' : 'from a web form' %></dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Owner</h2>
+      <% if (canEdit && !erased) { %>
+        <form method="post" action="<%= here %>/owner">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field">
+            <label for="owner">Assigned to</label>
+            <select id="owner" name="owner" aria-describedby="owner-hint">
+              <option value="">Unassigned</option>
+              <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= contact.owner_user_id === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %> (<%= o.open_inquiries %> open)</option><% }) %>
+            </select>
+            <span class="hint" id="owner-hint">The owner is emailed when assigned.</span>
+          </div>
+          <button class="button button-outline" type="submit">Save owner</button>
+        </form>
+      <% } else { %>
+        <p><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'Unassigned' %></p>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <h2>Status</h2>
+      <% if (canEdit) { %>
+        <form class="row" method="post" action="<%= here %>/status">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label class="visually-hidden" for="set-status">Status</label>
+          <select class="inline-select" id="set-status" name="status">
+            <% statuses.forEach(function (s) { %><option value="<%= s.code %>" <%= s.code === contact.status_code ? 'selected' : '' %>><%= s.label %></option><% }) %>
+          </select>
+          <button class="button button-outline" type="submit">Set status</button>
+        </form>
+      <% } %>
+      <h3 class="sub-head">History</h3>
+      <ol class="timeline">
+        <% history.forEach(function (h) { %>
+          <li>
+            <span class="pill <%= pillClass(h.to_code) %>"><%= h.to_label %></span>
+            <span class="small muted"><%= h.from_label ? `from ${h.from_label}, ` : '' %><%= fmtDateTime(h.changed_at) %> &middot; <%= h.first_name ? `${h.first_name} ${h.last_name}` : 'System' %></span>
+          </li>
+        <% }) %>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>Additional contacts</h2>
+      <% if (!contact.organization) { %>
+        <p class="muted">This person is not linked to an organization.</p>
+      <% } else if (additional.length === 0) { %>
+        <p class="muted">No other contacts at <%= contact.organization %>.</p>
+      <% } %>
+      <ul class="plain-list">
+        <% additional.forEach(function (a) { %>
+          <li><a href="/admin/contacts/<%= a.id %>"><strong><%= a.first_name %> <%= a.last_name %></strong></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
+        <% }) %>
+      </ul>
+      <% if (canEdit && contact.organization) { %>
+        <a class="button button-outline" href="/admin/contacts/new<%= qs({ organization: contact.organization }) %>"><%- icon('plus') %> Add contact</a>
+      <% } %>
+    </section>
+
+    <% if (canEdit && !erased) { %>
+      <section class="card">
+        <h2><%= contact.archived_at ? 'Restore' : 'Archive' %></h2>
+        <% if (!contact.archived_at) { %>
+          <p>Archiving hides this contact from lists, dropdowns and exports. Nothing is deleted, and a new inquiry from them brings the contact back.</p>
+          <form method="post" action="<%= here %>/archive" data-confirm="Archive <%= name %>? An admin can restore the contact later.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="button button-outline" type="submit"><%- icon('archive') %> Archive contact</button>
+          </form>
+        <% } else if (user.isAdmin) { %>
+          <form method="post" action="<%= here %>/restore">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="button" type="submit">Restore contact</button>
+          </form>
+        <% } else { %>
+          <p class="muted">Only an admin can restore an archived contact.</p>
+        <% } %>
+      </section>
+    <% } %>
+
+    <% if (user.isAdmin && !erased) { %>
+      <section class="card" id="erase">
+        <h2>Erase personal details</h2>
+        <p>For a privacy request. The name, email, phone, messages and notes are replaced with &ldquo;Erased&rdquo;. The record stays so counts and reports remain correct. <strong>This cannot be undone.</strong></p>
+        <form method="post" action="<%= here %>/erase" data-confirm="Erase the personal details of <%= name %>? This cannot be undone.">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field">
+            <label for="erase-confirm">Type ERASE to confirm</label>
+            <input id="erase-confirm" name="confirm" type="text" autocomplete="off" required>
+          </div>
+          <button class="button button-danger" type="submit">Erase contact</button>
+        </form>
+      </section>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/bottom') %>
