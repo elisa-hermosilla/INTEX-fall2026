@@ -1,0 +1,25 @@
+{
+  "name": "srca-intex",
+  "version": "0.1.0",
+  "description": "Solomon Rise & Care Association: public site, admin site and field app (BYU INTEX Fall 2026)",
+  "private": true,
+  "main": "src/server.js",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:setup": "node src/db/setup.js",
+    "db:check": "node src/db/check.js",
+    "migrate": "knex migrate:latest",
+    "migrate:make": "knex migrate:make"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "knex": "^3.3.0",
+    "pg": "^8.23.1"
+  }
+}
