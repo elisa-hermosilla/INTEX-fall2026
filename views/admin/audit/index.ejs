@@ -1,0 +1,101 @@
+<%#
+  Audit log. Locals: rows, filters, users, tables, actions, total, page, pages, show().
+  Filters are an ordinary GET form, so a filtered view has its own address.
+%>
+<%- include('../partials/top') %>
+<% const link = (extra) => '/admin/audit' + qs(Object.assign({}, filters, extra)); %>
+<div class="page-head">
+  <div>
+    <h1>Audit log</h1>
+    <p>Every create, edit, archive, publish, export, erase and sign-in. This record cannot be changed.</p>
+  </div>
+</div>
+
+<form class="card filters" method="get" action="/admin/audit" role="search" aria-label="Filter the audit log">
+  <div class="field">
+    <label for="user">User</label>
+    <select id="user" name="user">
+      <option value="">Anyone</option>
+      <option value="system" <%= filters.user === 'system' ? 'selected' : '' %>>System (no user)</option>
+      <% users.forEach(function (u) { %>
+        <option value="<%= u.id %>" <%= filters.user === u.id ? 'selected' : '' %>><%= u.first_name %> <%= u.last_name %></option>
+      <% }) %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="table">Table</label>
+    <select id="table" name="table">
+      <option value="">All tables</option>
+      <% tables.forEach(function (t) { %><option value="<%= t %>" <%= filters.table === t ? 'selected' : '' %>><%= t %></option><% }) %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="action">Action</label>
+    <select id="action" name="action">
+      <option value="">All actions</option>
+      <% actions.forEach(function (a) { %><option value="<%= a %>" <%= filters.action === a ? 'selected' : '' %>><%= a.replace(/_/g, ' ') %></option><% }) %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="from">From</label>
+    <input type="date" id="from" name="from" value="<%= filters.from %>">
+  </div>
+  <div class="field">
+    <label for="to">To</label>
+    <input type="date" id="to" name="to" value="<%= filters.to %>">
+  </div>
+  <div class="full button-row">
+    <button class="button" type="submit">Apply filters</button>
+    <a href="/admin/audit">Clear</a>
+  </div>
+</form>
+
+<p class="muted"><%= total %> record<%= total === 1 ? '' : 's' %><%= pages > 1 ? ' · page ' + page + ' of ' + pages : '' %></p>
+
+<div class="table-wrap" role="region" aria-label="Audit log" tabindex="0">
+  <table>
+    <thead>
+      <tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col">What happened</th></tr>
+    </thead>
+    <tbody>
+      <% if (rows.length === 0) { %><tr><td colspan="5">Nothing matches these filters.</td></tr><% } %>
+      <% rows.forEach(function (r) { %>
+        <tr>
+          <td class="nowrap"><%= fmtDateTime(r.created_at) %></td>
+          <td><%= r.user_id ? (r.first_name + ' ' + r.last_name) : 'System' %></td>
+          <td><span class="pill pill-closed"><%= r.action.replace(/_/g, ' ') %></span></td>
+          <td><%= r.schema_name %>.<%= r.table_name %><% if (r.record_id) { %><br><span class="small muted">#<%= r.record_id.length > 12 ? r.record_id.slice(0, 8) + '…' : r.record_id %></span><% } %></td>
+          <td>
+            <%= r.summary || '' %>
+            <% if (r.changes) { %>
+              <details class="changes">
+                <summary>Old and new values<span class="visually-hidden"> for record <%= r.record_id %></span></summary>
+                <% if (r.changeRows) { %>
+                  <table class="changes-table">
+                    <thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                    <tbody>
+                      <% r.changeRows.forEach(function (c) { %>
+                        <tr><th scope="row"><%= c.field %></th><td><%= show(c.before) %></td><td><%= show(c.after) %></td></tr>
+                      <% }) %>
+                    </tbody>
+                  </table>
+                <% } else { %>
+                  <pre class="audit-json"><%= JSON.stringify(r.changes, null, 2) %></pre>
+                <% } %>
+              </details>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<div class="pagination">
+  <span>Showing <%= rows.length %> of <%= total %></span>
+  <span class="button-row">
+    <% if (page > 1) { %><a class="button button-outline button-small" href="<%= link({ page: page - 1 }) %>">Previous</a><% } %>
+    <% if (page < pages) { %><a class="button button-outline button-small" href="<%= link({ page: page + 1 }) %>">Next</a><% } %>
+  </span>
+</div>
+<%- include('../partials/bottom') %>

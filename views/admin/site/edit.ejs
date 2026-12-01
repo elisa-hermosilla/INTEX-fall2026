@@ -1,0 +1,74 @@
+<%#
+  Site management: pick something on the left, edit it beside the preview,
+  save a draft, then publish. Locals: nav, activeKey, record, base, defs,
+  data, errors, draft, history, photos, md, canEdit.
+%>
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Site management</h1>
+    <p>Pick a page, edit it beside the preview, save a draft, then publish.</p>
+  </div>
+  <div class="button-row">
+    <% if (draft) { %>
+      <span class="pill pill-pending">Draft &middot; saved <%= fmtDateTime(draft.created_at) %></span>
+    <% } else { %>
+      <span class="pill pill-success">Published</span>
+    <% } %>
+    <% if (canEdit) { %>
+      <%# Both buttons send the same form; Publish saves it as a draft first. %>
+      <button class="button button-outline" type="submit" form="edit-form" formaction="<%= base %>/draft?_csrf=<%= csrfToken %>">Save draft</button>
+      <button class="button" type="submit" form="edit-form" formaction="<%= base %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish <%= record.name %>? Visitors will see the changes straight away."><%- icon('check') %> Publish</button>
+    <% } %>
+  </div>
+</div>
+
+<%- include('_errors') %>
+<% if (!canEdit) { %>
+  <div class="alert alert-info">You can view site content. Editing and publishing need the Editor or Admin role.</div>
+<% } %>
+
+<div class="cols cols-3">
+  <nav class="card site-nav" aria-label="Content to edit">
+    <% nav.forEach(function (group) { %>
+      <details <%= group.open || group.items.some((i) => i.key === activeKey) ? 'open' : '' %>>
+        <summary><h2><%= group.title %></h2></summary>
+        <ul class="item-list">
+          <% group.items.forEach(function (item) { %>
+            <li>
+              <a class="item" href="<%= item.href %>" <% if (item.key === activeKey) { %>aria-current="true"<% } %>>
+                <span class="item-title"><span><%= item.name %></span><% if (item.draft) { %><span class="pill pill-pending">Draft</span><% } %></span>
+                <% if (item.note) { %><span class="small muted"><%= item.note %></span><% } %>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      </details>
+    <% }) %>
+    <p class="small"><a href="/admin/stories">Stories are edited under Stories and consent</a></p>
+  </nav>
+
+  <section aria-labelledby="preview-title">
+    <div class="row row-between">
+      <h2 id="preview-title">Preview: <%= record.name %><%= draft ? ' (draft)' : '' %></h2>
+      <% if (record.publicUrl) { %><a class="small" href="<%= record.publicUrl %>">See the published page <%- icon('external', { size: 16 }) %></a><% } %>
+    </div>
+    <%- include('_preview') %>
+  </section>
+
+  <div class="stack">
+    <form class="card" id="edit-form" method="post" action="<%= base %>/draft?_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate>
+      <h2>Edit: <%= record.name %></h2>
+      <%- include('_fields') %>
+      <% if (canEdit) { %>
+        <div class="button-row">
+          <button class="button button-outline" type="submit">Save draft</button>
+          <button class="button" type="submit" formaction="<%= base %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish <%= record.name %>? Visitors will see the changes straight away.">Publish</button>
+        </div>
+        <p class="hint">Saving a draft changes nothing on the public site. Publishing makes it live.</p>
+      <% } %>
+    </form>
+    <%- include('_history') %>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

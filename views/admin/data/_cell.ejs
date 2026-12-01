@@ -1,0 +1,14 @@
+<%#
+  One list cell, shown according to its field type.
+  Locals: field, row, labels (id-to-name maps for select fields), cfg.
+%><%
+  const value = row[field.name];
+  const empty = value === null || value === undefined || value === '';
+%><% if (field.type === 'select') { %><%= empty ? (field.emptyLabel || '') : (labels[field.name][String(value)] || value) %><%
+} else if (field.type === 'checkbox') { %><%= value ? 'Yes' : 'No' %><%
+} else if (field.type === 'date') { %><%= empty ? '' : (field.timestamp ? fmtDate(new Date(new Date(value).toISOString().slice(0, 10) + 'T12:00:00')) : fmtDate(value)) %><%
+} else if (field.type === 'datetime') { %><span class="nowrap"><%= fmtDateTime(value) %></span><%
+} else if (field.type === 'photo') { %><% if (!empty) { %><img class="cell-thumb" src="/media/<%= value %>/400" alt="" width="56" height="42" loading="lazy"><span class="visually-hidden">Has a photo</span><% } else { %><span class="muted">None</span><% } %><%
+} else if (field.type === 'file') { %><% if (!empty && cfg.slug === 'documents') { %><a href="/documents/<%= row.id %>/file">View PDF<span class="visually-hidden">: <%= row.title %></span></a><% } else { %><%= empty ? '' : 'File stored' %><% } %><%
+} else if (field.type === 'number') { %><%= empty ? '' : (field.decimals ? Number(value).toFixed(field.decimals) : value) %><%
+} else { const text = empty ? '' : String(value); %><span class="cell-long"><%= text.length > 110 ? text.slice(0, 110) + '…' : text %></span><% } %>

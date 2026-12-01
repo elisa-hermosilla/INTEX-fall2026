@@ -1,0 +1,120 @@
+<%#
+  Stories and consent. Two tabs: the stories themselves, and every photo
+  with its consent state. Locals: tab, showArchived, canEdit, canWithdraw and
+  either (stories, available, excerpt) or (photos, page, pages, total).
+%>
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Stories and consent</h1>
+    <p>Stories come from approved field entries. A story or photo is public only while everyone in it has given consent.</p>
+  </div>
+</div>
+
+<div class="tabs" role="navigation" aria-label="Show">
+  <a href="/admin/stories" <% if (tab === 'stories' && !showArchived) { %>aria-current="page"<% } %>>Stories</a>
+  <a href="/admin/stories?show=archived" <% if (tab === 'stories' && showArchived) { %>aria-current="page"<% } %>>Archived stories</a>
+  <a href="/admin/stories?tab=photos" <% if (tab === 'photos') { %>aria-current="page"<% } %>>Photos and consent</a>
+</div>
+
+<% if (tab === 'stories') { %>
+  <div class="table-wrap" role="region" aria-label="Stories" tabindex="0">
+    <table>
+      <thead><tr><th>Story</th><th>Project</th><th>Status</th><th>Published</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        <% if (stories.length === 0) { %>
+          <tr><td colspan="5"><%= showArchived ? 'No archived stories.' : 'No stories yet. Create one from an approved Story entry below.' %></td></tr>
+        <% } %>
+        <% stories.forEach(function (s) { %>
+          <tr>
+            <td>
+              <a href="/admin/stories/<%= s.id %>"><%= s.title %></a>
+              <% if (s.is_featured) { %><br><span class="small muted">Featured on the home page</span><% } %>
+            </td>
+            <td><%= s.project_name %><br><span class="small muted"><%= s.pillar_name %></span></td>
+            <td>
+              <% if (s.archived_at) { %><span class="pill pill-closed">Archived</span>
+              <% } else if (!s.published_at) { %><span class="pill pill-pending">Draft</span>
+              <% } else if (s.is_public) { %><span class="pill pill-success">Published</span>
+              <% } else { %><span class="pill pill-danger">Hidden: consent</span><% } %>
+              <% if (s.hasDraft && s.published_at) { %><span class="pill pill-pending">Draft changes</span><% } %>
+            </td>
+            <td><%= s.published_at ? fmtDate(s.published_at) : '' %></td>
+            <td><a class="button button-outline button-small" href="/admin/stories/<%= s.id %>">Open<span class="visually-hidden"> <%= s.title %></span></a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <% if (!showArchived) { %>
+    <section class="card" style="margin-top: var(--space-5)">
+      <h2>Approved story entries without a story</h2>
+      <% if (available.length === 0) { %>
+        <p class="muted">Every approved Story entry already has a story. New ones appear here after a reviewer approves them.</p>
+      <% } %>
+      <ul class="item-list">
+        <% available.forEach(function (e) { %>
+          <li class="row row-between person-row">
+            <div class="grow">
+              <strong><%= e.project_name %></strong> <span class="small muted">&middot; <%= fmtDate(e.entry_date) %></span><br>
+              <span class="small"><%= excerpt(e.note, 160) %></span>
+            </div>
+            <% if (canEdit) { %>
+              <a class="button button-small" href="/admin/stories/new?entry=<%= e.id %>"><%- icon('plus') %> Create story<span class="visually-hidden"> from the <%= e.project_name %> entry of <%= fmtDate(e.entry_date) %></span></a>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
+<% } else { %>
+  <p class="muted">Showing <%= photos.length %> of <%= total %> photos, newest first.</p>
+  <div class="table-wrap" role="region" aria-label="Photos and consent" tabindex="0">
+    <table>
+      <thead><tr><th>Photo</th><th>From</th><th>People and consent</th><th>On the public site?</th></tr></thead>
+      <tbody>
+        <% if (photos.length === 0) { %><tr><td colspan="4">No photos yet.</td></tr><% } %>
+        <% photos.forEach(function (p) { %>
+          <tr>
+            <td><img class="thumb" src="/media/<%= p.id %>/400" alt="<%= p.alt_text || 'Photo without a description' %>" width="96" height="72" loading="lazy"></td>
+            <td>
+              <% if (p.entry_id) { %>
+                <a href="/admin/entries/<%= p.entry_id %>"><%= p.project_name %></a><br><span class="small muted"><%= fmtDate(p.entry_date) %> &middot; entry <%= String(p.entry_status_label).toLowerCase() %></span>
+              <% } else { %>Staff upload<% } %>
+            </td>
+            <td>
+              <% if (p.people.length === 0) { %><span class="muted">No identifiable people</span><% } %>
+              <% p.people.forEach(function (person) { %>
+                <div>
+                  <span class="<%= person.consent.ok ? 'ok' : 'bad' %>"><%- icon(person.consent.ok ? 'check' : 'x', { size: 16 }) %></span>
+                  <%= person.full_name %>: <%= person.consent.label %>
+                  <% if (canWithdraw && !person.withdrawn_at) { %>
+                    &middot; <a class="small" href="/admin/stories/people/<%= person.id %>/withdraw?back=<%= encodeURIComponent('/admin/stories?tab=photos&page=' + page) %>">Withdraw consent<span class="visually-hidden"> for <%= person.full_name %></span></a>
+                  <% } %>
+                </div>
+              <% }) %>
+            </td>
+            <td>
+              <% if (p.is_public) { %>
+                <span class="pill pill-success">Can be shown</span>
+              <% } else { %>
+                <span class="pill pill-danger">Not public</span>
+                <ul class="small"><% p.reasons.forEach(function (r) { %><li><%= r %></li><% }) %></ul>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    <span>Page <%= page %> of <%= pages %></span>
+    <span class="button-row">
+      <% if (page > 1) { %><a class="button button-outline button-small" href="/admin/stories?tab=photos&amp;page=<%= page - 1 %>">Previous</a><% } %>
+      <% if (page < pages) { %><a class="button button-outline button-small" href="/admin/stories?tab=photos&amp;page=<%= page + 1 %>">Next</a><% } %>
+    </span>
+  </div>
+<% } %>
+<%- include('../partials/bottom') %>

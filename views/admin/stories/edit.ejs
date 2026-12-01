@@ -1,0 +1,116 @@
+<%#
+  Edit one story: draft, publish, version history, plus the consent of
+  everyone in it. Locals: story, base, defs, data, errors, draft, history,
+  entry, people, photosOfEntry, hiddenReasons, photos, md, canEdit, canWithdraw.
+%>
+<%- include('../partials/top') %>
+<p class="crumbs"><a href="/admin/stories">Stories and consent</a> / <%= story.title %></p>
+<div class="page-head">
+  <div>
+    <h1><%= story.title %></h1>
+    <p><%= entry.project_name %> &middot; <%= entry.pillar_name %></p>
+  </div>
+  <div class="button-row">
+    <% if (story.archived_at) { %><span class="pill pill-closed">Archived</span>
+    <% } else if (!story.published_at) { %><span class="pill pill-pending">Draft, never published</span>
+    <% } else if (story.is_public) { %><span class="pill pill-success">Published</span>
+    <% } else { %><span class="pill pill-danger">Hidden from the public site</span><% } %>
+    <% if (draft && story.published_at) { %><span class="pill pill-pending">Draft changes &middot; saved <%= fmtDateTime(draft.created_at) %></span><% } %>
+    <% if (canEdit) { %>
+      <button class="button button-outline" type="submit" form="edit-form">Save draft</button>
+      <button class="button" type="submit" form="edit-form" formaction="<%= base %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish this story? It appears on the public site if everyone in it has given consent."><%- icon('check') %> Publish</button>
+    <% } %>
+  </div>
+</div>
+
+<%- include('../site/_errors') %>
+
+<% if (hiddenReasons.length) { %>
+  <div class="alert alert-error" role="alert">
+    <%- icon('shield') %>
+    <div>
+      <strong>This story is published but hidden from the public site.</strong>
+      <ul><% hiddenReasons.forEach(function (r) { %><li><%= r %></li><% }) %></ul>
+    </div>
+  </div>
+<% } %>
+<% if (story.archived_at) { %>
+  <div class="alert alert-info">This story is archived. Restore it to edit or publish it again.</div>
+<% } %>
+
+<div class="cols cols-main-rail">
+  <div class="stack">
+    <form class="card" id="edit-form" method="post" action="<%= base %>/draft?_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate>
+      <%- include('../site/_fields') %>
+      <% if (canEdit) { %>
+        <div class="button-row">
+          <button class="button button-outline" type="submit">Save draft</button>
+          <button class="button" type="submit" formaction="<%= base %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish this story? It appears on the public site if everyone in it has given consent.">Publish</button>
+        </div>
+        <p class="hint">Saving a draft changes nothing on the public site. Publishing makes it live.</p>
+      <% } %>
+    </form>
+    <section aria-labelledby="preview-title">
+      <h2 id="preview-title">Preview<%= draft ? ' (draft)' : '' %></h2>
+      <%- include('../site/_preview', { record: {} }) %>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>On the public site</h2>
+      <% if (story.published_at && story.is_public) { %>
+        <p><a href="/stories/<%= story.id %>">See the published story <%- icon('external', { size: 16 }) %></a></p>
+      <% } else if (!story.published_at) { %>
+        <p class="muted">Not published.</p>
+      <% } %>
+      <% if (user.can.can_publish) { %>
+        <div class="button-row">
+          <% if (story.published_at && !story.archived_at) { %>
+            <form method="post" action="<%= base %>/unpublish" data-confirm="Take this story off the public site? You can publish it again later.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="button button-outline button-small" type="submit">Unpublish</button>
+            </form>
+          <% } %>
+          <% if (!story.archived_at) { %>
+            <form method="post" action="<%= base %>/archive" data-confirm="Archive this story? It leaves the public site and this list. It is not deleted and can be restored.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="button button-danger button-small" type="submit"><%- icon('archive') %> Archive</button>
+            </form>
+          <% } else { %>
+            <form method="post" action="<%= base %>/archive">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="archive" value="0">
+              <button class="button button-small" type="submit">Restore story</button>
+            </form>
+          <% } %>
+        </div>
+      <% } %>
+    </section>
+
+    <%- include('_people', { back: base }) %>
+
+    <section class="card">
+      <h2>Photos from this entry</h2>
+      <% if (photosOfEntry.length === 0) { %><p class="muted">The entry has no photos.</p><% } %>
+      <div class="photo-grid">
+        <% photosOfEntry.forEach(function (p) { %>
+          <figure>
+            <img class="photo" src="/media/<%= p.id %>/400" alt="<%= p.alt_text || 'Photo without a description' %>" width="400" height="300" loading="lazy">
+            <figcaption><span class="pill <%= p.is_public ? 'pill-success' : 'pill-danger' %>"><%= p.is_public ? 'Can be shown' : 'Not public' %></span></figcaption>
+          </figure>
+        <% }) %>
+      </div>
+      <p class="hint">Only photos that can be shown are offered as the story photo. <a href="/admin/stories?tab=photos">See why a photo is not public</a>.</p>
+    </section>
+
+    <section class="card">
+      <h2>From the field</h2>
+      <p class="small muted">Entry of <%= fmtDate(entry.entry_date) %>, recorded by <%= entry.recorded_by_name %>. <a href="/admin/entries/<%= entry.id %>">Open the entry</a></p>
+      <p class="note source-note"><%= entry.note %></p>
+    </section>
+
+    <%- include('../site/_history') %>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

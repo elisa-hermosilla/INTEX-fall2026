@@ -1,0 +1,295 @@
+/* Site management, Stories, Manage data and Audit log screens.
+   Loaded on top of admin.css; colors come from tokens.css. */
+
+/* ---------------------------------------------------------------- content list */
+.site-nav details + details {
+  margin-top: var(--space-3);
+}
+
+.site-nav summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.site-nav summary h2 {
+  display: inline;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.site-nav .item-list a.item {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+}
+
+/* ---------------------------------------------------------------- preview */
+.site-preview {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+}
+
+.preview-chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.preview-nav {
+  margin-left: auto;
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.preview-block {
+  margin-bottom: var(--space-4);
+}
+
+.preview-label {
+  margin: 0 0 var(--space-1);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--link);
+}
+
+.preview-heading {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.preview-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.preview-stats span {
+  background: var(--accent-band);
+  color: var(--accent-text);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.8rem;
+}
+
+.preview-stats b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.check-list li {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.check-list .icon {
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- photo fields */
+.photo-field {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.photo-field label {
+  margin-top: var(--space-3);
+}
+
+.photo-current {
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background: var(--placeholder);
+  margin-bottom: var(--space-2);
+}
+
+.photo-chooser summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-block;
+}
+
+.photo-chooser summary::-webkit-details-marker {
+  display: none;
+}
+
+.photo-options {
+  margin-top: var(--space-3);
+  max-height: 22rem;
+  overflow-y: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.photo-options .photo-grid {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: var(--space-3);
+}
+
+.photo-option {
+  display: block;
+  margin: 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.photo-option img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  border: 3px solid transparent;
+  background: var(--placeholder);
+}
+
+.photo-option:has(input:checked) img {
+  border-color: var(--accent);
+}
+
+.version-list li {
+  padding: var(--space-2) 0;
+  font-size: 0.92rem;
+}
+
+/* ---------------------------------------------------------------- stories and consent */
+.thumb {
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background: var(--placeholder);
+}
+
+.person-row {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.person-row:last-child {
+  border-bottom: 0;
+}
+
+.source-note {
+  white-space: pre-line;
+}
+
+/* ---------------------------------------------------------------- manage data */
+.table-index {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  list-style: none;
+  margin: 0 0 var(--space-5);
+  padding: 0;
+}
+
+.table-index a {
+  display: block;
+  height: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.table-index a:hover {
+  border-color: var(--accent);
+}
+
+.table-index strong {
+  display: block;
+  color: var(--link);
+}
+
+.data-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  margin-bottom: var(--space-4);
+}
+
+.data-filters .field {
+  margin: 0;
+  flex: 1 1 11rem;
+  max-width: 22rem;
+}
+
+.cell-thumb {
+  width: 56px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--placeholder);
+}
+
+.cell-long {
+  max-width: 28rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- audit log */
+.changes-table {
+  font-size: 0.875rem;
+  margin-top: var(--space-2);
+}
+
+.changes-table td,
+.changes-table th {
+  padding: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.audit-json {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  background: var(--canvas);
+  border-radius: var(--radius-control);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+details.changes summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 650;
+  min-height: 32px;
+}

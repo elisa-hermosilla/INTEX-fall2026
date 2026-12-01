@@ -1,0 +1,96 @@
+<%#
+  The edit fields for one piece of content, generated from field definitions.
+  Locals: defs, data, errors, photos (photos staff may choose), canEdit.
+  Field types: text, slug, markdown, list, checkbox, photo.
+  Every field works without JavaScript; the Markdown toolbar is an extra.
+%>
+<% const off = canEdit ? '' : 'disabled'; %>
+<% defs.forEach(function (def) {
+     const id = 'f_' + def.name;
+     const value = data[def.name];
+     const error = errors[def.name];
+     const describedBy = [def.hint ? id + '-hint' : '', error ? id + '-error' : ''].filter(Boolean).join(' '); %>
+
+  <% if (def.type === 'text' || def.type === 'slug') { %>
+    <div class="field <%= error ? 'has-error' : '' %>">
+      <label for="<%= id %>"><%= def.label %> <% if (!def.required) { %><span class="opt">(optional)</span><% } %></label>
+      <input type="text" id="<%= id %>" name="<%= id %>" value="<%= value || '' %>" <% if (def.max) { %>maxlength="<%= def.max %>"<% } %> <% if (def.required) { %>required<% } %> <% if (describedBy) { %>aria-describedby="<%= describedBy %>"<% } %> <%= off %>>
+      <% if (def.hint) { %><span class="hint" id="<%= id %>-hint"><%= def.hint %></span><% } %>
+      <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+    </div>
+
+  <% } else if (def.type === 'markdown') { %>
+    <div class="field <%= error ? 'has-error' : '' %>">
+      <label for="<%= id %>"><%= def.label %> <% if (!def.required) { %><span class="opt">(optional)</span><% } %></label>
+      <%# Hidden until admin.js shows it, so nothing looks broken without JavaScript. %>
+      <div class="md-toolbar" data-md-toolbar="<%= id %>" data-md-preview="<%= id %>-preview" data-csrf="<%= csrfToken %>" hidden>
+        <button type="button" class="button button-outline button-small" data-md="bold" <%= off %>>Bold</button>
+        <button type="button" class="button button-outline button-small" data-md="italic" <%= off %>>Italic</button>
+        <button type="button" class="button button-outline button-small" data-md="link" <%= off %>>Link</button>
+        <button type="button" class="button button-outline button-small" data-md="list" <%= off %>>Bulleted list</button>
+        <button type="button" class="button button-outline button-small" data-md="preview">Preview</button>
+      </div>
+      <textarea id="<%= id %>" name="<%= id %>" rows="<%= (def.max || 0) > 3000 ? 12 : 5 %>" <% if (def.max) { %>maxlength="<%= def.max %>"<% } %> <% if (def.required) { %>required<% } %> aria-describedby="<%= id %>-md <%= describedBy %>" <%= off %>><%= value || '' %></textarea>
+      <span class="hint" id="<%= id %>-md">Markdown: **bold**, *italic*, [link text](https://address), and lines starting with "- " for a list.</span>
+      <% if (def.hint) { %><span class="hint" id="<%= id %>-hint"><%= def.hint %></span><% } %>
+      <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+      <div class="md-preview prose" id="<%= id %>-preview" aria-live="polite" hidden></div>
+    </div>
+
+  <% } else if (def.type === 'list') { %>
+    <div class="field <%= error ? 'has-error' : '' %>">
+      <label for="<%= id %>"><%= def.label %></label>
+      <textarea id="<%= id %>" name="<%= id %>" rows="6" <% if (describedBy) { %>aria-describedby="<%= describedBy %>"<% } %> <%= off %>><%= (value || []).join('\n') %></textarea>
+      <% if (def.hint) { %><span class="hint" id="<%= id %>-hint"><%= def.hint %></span><% } %>
+      <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+    </div>
+
+  <% } else if (def.type === 'checkbox') { %>
+    <div class="field">
+      <label class="check"><input type="checkbox" name="<%= id %>" value="1" <%= value ? 'checked' : '' %> <%= off %>> <span><%= def.label %></span></label>
+      <% if (def.hint) { %><span class="hint"><%= def.hint %></span><% } %>
+    </div>
+
+  <% } else if (def.type === 'photo') {
+       const photo = value || { photo_id: null, alt: '' };
+       const options = def.options || photos;
+       const n = def.name; %>
+    <fieldset class="field photo-field <%= error ? 'has-error' : '' %>">
+      <legend><%= def.label %> <% if (!def.required) { %><span class="opt">(optional)</span><% } %></legend>
+      <% if (photo.photo_id) { %>
+        <img class="photo-current" src="/media/<%= photo.photo_id %>/400" alt="Current photo: <%= photo.alt || 'no description yet' %>" width="200" height="150">
+      <% } else { %>
+        <p class="muted">No photo chosen.</p>
+      <% } %>
+      <input type="hidden" name="<%= n %>_current" value="<%= photo.photo_id || '' %>">
+      <% if (canEdit) { %>
+        <details class="photo-chooser">
+          <summary><span class="button button-outline button-small"><%- icon('image') %> Choose photo</span></summary>
+          <div class="photo-options">
+            <label class="check"><input type="radio" name="<%= n %>_id" value="keep" checked> <span>Keep the current <%= photo.photo_id ? 'photo' : 'choice (no photo)' %></span></label>
+            <% if (photo.photo_id) { %><label class="check"><input type="radio" name="<%= n %>_id" value="none"> <span>No photo</span></label><% } %>
+            <% if (options.length === 0) { %><p class="muted">No photos with consent are available yet.</p><% } %>
+            <div class="photo-grid">
+              <% options.forEach(function (p) { if (p.id === photo.photo_id) return; %>
+                <label class="photo-option">
+                  <input type="radio" name="<%= n %>_id" value="<%= p.id %>">
+                  <img src="/media/<%= p.id %>/400" alt="" width="150" height="112" loading="lazy">
+                  <span class="small"><%= p.alt_text || p.project_name || 'Staff upload' %></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+        </details>
+        <% if (def.allowUpload !== false) { %>
+          <label for="<%= n %>_upload">Or upload a new photo</label>
+          <input type="file" id="<%= n %>_upload" name="<%= n %>_upload" accept="image/jpeg,image/png,image/webp">
+        <% } %>
+        <span class="hint">Only photos with consent can be chosen. Resized and compressed on upload.</span>
+      <% } %>
+      <label for="<%= n %>_alt">Photo alt text</label>
+      <input type="text" id="<%= n %>_alt" name="<%= n %>_alt" value="<%= photo.alt || '' %>" maxlength="255" aria-describedby="<%= n %>-alt-hint <%= error ? id + '-error' : '' %>" <%= off %>>
+      <span class="hint" id="<%= n %>-alt-hint">Describe the photo for people who cannot see it. Required when a photo is set.</span>
+      <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+    </fieldset>
+  <% } %>
+<% }) %>

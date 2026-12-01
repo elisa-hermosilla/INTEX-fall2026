@@ -1,0 +1,148 @@
+<%#
+  Generic add / edit form for one Manage data table, built from the table's
+  config. Locals: cfg, row (null when adding), values, errors, options,
+  labels, archived.
+%>
+<%- include('../partials/top') %>
+<%
+  const action = row ? '/admin/data/' + cfg.slug + '/' + row.id : '/admin/data/' + cfg.slug;
+  const archiveVerb = cfg.archive === 'is_active' ? 'Deactivate' : 'Archive';
+  const dateValue = function (field, v) {
+    if (!v) return '';
+    if (typeof v === 'string') return v.slice(0, 10);
+    return field.timestamp ? v.toISOString().slice(0, 10) : isoDate(v);
+  };
+%>
+<p class="crumbs"><a href="/admin/data">Manage data</a> / <a href="/admin/data/<%= cfg.slug %>"><%= cfg.title %></a> / <%= row ? 'Edit' : 'Add' %></p>
+<div class="page-head">
+  <h1><%= row ? cfg.describe(row) : 'Add ' + cfg.singular %></h1>
+  <% if (archived) { %><span class="pill pill-closed"><%= cfg.archive === 'is_active' ? 'Deactivated' : 'Archived' %></span><% } %>
+</div>
+
+<%- include('../site/_errors') %>
+
+<div class="cols cols-main-rail">
+  <%# The token is in the address because this form can carry files. %>
+  <form class="card" method="post" action="<%= action %>?_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate data-once>
+    <% cfg.fields.forEach(function (field) {
+         const id = 'd_' + field.name;
+         const value = values[field.name];
+         const error = errors[field.name];
+         const locked = field.lockOnEdit && row;
+         const described = [field.hint ? id + '-hint' : '', error ? id + '-error' : ''].filter(Boolean).join(' ');
+         const req = field.required ? '' : '<span class="opt">(optional)</span>'; %>
+
+      <% if (field.type === 'checkbox') { %>
+        <div class="field">
+          <label class="check"><input type="checkbox" id="<%= id %>" name="<%= field.name %>" value="1" <%= value ? 'checked' : '' %>> <span><%= field.label %></span></label>
+          <% if (field.hint) { %><span class="hint"><%= field.hint %></span><% } %>
+        </div>
+
+      <% } else if (field.type === 'select') { %>
+        <div class="field <%= error ? 'has-error' : '' %>">
+          <label for="<%= id %>"><%= field.label %> <%- req %></label>
+          <select id="<%= id %>" name="<%= field.name %>" <% if (field.required) { %>required<% } %> <% if (described) { %>aria-describedby="<%= described %>"<% } %>>
+            <option value=""><%= field.required ? 'Choose…' : (field.emptyLabel || 'None') %></option>
+            <% const known = options[field.name].some((o) => String(o.value) === String(value)); %>
+            <% if (value !== null && value !== undefined && value !== '' && !known) { %>
+              <option value="<%= value %>" selected><%= (labels[field.name] || {})[String(value)] || value %> (no longer offered)</option>
+            <% } %>
+            <% options[field.name].forEach(function (o) { %>
+              <option value="<%= o.value %>" <%= String(o.value) === String(value) ? 'selected' : '' %>><%= o.label %></option>
+            <% }) %>
+          </select>
+          <% if (field.hint) { %><span class="hint" id="<%= id %>-hint"><%= field.hint %></span><% } %>
+          <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+        </div>
+
+      <% } else if (field.type === 'photo') { %>
+        <fieldset class="field photo-field <%= error ? 'has-error' : '' %>">
+          <legend><%= field.label %> <%- req %></legend>
+          <% if (value) { %>
+            <img class="photo-current" src="/media/<%= value %>/400" alt="Current <%= field.label.toLowerCase() %>" width="200" height="150">
+            <label class="check"><input type="checkbox" name="<%= field.name %>_remove" value="1"> <span>Remove this photo</span></label>
+          <% } else { %>
+            <p class="muted">No photo yet.</p>
+          <% } %>
+          <label for="<%= id %>"><%= value ? 'Replace with a new photo' : 'Upload a photo' %></label>
+          <input type="file" id="<%= id %>" name="<%= field.name %>" accept="image/jpeg,image/png,image/webp" aria-describedby="<%= id %>-hint <%= error ? id + '-error' : '' %>">
+          <span class="hint" id="<%= id %>-hint">JPEG, PNG or WebP. Resized and compressed on upload.</span>
+          <label for="<%= id %>_alt">Describe the photo <span class="opt">(alt text for a new upload)</span></label>
+          <input type="text" id="<%= id %>_alt" name="<%= field.name %>_alt" maxlength="255">
+          <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+        </fieldset>
+
+      <% } else if (field.type === 'file') { %>
+        <div class="field <%= error ? 'has-error' : '' %>">
+          <label for="<%= id %>"><%= value ? 'Replace the ' + field.label : field.label %> <% if (value || !field.required) { %><span class="opt">(optional)</span><% } %></label>
+          <% if (value && row && cfg.slug === 'documents') { %><p><a href="/documents/<%= row.id %>/file">View the current PDF</a></p><% } %>
+          <input type="file" id="<%= id %>" name="<%= field.name %>" accept="application/pdf" aria-describedby="<%= id %>-hint <%= error ? id + '-error' : '' %>">
+          <span class="hint" id="<%= id %>-hint">PDF only, up to 12 MB.</span>
+          <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+        </div>
+
+      <% } else if (field.type === 'textarea' || field.type === 'markdown') { %>
+        <div class="field <%= error ? 'has-error' : '' %>">
+          <label for="<%= id %>"><%= field.label %> <%- req %></label>
+          <% if (field.type === 'markdown') { %>
+            <div class="md-toolbar" data-md-toolbar="<%= id %>" data-md-preview="<%= id %>-preview" data-csrf="<%= csrfToken %>" hidden>
+              <button type="button" class="button button-outline button-small" data-md="bold">Bold</button>
+              <button type="button" class="button button-outline button-small" data-md="italic">Italic</button>
+              <button type="button" class="button button-outline button-small" data-md="link">Link</button>
+              <button type="button" class="button button-outline button-small" data-md="list">Bulleted list</button>
+              <button type="button" class="button button-outline button-small" data-md="preview">Preview</button>
+            </div>
+          <% } %>
+          <textarea id="<%= id %>" name="<%= field.name %>" rows="<%= field.type === 'markdown' ? 8 : 4 %>" <% if (field.max) { %>maxlength="<%= field.max %>"<% } %> <% if (field.required) { %>required<% } %> <% if (described) { %>aria-describedby="<%= described %>"<% } %>><%= value || '' %></textarea>
+          <% if (field.type === 'markdown') { %><span class="hint">Markdown: **bold**, *italic*, [link text](https://address), and lines starting with "- " for a list.</span><% } %>
+          <% if (field.hint) { %><span class="hint" id="<%= id %>-hint"><%= field.hint %></span><% } %>
+          <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+          <% if (field.type === 'markdown') { %><div class="md-preview prose" id="<%= id %>-preview" aria-live="polite" hidden></div><% } %>
+        </div>
+
+      <% } else {
+           const inputType = field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
+           const shown = field.type === 'date' ? dateValue(field, value) : (value === null || value === undefined ? '' : value); %>
+        <div class="field <%= error ? 'has-error' : '' %>">
+          <label for="<%= id %>"><%= field.label %> <% if (!locked) { %><%- req %><% } %></label>
+          <input type="<%= inputType %>" id="<%= id %>" name="<%= field.name %>" value="<%= shown %>"
+            <% if (field.max) { %>maxlength="<%= field.max %>"<% } %>
+            <% if (field.type === 'number') { %>step="<%= field.integer ? 1 : 'any' %>" <% if (field.min !== undefined) { %>min="<%= field.min %>"<% } %> <% if (field.maxValue !== undefined) { %>max="<%= field.maxValue %>"<% } %><% } %>
+            <% if (field.required && !locked) { %>required<% } %>
+            <% if (locked) { %>readonly<% } %>
+            <% if (described) { %>aria-describedby="<%= described %>"<% } %>>
+          <% if (locked) { %><span class="hint" id="<%= id %>-hint">This cannot be changed because the app refers to it.</span>
+          <% } else if (field.hint) { %><span class="hint" id="<%= id %>-hint"><%= field.hint %></span><% } %>
+          <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
+        </div>
+      <% } %>
+    <% }) %>
+
+    <div class="button-row">
+      <button class="button" type="submit"><%= row ? 'Save changes' : 'Add ' + cfg.singular %></button>
+      <a class="button button-outline" href="/admin/data/<%= cfg.slug %>">Cancel</a>
+    </div>
+  </form>
+
+  <% if (row && cfg.archive) { %>
+    <section class="card">
+      <% if (archived) { %>
+        <h2>Restore</h2>
+        <p>This <%= cfg.singular %> is <%= cfg.archive === 'is_active' ? 'deactivated' : 'archived' %>. Restoring it puts it back in lists, dropdowns and the public site.</p>
+        <form method="post" action="/admin/data/<%= cfg.slug %>/<%= row.id %>/archive">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="restore" value="1">
+          <button class="button" type="submit">Restore <%= cfg.singular %></button>
+        </form>
+      <% } else { %>
+        <h2><%= archiveVerb %></h2>
+        <p>It will disappear from lists, dropdowns and the public site, but nothing is deleted and everything linked to it is kept. You can restore it later.</p>
+        <form method="post" action="/admin/data/<%= cfg.slug %>/<%= row.id %>/archive" data-confirm="<%= archiveVerb %> &quot;<%= cfg.describe(row) %>&quot;? It leaves lists and the public site. Nothing is deleted and you can restore it.">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="button button-danger" type="submit"><%- icon('archive') %> <%= archiveVerb %> <%= cfg.singular %></button>
+        </form>
+      <% } %>
+    </section>
+  <% } %>
+</div>
+<%- include('../partials/bottom') %>
