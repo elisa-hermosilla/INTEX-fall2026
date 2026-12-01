@@ -39,7 +39,7 @@ Every form asks you to agree to be contacted about your inquiry. We cannot accep
 
 ### Newsletter and updates
 
-We send donor updates only to people who tick the newsletter box. Every update has an unsubscribe link. One click removes you from the list. You can also ask us to remove you.
+We send donor newsletters only to people who tick the newsletter box. Every update has an unsubscribe link. One click removes you from the list. You can also ask us to remove you.
 
 ## Photos and stories of community members
 

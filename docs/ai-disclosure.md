@@ -30,7 +30,7 @@ In that session the AI wrote the first draft of:
 
 ### AI features inside the product
 
-The product itself uses the Claude API for three features: inquiry triage, draft replies and donor updates. These are described in `docs/ai-services.md`. A person reviews every output.
+The product itself uses the Claude API for three features: inquiry triage, draft replies and donor newsletters. These are described in `docs/ai-services.md`. A person reviews every output.
 
 ### Other uses
 

@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 1, 2026
+December 1, 2026. Updated for version 0.2.
 
 This guide is for SR&C field staff and the people who train them. The app is at `[TBD: site address]/app/`. It works on a low-cost Android phone in Chrome or Samsung Internet.
 
@@ -13,6 +13,8 @@ The app is available in English and Solomon Islands Pijin. The Pijin text is a d
 1. Open the app address in Chrome or Samsung Internet.
 2. Tap the menu (three dots), then tap **Add to Home screen** or **Install app**.
 3. Open **SR&C** from your home screen.
+
+The Home screen of the app has a glowing **Install SR&C app** button until the app is installed. Tap it to see these steps on the phone. The button disappears once the app is installed.
 
 If you see "Open this link in Chrome", your browser cannot save work offline. Copy the link and open it in Chrome.
 
@@ -27,13 +29,19 @@ Do this once, where you have signal.
 
 After this the app works with no signal.
 
+## The Home screen
+
+- The orange **Record an Entry** button.
+- **My projects**: the projects assigned to you. Tap a project's name to see its details and your own entries for it. Tap the **+** button beside it to record an entry for that project straight away.
+- **Entries today** and **Waiting to upload**.
+
 ## Record an entry
 
-1. Tap **Record**.
+1. Tap **Record an Entry** on Home, or **Record** at the bottom of the screen. You can also open a project and tap the orange **Record Entry** button, which chooses the project for you.
 2. Choose the project. Your own projects are listed first. Other projects are under **Show all projects**.
 3. Choose the entry type and fill in the fields.
 4. Add people and photos if you have them.
-5. Tap **Save entry**.
+5. Tap the orange **Save Entry** button.
 
 The entry is saved on the phone. It uploads by itself when signal returns.
 
@@ -88,7 +96,7 @@ You cannot sign out while entries are waiting to upload.
 
 ## Change the language
 
-Tap **Settings**, then choose English or Pijin under **Language**. It changes at once and works offline.
+Tap **Settings** (the gear icon), then choose English or Pijin under **Language**. It changes at once and works offline.
 
 ## If the phone is low on space
 
@@ -109,8 +117,8 @@ This is the acceptance test from the client brief. Use a test account.
 5. Open **My entries**. Check that 10 entries are listed under **Waiting to upload**.
 6. Turn airplane mode off.
 7. Wait until **Waiting to upload** shows 0.
-8. On a computer, sign in to the admin site as an editor and open **Field entries**.
-9. Check that all 10 entries are in the Pending list, each with its photos.
+8. On a computer, sign in to the admin site as an editor and open **Field Entries**.
+9. Check that all 10 entries are in the **Pending** tab, each with its photos.
 10. Check that no entry appears twice.
 
 Pass: all 10 entries and all photos are in the admin site, with nothing lost or duplicated.
@@ -134,6 +142,6 @@ It signs in, goes offline, opens every screen, records 10 entries with photos, r
 3. Open the entry in My entries and tap **Request a change**. Change a value and give a reason. Save.
 4. On a computer, an editor opens the same entry in the admin site, edits a value and saves.
 5. Turn airplane mode off and wait for the upload.
-6. In the admin site, open the change request.
+6. In the admin site, open **Field Entries**. The entry is in the **Pending** tab with a **Conflict** badge. Open it.
 
 Pass: the request is marked **Conflict**. The reviewer sees the original, the current and the requested values, and picks a value for each field. No value is lost.

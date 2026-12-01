@@ -19,7 +19,7 @@ DRAFT – team to review
 | Spam flag | 31 of 32 | 96.9% |
 | All four fields right | 17 of 32 | 53.1% |
 
-Likely value is a judgment call (low, medium or high), so some disagreement there is expected. Staff see every suggestion and can change it; changes are logged and shown on the AI accuracy page in the admin site.
+Likely value is a judgment call (low, medium or high), so some disagreement there is expected. Staff see every suggestion and can change it; changes are logged in `crm.ai_triage`.
 
 ## Misses
 

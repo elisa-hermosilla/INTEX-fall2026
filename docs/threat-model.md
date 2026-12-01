@@ -53,8 +53,8 @@ A short review of what could go wrong, what the system does about it, and what i
 | Entries recorded under the wrong person | The server sets `recorded_by` from the session. The phone states whose queue it is uploading, and a mismatch is refused. | `src/routes/app/index.js` |
 | Duplicate or lost entries on a bad connection | The phone makes the ids. Repeats are harmless. Items leave the phone only after the server confirms. | `public/app/js/sync.js`, `src/routes/app/index.js` |
 | False public numbers | Numbers are calculated by database views from approved entries only. They cannot be typed in. Every review edit is audited. | `report` views, `src/services/audit.js` |
-| Private data sent to the AI | Triage and drafts receive the inquiry text but not the email or phone. Donor updates receive figure labels and stories with names removed. No beneficiary records or photos are sent. | `src/services/inquiries.js`, `src/ai/claude.js` |
-| AI output reaching the public unchecked | Nothing AI-written is sent or published without a person's action. | CRM and donor update screens |
+| Private data sent to the AI | Triage and drafts receive the inquiry text but not the email or phone. Donor newsletters receive figure labels and stories with names removed. No beneficiary records or photos are sent. | `src/services/inquiries.js`, `src/ai/claude.js` |
+| AI output reaching the public unchecked | Nothing AI-written is sent or published without a person's action. | CRM and donor newsletter screens |
 | Leaked database copy | Passwords are bcrypt. Codes, device tokens and invite tokens are stored only as keyed hashes. | `src/services/accounts.js` |
 | Tampering with history | The audit log is append-only. The app role cannot update or delete it. | `db/srandc_database.sql` grants |
 | Traffic read in transit | HTTPS redirect and HSTS in production. Database connections use TLS. | `src/middleware/security.js`, `src/db/config.js` |

@@ -25,14 +25,14 @@ Every paid service the system needs, with a monthly estimate. **The figures belo
 | Application Load Balancer | HTTPS, health checks, two zones | $17–$25 | `[TBD: confirm]` |
 | RDS PostgreSQL (1 small instance + storage + backups) | The database | $15–$35 | `[TBD: confirm instance class and price]` |
 | S3 | Photos and documents | $1–$2 | `[TBD: confirm]` |
-| SES | Sign-in codes, auto-replies, notifications, donor updates | under $1 | `[TBD: confirm]` |
+| SES | Sign-in codes, auto-replies, notifications, donor newsletters | under $1 | `[TBD: confirm]` |
 | Route 53 hosted zone | DNS for the custom domain | about $1 | `[TBD: confirm]` |
 | Secrets Manager | Stores the database credentials | about $1 per secret | `[TBD: number of secrets]` |
 | Data transfer and logs | Outbound traffic, CloudWatch logs | $1–$5 | `[TBD: confirm]` |
 | NAT Gateway, if the VPC design uses one | Lets private subnets reach the internet | $0 or about $35 | `[TBD: is a NAT Gateway used? It is often the largest single line]` |
 | ACM certificate | HTTPS certificate | $0 | Free with the load balancer |
 | Domain registration | The site's name | $1–$2 (about $12–$20 a year) | `[TBD: domain and registrar]` |
-| Claude API | AI triage, draft replies, donor updates | under $1; budget $5 | See `docs/ai-services.md` |
+| Claude API | AI triage, draft replies, donor newsletters | under $1; budget $5 | See `docs/ai-services.md` |
 | Map tiles (OpenStreetMap) | Impact map background | $0 | Free under the OSM tile usage policy at low volume. `[TBD: confirm policy fits; add attribution]` |
 | Exchange-rate API | SBD to USD rate, one call a day | $0 | Free tier |
 

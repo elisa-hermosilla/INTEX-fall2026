@@ -17,7 +17,7 @@ Step-by-step instructions for common tasks. Commands are run from the project fo
 3. Copy `.env.example` to `.env` and fill it in. Ask a teammate for the database connection string. Never commit `.env`.
 4. Run `npm run db:check`. It lists the tables if the database is reachable.
 5. Run `npm run dev`.
-6. Open `http://localhost:3000`. The admin site is at `/admin` and the field app at `/app/`.
+6. Open `http://localhost:3000`. The admin site is at `/admin` and the field app at `/app/`. The terminal also prints the computer's address on the local network, which a phone on the same Wi-Fi can open. Offline mode, install, the camera and GPS only work over HTTPS, so test those on the deployed site.
 
 In development the sign-in code is printed in the terminal where the app is running.
 
@@ -32,8 +32,9 @@ In development the sign-in code is printed in the terminal where the app is runn
 This clears projects, field entries, contacts, inquiries, stories and university data, then rebuilds the demo. Staff accounts and the audit log are kept.
 
 1. Tell the team. Their test data will be replaced.
-2. Run `npm run db:seed`.
-3. The command prints the test accounts and their password.
+2. If this computer (or bucket) does not have SR&C's photos in storage yet, run `npm run photos:import` first. It reads the photos from `project-instructions/` and needs to be run only once. Without it the seed uses placeholder pictures.
+3. Run `npm run db:seed`.
+4. The command prints the test accounts and their password.
 
 Do not run `npm run db:setup` unless you mean to wipe the whole database. Both commands refuse to run when `NODE_ENV=production`.
 
@@ -113,7 +114,7 @@ To turn AI off, set `AI_MODE=mock` and restart.
 
 ### Email is not arriving
 
-1. Open **Manage data** and look at the email log, or query `crm.email_message`. A status of `failed` means the send was refused.
+1. Open the email log at `/admin/data/emails` (it has no card on the Manage Data page), or query `crm.email_message`. A status of `failed` means the send was refused.
 2. Check the server log for a line starting "Email to".
 3. Check that `EMAIL_MODE` is `ses`, `EMAIL_FROM` is on the verified domain, and the SES account is out of the sandbox.
 4. If emails are sent but land in spam, check SPF, DKIM and DMARC.
@@ -126,7 +127,7 @@ Nothing is lost.
 
 - New inquiries are saved and show **Not triaged** with a **Retry** button.
 - Draft replies are not created. Staff write the reply themselves.
-- A donor update is created with its figures and an empty text area.
+- A donor newsletter is created with its figures and an empty text area.
 
 Check `core.ai_call_log` for rows with status `error` or `timeout` and their messages. When the service is back, use **Retry** on the waiting inquiries.
 

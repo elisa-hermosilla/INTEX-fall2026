@@ -28,7 +28,7 @@ A person approves everything before it reaches anyone outside SR&C.
 | --- | --- | --- |
 | Inquiry triage | Suggests the inquiry type, the main pillar, the likely value, whether it is spam, and an owner. | Staff accept or change each suggestion. Changes are recorded to measure accuracy. |
 | Draft reply | Writes a first reply to an inquiry. | Staff edit it and select Send. Nothing is sent automatically. |
-| Donor update | Writes the text of an update around figures the database calculated. | Staff edit, approve, send a test, then confirm the send. |
+| Donor newsletter | Writes the text of an update around figures the database calculated. | Staff edit, approve, send a test, then confirm the send. |
 
 One exception to "suggest only": when triage flags an inquiry as spam, the flag takes effect at once so that staff are not emailed about junk and no auto-reply is sent. Staff can clear the flag, and that counts as an override.
 
@@ -38,14 +38,14 @@ One exception to "suggest only": when triage flags an inquiry as spam, the flag 
 | --- | --- | --- |
 | Inquiry triage | The message text. The form selections: type, pillars, support offered, giving range. The organization name and academic program. The list of staff who can own inquiries: first and last name and number of open inquiries. | The sender's name, email and phone. |
 | Draft reply | The sender's first name. The inquiry type and pillars. The message text. The name of the staff member replying. | The sender's last name, email and phone. |
-| Donor update | The period. The figures as labels only, for example "F1 = people served, Education". Approved stories for the period with every person's name removed. | The figure values. Names of community members. |
+| Donor newsletter | The period. The figures as labels only, for example "F1 = people served, Education". Approved stories for the period with every person's name removed. | The figure values. Names of community members. |
 
 Rules that apply to all three:
 
 - **No beneficiary personal information is sent.** The table of people in entries (`field.entry_person`) is never read by the AI code.
 - **No photos are sent.**
 - A message typed by a member of the public can contain anything they chose to write, including personal details. That text is sent as written.
-- In a donor update the AI never sees or writes a number. It writes placeholders such as `{{F1}}`. The app puts in the real numbers afterwards. If the AI writes a raw number anyway, the editor highlights it with a warning.
+- In a donor newsletter the AI never sees or writes a number. It writes placeholders such as `{{F1}}`. The app puts in the real numbers afterwards. If the AI writes a raw number anyway, the editor highlights it with a warning.
 
 `[TBD: confirm Anthropic's data retention and training terms for the account type SR&C uses, and add them here]`
 
@@ -53,13 +53,13 @@ Rules that apply to all three:
 
 Every call is logged in `core.ai_call_log` with its token counts and an estimated cost. Use that table for real figures once the system is in use.
 
-Estimate, assuming 200 inquiries and 4 donor updates a month. The token counts are assumptions, not measurements. `[TBD: replace with averages from core.ai_call_log]`
+Estimate, assuming 200 inquiries and 4 donor newsletters a month. The token counts are assumptions, not measurements. `[TBD: replace with averages from core.ai_call_log]`
 
 | Feature | Calls | Input tokens each | Output tokens each | Input total | Output total |
 | --- | --- | --- | --- | --- | --- |
 | Triage | 200 | 900 | 300 | 180,000 | 60,000 |
 | Draft reply | 200 | 500 | 400 | 100,000 | 80,000 |
-| Donor update | 4 | 2,000 | 1,200 | 8,000 | 4,800 |
+| Donor newsletter | 4 | 2,000 | 1,200 | 8,000 | 4,800 |
 | **Total** | | | | **288,000** | **144,800** |
 
 - Input: 288,000 ÷ 1,000,000 × $0.10 = $0.03
@@ -76,7 +76,7 @@ The app never waits on the AI and never fails because of it. Calls time out afte
 | --- | --- | --- |
 | Inquiry triage | The inquiry is saved as normal and shows **Not triaged** with a **Retry** button. The owner falls back to the usual owner for that inquiry type, or Unassigned. | Triage by hand, or select Retry later. |
 | Draft reply | No draft appears. | Write the reply. |
-| Donor update | The update is created with its figures table and an empty text area. | Write the text. |
+| Donor newsletter | The update is created with its figures table and an empty text area. | Write the text. |
 
 The submitter's confirmation page and auto-reply are not affected.
 
@@ -86,9 +86,9 @@ Set `AI_MODE=mock` and restart the app. The mock mode gives simple keyword-based
 
 ## Where calls are logged
 
-`core.ai_call_log` records, for every call: the feature, the model, input and output tokens, estimated cost, status (`ok`, `error` or `timeout`), any error message, how long it took, and who triggered it. Admins can view it in the admin site.
+`core.ai_call_log` records, for every call: the feature, the model, input and output tokens, estimated cost, status (`ok`, `error` or `timeout`), any error message, how long it took, and who triggered it. Admins can view it in the admin site at `/admin/data/ai-calls`.
 
-Staff decisions on triage are in `crm.ai_triage`: what the AI suggested and what staff finally chose. The view `report.v_triage_accuracy` compares the two.
+Staff decisions on triage are in `crm.ai_triage`: what the AI suggested and what staff finally chose. The admin page that compared the two was removed in version 0.2, along with its view; query `crm.ai_triage` directly to compare them.
 
 ## Accuracy test
 

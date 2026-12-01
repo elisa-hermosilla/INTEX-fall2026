@@ -44,7 +44,7 @@ SR&C asked that staff edit pages, results, business profiles and stories without
 
 **Recommendation: build.** This is the clearest of the three. The two requirements that matter most, results from data and consent on every photo, cannot be met by an off-the-shelf site builder without custom integration work that is larger than the editor we built.
 
-**Honest note.** The editor we built is plain: text fields, Markdown and a preview. A commercial builder gives staff far more design freedom. If SR&C later wants campaign landing pages or a blog, a separate hosted site for those, linking to this one for results, is a sensible addition.
+**Honest note.** The editor we built is plain: text fields, a simple word-processor-style editor for long text, and a preview of each section. A commercial builder gives staff far more design freedom. If SR&C later wants campaign landing pages or a blog, a separate hosted site for those, linking to this one for results, is a sensible addition.
 
 ## 3. Email
 
@@ -52,18 +52,18 @@ Two kinds of email are involved.
 
 **Transactional email:** sign-in codes, invites, auto-replies and owner notifications. These must arrive within seconds and come from SR&C's domain.
 
-**Bulk email:** donor updates to newsletter subscribers.
+**Bulk email:** donor newsletters to newsletter subscribers.
 
 | | Build | Configure an existing service (what we did) | Buy a marketing email platform |
 | --- | --- | --- | --- |
 | Examples | Run our own mail server | Amazon SES, called through one small module in the app | Mailchimp, Brevo or Constant Contact |
 | Cost | Server and a lot of time | Pay per email, a fraction of a cent each. `[TBD: confirm current price]` | Free or low-cost tiers for small lists, then by list size. `[TBD: confirm current price]` |
 | Maintainability | Poor. Keeping mail out of spam folders is specialist work. | Low. AWS runs the service. SR&C maintains SPF, DKIM and DMARC records. | Low. The vendor handles sending, unsubscribes and bounce handling. |
-| Fit | Not sensible for a small organization. | Good for transactional email. Already inside the AWS account. Donor updates work because the figures come straight from our data. | Better for newsletters: templates, scheduling, open rates, automatic bounce and complaint handling. Would need subscriber lists kept in step with the CRM. |
+| Fit | Not sensible for a small organization. | Good for transactional email. Already inside the AWS account. Donor newsletters work because the figures come straight from our data. | Better for newsletters: templates, scheduling, open rates, automatic bounce and complaint handling. Would need subscriber lists kept in step with the CRM. |
 
 **Recommendation: configure Amazon SES** for all email. Never build a mail server.
 
-**Honest note.** For donor updates, a marketing platform does more than we built: designed templates, open and click reports, and automatic handling of bounces and complaints. Our version sends plain updates with a one-click unsubscribe link. If the subscriber list grows beyond a few hundred, or SR&C wants designed newsletters, moving bulk email to a marketing platform is the right step. Transactional email should stay on SES. `[TBD: confirm bounce and complaint handling for SES before launch]`
+**Honest note.** For donor newsletters, a marketing platform does more than we built: designed templates, open and click reports, and automatic handling of bounces and complaints. Our version sends plain updates with a one-click unsubscribe link. If the subscriber list grows beyond a few hundred, or SR&C wants designed newsletters, moving bulk email to a marketing platform is the right step. Transactional email should stay on SES. `[TBD: confirm bounce and complaint handling for SES before launch]`
 
 ## Summary
 
