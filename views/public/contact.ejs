@@ -30,7 +30,7 @@
         </p>
         <p class="meta"><%- icon('clock', { size: 18 }) %> We reply within 5 business days.</p>
         <hr>
-        <p>Giving, partnering or bringing a university team? The <a href="/get-involved"><strong>Get involved</strong></a> form routes you to the right person faster.</p>
+        <p>Giving, partnering or bringing a university team? The <a href="/get-involved"><strong>Get Involved</strong></a> form routes you to the right person faster.</p>
       </div>
 
       <div class="card">
@@ -41,7 +41,7 @@
             <ul><% errorKeys.forEach(function (k) { %><li><a href="#<%= k === 'name' ? 'contact-name' : k === 'email' ? 'contact-email' : k === 'message' ? 'contact-message' : 'contact-consent' %>"><%= errors[k] %></a></li><% }) %></ul>
           </div>
         <% } %>
-        <form method="post" action="/contact" novalidate aria-labelledby="quick-title">
+        <form method="post" action="/contact" novalidate aria-labeledby="quick-title">
           <div class="hp-field" aria-hidden="true">
             <label for="website">Leave this field empty</label>
             <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
@@ -64,7 +64,7 @@
             <%- errorText('message') %>
           </div>
           <div class="field <%= has('consent') ? 'has-error' : '' %>">
-            <label class="check"><input type="checkbox" id="contact-consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- describe('consent') %>> <span>I agree to be contacted by SRCA about this message. <%- req %></span></label>
+            <label class="check"><input type="checkbox" id="contact-consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- describe('consent') %>> <span>I agree to be contacted by SR&amp;C about this message. <%- req %></span></label>
             <%- errorText('consent') %>
           </div>
           <div class="button-row">

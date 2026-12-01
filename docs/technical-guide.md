@@ -6,7 +6,7 @@ December 1, 2026
 
 Check against the finished build before publishing.
 
-This guide is for a developer taking over the SRCA system. For day-to-day tasks see `docs/runbook.md`.
+This guide is for a developer taking over the SR&C system. For day-to-day tasks see `docs/runbook.md`.
 
 ## Architecture
 
@@ -15,7 +15,7 @@ One Node.js application serves three things:
 | Part | Address | Who uses it |
 | --- | --- | --- |
 | Public site | `/` | Donors, funders, partners |
-| Admin site | `/admin` | SRCA staff (admin, editor, viewer) |
+| Admin site | `/admin` | SR&C staff (admin, editor, viewer) |
 | Field app | `/app/` | Field staff, on phones, offline-first |
 
 - **Server:** Node.js 24, Express 5, server-rendered EJS templates, plain CSS, vanilla browser JavaScript. No front-end framework and no build step.

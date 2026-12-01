@@ -38,7 +38,7 @@ Every paid service the system needs, with a monthly estimate. **The figures belo
 
 **Estimated total: about $45 to $110 a month without a NAT Gateway, or about $80 to $145 with one.** `[TBD: replace with the AWS Pricing Calculator total and attach the calculator link]`
 
-`[TBD: the budget SRCA has set, and whether this total fits within it]`
+`[TBD: the budget SR&C has set, and whether this total fits within it]`
 
 ## Ways to lower the cost
 
@@ -54,12 +54,12 @@ Every paid service the system needs, with a monthly estimate. **The figures belo
 
 ## Ownership
 
-SRCA should own every account and the domain, with the team added as users during the project and removed at handoff.
+SR&C should own every account and the domain, with the team added as users during the project and removed at handoff.
 
 | Account | Owner today | Owner after handoff |
 | --- | --- | --- |
-| AWS account | `[TBD]` | SRCA `[TBD: named person]` |
-| Domain registrar | `[TBD]` | SRCA `[TBD]` |
-| Claude Console | `[TBD]` | SRCA `[TBD]` |
-| GitHub repository | `[TBD]` | SRCA `[TBD]` |
-| Email sending domain (SES) | `[TBD]` | SRCA `[TBD]` |
+| AWS account | `[TBD]` | SR&C `[TBD: named person]` |
+| Domain registrar | `[TBD]` | SR&C `[TBD]` |
+| Claude Console | `[TBD]` | SR&C `[TBD]` |
+| GitHub repository | `[TBD]` | SR&C `[TBD]` |
+| Email sending domain (SES) | `[TBD]` | SR&C `[TBD]` |

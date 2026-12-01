@@ -40,7 +40,7 @@ function xLabels(data, centers) {
   return data
     .map((d, i) => {
       if (!everyLabel && i !== 0 && i !== data.length - 1) return '';
-      // A centred label too close to an edge would be cut off, so the first
+      // A centered label too close to an edge would be cut off, so the first
       // and last labels hug the edge instead.
       const nearLeft = !everyLabel ? i === 0 : centers[i] < 44;
       const nearRight = !everyLabel ? i !== 0 : centers[i] > WIDTH - 44;

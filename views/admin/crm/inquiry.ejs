@@ -248,7 +248,7 @@
 </div>
 
 <% if (triage && canEdit) { %>
-  <dialog id="triage-dialog" aria-labelledby="triage-dialog-title">
+  <dialog id="triage-dialog" aria-labeledby="triage-dialog-title">
     <form method="post" action="<%= here %>/triage" data-once>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <h2 id="triage-dialog-title">Change triage</h2>

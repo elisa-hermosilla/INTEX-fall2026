@@ -4,7 +4,7 @@
   The sidebar is a <details> element so it collapses to a "Menu" button on
   phones without any JavaScript; CSS keeps it open on desktop.
 %>
-<%- include('../../partials/head', { title: title + ' - SRCA Admin', noindex: true, styles: ['/css/admin.css'].concat(locals.styles || []) }) %>
+<%- include('../../partials/head', { title: title + ' - SR&C Admin', noindex: true, styles: ['/css/admin.css'].concat(locals.styles || []) }) %>
 <%
   const section = locals.section || '';
   const counts = locals.navCounts || {};
@@ -16,7 +16,7 @@
   <aside class="sidebar">
     <details open>
       <summary>
-        <span class="sidebar-brand"><%- include('../../partials/logo', { onDark: true, name: 'SRCA Admin', sub: 'Solomon Rise & Care' }) %></span>
+        <span class="sidebar-brand"><%- include('../../partials/logo', { onDark: true, name: 'SR&C Admin', sub: 'Solomon Rise & Care' }) %></span>
         <span class="sidebar-menu-label"><%- icon('menu', { size: 18 }) %> Menu</span>
       </summary>
       <nav aria-label="Admin">
@@ -31,7 +31,7 @@
         </ul>
         <% if (user.isAdmin) { %>
           <p class="sidebar-group" id="nav-access">Access</p>
-          <ul aria-labelledby="nav-access">
+          <ul aria-labeledby="nav-access">
             <%- item('users', '/admin/users', 'users', 'Users') %>
             <%- item('roles', '/admin/roles', 'shield', 'Roles and permissions') %>
             <%- item('projects', '/admin/data/projects', 'map-pin', 'Projects') %>

@@ -2,7 +2,7 @@
 // screens.
 //
 // How it works (team decisions):
-//   - SRCA posts open problems. Student teams apply through a public form;
+//   - SR&C posts open problems. Student teams apply through a public form;
 //     there are no student accounts and no roster (only a team size).
 //   - Reviewers score each application against one shared rubric; an editor
 //     or admin approves or declines.

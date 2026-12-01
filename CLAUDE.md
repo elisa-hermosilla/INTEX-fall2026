@@ -1,4 +1,4 @@
-# SRCA INTEX app
+# SR&C INTEX app
 
 Web app for Solomon Rise & Care Association: public site, admin site, offline-first field app (PWA). See README.md for setup and commands.
 

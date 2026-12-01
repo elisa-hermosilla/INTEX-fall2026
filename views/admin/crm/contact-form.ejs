@@ -73,7 +73,7 @@
       <%- err('owner') %>
     </div>
   </div>
-  <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter ? 'checked' : '' %>> <span>This person asked to receive the SRCA newsletter and donor updates</span></label>
+  <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter ? 'checked' : '' %>> <span>This person asked to receive the SR&amp;C newsletter and donor updates</span></label>
   <div class="button-row">
     <button class="button" type="submit"><%= contact ? 'Save changes' : 'Add contact' %></button>
     <a class="button button-outline" href="<%= contact ? `/admin/contacts/${contact.id}` : '/admin/contacts' %>">Cancel</a>

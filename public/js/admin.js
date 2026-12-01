@@ -94,7 +94,7 @@
           .then(function (res) { return res.ok ? res.json() : Promise.reject(); })
           .then(function (data) {
             target.hidden = false;
-            target.innerHTML = data.html; // HTML comes from our server's sanitising Markdown renderer
+            target.innerHTML = data.html; // HTML comes from our server's sanitizing Markdown renderer
           })
           .catch(function () {
             target.hidden = false;

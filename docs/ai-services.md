@@ -15,14 +15,14 @@ This document answers the client's four questions about AI: which service is use
 | Service | Claude API, from Anthropic |
 | Model | `claude-haiku-5-5`, a low-cost model. Set by `AI_MODEL`. |
 | List price | $0.10 per million input tokens and $0.50 per million output tokens, as of November 2026. `[TBD: confirm current price]` |
-| Account owner | `[TBD: SRCA-owned Claude Console account]` |
+| Account owner | `[TBD: SR&C-owned Claude Console account]` |
 | Where the code is | `src/ai/` only. No other part of the app talks to an AI service. |
 
 A token is a piece of a word. One page of text is roughly 500 tokens.
 
 ## The three features
 
-A person approves everything before it reaches anyone outside SRCA.
+A person approves everything before it reaches anyone outside SR&C.
 
 | Feature | What the AI does | The human step |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ Rules that apply to all three:
 - A message typed by a member of the public can contain anything they chose to write, including personal details. That text is sent as written.
 - In a donor update the AI never sees or writes a number. It writes placeholders such as `{{F1}}`. The app puts in the real numbers afterwards. If the AI writes a raw number anyway, the editor highlights it with a warning.
 
-`[TBD: confirm Anthropic's data retention and training terms for the account type SRCA uses, and add them here]`
+`[TBD: confirm Anthropic's data retention and training terms for the account type SR&C uses, and add them here]`
 
 ## Monthly cost
 
@@ -82,7 +82,7 @@ The submitter's confirmation page and auto-reply are not affected.
 
 ## Turning AI off
 
-Set `AI_MODE=mock` and restart the app. The mock mode gives simple keyword-based suggestions with no network calls and no cost. It exists for demonstrations and testing. `[TBD: decide whether SRCA wants a fully "off" mode that hides the AI cards]`
+Set `AI_MODE=mock` and restart the app. The mock mode gives simple keyword-based suggestions with no network calls and no cost. It exists for demonstrations and testing. `[TBD: decide whether SR&C wants a fully "off" mode that hides the AI cards]`
 
 ## Where calls are logged
 

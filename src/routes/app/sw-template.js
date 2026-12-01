@@ -1,4 +1,4 @@
-// Service worker for the SRCA field app (scope: /app/).
+// Service worker for the SR&C field app (scope: /app/).
 // Hand-written, no build step and no Workbox.
 //
 // What it does:

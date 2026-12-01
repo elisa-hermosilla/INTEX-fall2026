@@ -8,7 +8,7 @@
 </div>
 
 <% groups.forEach(function (group) { %>
-  <section aria-labelledby="group-<%= group.title.replace(/\W+/g, '-') %>">
+  <section aria-labeledby="group-<%= group.title.replace(/\W+/g, '-') %>">
     <h2 id="group-<%= group.title.replace(/\W+/g, '-') %>"><%= group.title %></h2>
     <p class="muted"><%= group.text %></p>
     <ul class="table-index">

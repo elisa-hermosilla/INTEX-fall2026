@@ -228,7 +228,7 @@ router.post('/roles', manageUsers, async (req, res) => {
   await knex.transaction(async (trx) => {
     for (const role of roles) {
       // The Admin role always keeps every permission, so nobody can lock
-      // the organisation out of its own admin site.
+      // the organization out of its own admin site.
       if (role.code === 'admin') continue;
       const update = {};
       for (const p of PERMISSIONS) update[p] = req.body[`${role.id}_${p}`] === '1';

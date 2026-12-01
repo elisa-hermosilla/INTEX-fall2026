@@ -108,7 +108,7 @@ async function main() {
   lines.push('| Field | Correct | Accuracy |', '| --- | --- | --- |');
   summary.forEach((s) => lines.push(`| ${s.label} | ${s.right} of ${s.total} | ${s.pct}% |`));
   lines.push(`| All four fields right | ${allRight} of ${scored.length} | ${scored.length ? Math.round((allRight / scored.length) * 1000) / 10 : 0}% |`, '');
-  lines.push('Likely value is a judgement call (low, medium or high), so some disagreement there is expected. Staff see every suggestion and can change it; changes are logged and shown on the AI accuracy page in the admin site.', '');
+  lines.push('Likely value is a judgment call (low, medium or high), so some disagreement there is expected. Staff see every suggestion and can change it; changes are logged and shown on the AI accuracy page in the admin site.', '');
 
   const misses = scored.filter((r) => !FIELDS.every(([f]) => r.correct[f]));
   lines.push('## Misses', '');

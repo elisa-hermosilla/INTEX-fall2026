@@ -52,7 +52,7 @@ The baseline script creates one admin account, `admin@example.org`, with a tempo
 2. Open the person's page.
 3. Select **Send set-password link**. The link lasts 72 hours and works once.
 
-If the only admin is locked out, wait 15 minutes for the lockout to end. If the only admin has forgotten their password, a developer must set a new bcrypt hash in `core.staff_user.password_hash`. `[TBD: decide who at SRCA may do this]`
+If the only admin is locked out, wait 15 minutes for the lockout to end. If the only admin has forgotten their password, a developer must set a new bcrypt hash in `core.staff_user.password_hash`. `[TBD: decide who at SR&C may do this]`
 
 ### Deactivate a user
 
@@ -84,7 +84,7 @@ Each change is a configuration change followed by a restart. No code changes.
 
 ### Email: dev to Amazon SES
 
-1. Verify SRCA's sending domain in SES and set up SPF, DKIM and DMARC. `[TBD: domain and DNS owner]`
+1. Verify SR&C's sending domain in SES and set up SPF, DKIM and DMARC. `[TBD: domain and DNS owner]`
 2. Move the SES account out of the sandbox so it can send to any address.
 3. Give the app's instance role permission to send email with SES.
 4. Set `EMAIL_MODE=ses`, `EMAIL_FROM` to an address on the verified domain, and `AWS_REGION` to the SES region.
@@ -93,7 +93,7 @@ Each change is a configuration change followed by a restart. No code changes.
 
 ### AI: mock to Claude
 
-1. Create an API key in the Claude Console under an SRCA-owned account. `[TBD: account owner]`
+1. Create an API key in the Claude Console under an SR&C-owned account. `[TBD: account owner]`
 2. Set `AI_MODE=claude` and `ANTHROPIC_API_KEY`. Leave `AI_MODEL` as it is unless you mean to change the model.
 3. Restart the app.
 4. Send a test inquiry from the public form. The inquiry page should show a suggested triage. Check `core.ai_call_log` for a row with status `ok`.

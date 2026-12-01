@@ -1,5 +1,5 @@
 // Exchange rate from Solomon Islands dollars (SBD) to US dollars, so public
-// pages can show business revenue in a currency US donors recognise.
+// pages can show business revenue in a currency US donors recognize.
 // This is the app's external API call (IS 403 requirement).
 //
 // Rules (team decision):

@@ -1,5 +1,5 @@
 <%#
-  The inquiry form. Used inside Get involved (#inquiry-form) and on its own
+  The inquiry form. Used inside Get Involved (#inquiry-form) and on its own
   page (/get-involved/form), which is also where validation errors are shown.
   Locals: options (lookup lists), values (what to pre-fill), errors
           ({ field: message }), sourcePage, headingTag (h2 or h1).
@@ -37,7 +37,7 @@
     </div>
   <% } %>
 
-  <form method="post" action="/get-involved" novalidate data-inquiry-form aria-labelledby="inquiry-form-title">
+  <form method="post" action="/get-involved" novalidate data-inquiry-form aria-labeledby="inquiry-form-title">
     <input type="hidden" name="source_page" value="<%= sourcePage %>">
     <%# Honeypot: hidden from people; a bot that fills it in is ignored. %>
     <div class="hp-field" aria-hidden="true">
@@ -145,9 +145,9 @@
     </div>
 
     <div class="field <%= has('consent') ? 'has-error' : '' %>">
-      <label class="check"><input type="checkbox" id="consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- describe('consent') %> <%- invalid('consent') %>> <span>I agree to be contacted by SRCA about this inquiry. <%- req %></span></label>
+      <label class="check"><input type="checkbox" id="consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- describe('consent') %> <%- invalid('consent') %>> <span>I agree to be contacted by SR&amp;C about this inquiry. <%- req %></span></label>
       <%- errorText('consent') %>
-      <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter === 'yes' ? 'checked' : '' %>> <span>Send me the SRCA newsletter. <%- opt %></span></label>
+      <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter === 'yes' ? 'checked' : '' %>> <span>Send me the SR&amp;C newsletter. <%- opt %></span></label>
     </div>
 
     <div class="button-row">

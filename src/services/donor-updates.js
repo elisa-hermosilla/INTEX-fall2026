@@ -68,7 +68,7 @@ async function computeFigures(start, end) {
 
   const metrics = entries.filter((e) => e.entry_type === 'business_metrics');
   const active = await knex('project as p').join('project_type as t', 't.id', 'p.project_type_id').where({ 'p.is_active': true, 't.code': 'business' }).count('* as n').first();
-  add('Active SRCA businesses', active.n, 'businesses', metrics);
+  add('Active SR&C businesses', active.n, 'businesses', metrics);
 
   // People employed: each business's latest approved report in the period.
   const latest = {};
@@ -77,7 +77,7 @@ async function computeFigures(start, end) {
     if (!seen || new Date(e.entry_date) > new Date(seen.entry_date)) latest[e.project_id] = e;
   }
   const latestRows = Object.values(latest);
-  add('People employed by SRCA businesses', sum(latestRows, 'employees'), 'people', latestRows);
+  add('People employed by SR&C businesses', sum(latestRows, 'employees'), 'people', latestRows);
 
   const revenue = sum(metrics, 'monthly_revenue');
   add('Total business revenue', revenue, 'SBD', metrics);
@@ -270,7 +270,7 @@ function recipients() {
 function emailText(update, figures, firstName, unsubscribeLink) {
   // The update text carries its own greeting and sign-off, so none is added.
   const body = toPlainText(fillPlaceholders(update.body, figures));
-  return `${body}\n\n--\nYou are receiving this because you asked for SRCA updates.\nUnsubscribe with one click: ${unsubscribeLink}`;
+  return `${body}\n\n--\nYou are receiving this because you asked for SR&C updates.\nUnsubscribe with one click: ${unsubscribeLink}`;
 }
 
 /** Sends the update to one address. contact is null for "Send test to me". */

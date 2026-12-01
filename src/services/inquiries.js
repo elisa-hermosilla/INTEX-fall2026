@@ -1,4 +1,4 @@
-// Inquiry intake, shared by every public form (Get involved, Contact quick
+// Inquiry intake, shared by every public form (Get Involved, Contact quick
 // message) and by the CRM screens.
 //
 // What happens to a new inquiry:
@@ -275,7 +275,7 @@ async function notifyOwner(owner, contact, inquiryId, subject) {
     contactId: contact.id,
     inquiryId,
     subject: `${subject}: ${contact.first_name} ${contact.last_name}`,
-    text: `Hello ${owner.first_name},\n\n${contact.first_name} ${contact.last_name} has sent SRCA an inquiry and you are the owner.\n\nOpen it here:\n${link}\n\nPlease reply within 5 business days.${email.SIGNATURE}`,
+    text: `Hello ${owner.first_name},\n\n${contact.first_name} ${contact.last_name} has sent SR&C an inquiry and you are the owner.\n\nOpen it here:\n${link}\n\nPlease reply within 5 business days.${email.SIGNATURE}`,
   });
   await knex('contact_note').insert({ contact_id: contact.id, author_user_id: null, body: `${owner.first_name} ${owner.last_name} was notified by email.` });
 }

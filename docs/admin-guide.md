@@ -6,7 +6,7 @@ December 1, 2026
 
 Check against the finished build before publishing.
 
-This guide is for Solomon Rise & Care Association (SRCA) staff who use the admin site. You do not need a developer for anything described here.
+This guide is for Solomon Rise & Care Association (SR&C) staff who use the admin site. You do not need a developer for anything described here.
 
 ## Contents
 
@@ -27,7 +27,7 @@ This guide is for Solomon Rise & Care Association (SRCA) staff who use the admin
 
 ## 1. Signing in
 
-The admin site is at `[TBD: site address]/admin`. Field staff use the same account in the SRCA app.
+The admin site is at `[TBD: site address]/admin`. Field staff use the same account in the SR&C app.
 
 1. Go to the admin site. You are sent to the sign-in page.
 2. Enter your work email and password. Select **Continue**.
@@ -50,7 +50,7 @@ Things to know:
 | Admin | Everything, including managing users and roles, Manage data, the audit log, erasing a contact, and CSV export. |
 | Editor | Edit and publish site content, manage inquiries and contacts, review field entries, score university applications. |
 | Viewer | Read the admin site. Cannot change anything. |
-| Field staff | Use the SRCA app only. Cannot open the admin site. |
+| Field staff | Use the SR&C app only. Cannot open the admin site. |
 
 A person can hold more than one role. Admins can see and adjust what each role may do under **Roles and permissions**. The Admin role always keeps every permission.
 
@@ -101,7 +101,7 @@ You can change the owner at any time. The new owner gets an email.
 
 For each new inquiry the AI suggests a type, a pillar, a likely value, whether it is spam, and an owner. It also drafts a first reply.
 
-- **A person always decides.** You can accept or change every suggestion. Changes are recorded so SRCA can measure how accurate the AI is.
+- **A person always decides.** You can accept or change every suggestion. Changes are recorded so SR&C can measure how accurate the AI is.
 - **Nothing is sent automatically.** A draft reply goes out only when you edit it and select Send.
 - If the AI is not available, the inquiry shows **Not triaged** with a **Retry** button. Everything else still works.
 
@@ -116,7 +116,7 @@ Admins can export the contacts currently shown, with the same filters applied. E
 
 ## 5. Field entries
 
-Field staff record entries in the SRCA app. Each entry arrives as **Pending**. Only **Approved** entries count in public results, pillar pages and the impact map.
+Field staff record entries in the SR&C app. Each entry arrives as **Pending**. Only **Approved** entries count in public results, pillar pages and the impact map.
 
 ### Reviewing an entry
 

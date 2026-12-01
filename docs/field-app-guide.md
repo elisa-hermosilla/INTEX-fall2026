@@ -4,7 +4,7 @@
 
 December 1, 2026
 
-This guide is for SRCA field staff and the people who train them. The app is at `[TBD: site address]/app/`. It works on a low-cost Android phone in Chrome or Samsung Internet.
+This guide is for SR&C field staff and the people who train them. The app is at `[TBD: site address]/app/`. It works on a low-cost Android phone in Chrome or Samsung Internet.
 
 The app is available in English and Solomon Islands Pijin. The Pijin text is a draft and must be checked by a Pijin speaker before training.
 
@@ -12,7 +12,7 @@ The app is available in English and Solomon Islands Pijin. The Pijin text is a d
 
 1. Open the app address in Chrome or Samsung Internet.
 2. Tap the menu (three dots), then tap **Add to Home screen** or **Install app**.
-3. Open **SRCA** from your home screen.
+3. Open **SR&C** from your home screen.
 
 If you see "Open this link in Chrome", your browser cannot save work offline. Copy the link and open it in Chrome.
 

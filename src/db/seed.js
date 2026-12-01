@@ -115,7 +115,7 @@ const GOALS = {
 };
 
 const BOARD = [
-  ['Elder Thomas Hale', 'Board chair', 'Co-founded SRCA in 2025 while serving in Honiara. Thirty years in school administration.'],
+  ['Elder Thomas Hale', 'Board chair', 'Co-founded SR&C in 2025 while serving in Honiara. Thirty years in school administration.'],
   ['Sister Margaret Hale', 'Executive director', 'Co-founder. Leads day-to-day work and partnerships in the United States.'],
   ['Nelson Kaoni', 'Country director', 'Born in Malaita. Oversees all projects and businesses in the Solomon Islands.'],
   ['Dr. Lydia Fonoti', 'Board member', 'Public health physician focused on water and sanitation in the Pacific.'],
@@ -125,13 +125,13 @@ const BOARD = [
 const STORIES = [
   { key: 'story-wells', project: 'wells', days: 40, person: 'Anna Vouza', title: 'Clean water five minutes from home', hue: 190,
     note: 'Anna used to walk 40 minutes each way to the river with her daughters. Now the pump is close to her house. She says the girls get to school on time and nobody has been sick from the water since the well opened.',
-    body: 'For years, fetching water shaped every morning in Visale. Mothers and daughters walked forty minutes to the river and forty minutes back before the day could start.\n\nThe new hand-pump well changed that. **Water is now five minutes from home.** One mother told our field staff that her girls arrive at school on time, and that no one in the family has been sick from the water since the well opened.\n\nThe village has chosen two people to look after the pump, and SRCA is training them to keep it working.' },
+    body: 'For years, fetching water shaped every morning in Visale. Mothers and daughters walked forty minutes to the river and forty minutes back before the day could start.\n\nThe new hand-pump well changed that. **Water is now five minutes from home.** One mother told our field staff that her girls arrive at school on time, and that no one in the family has been sick from the water since the well opened.\n\nThe village has chosen two people to look after the pump, and SR&C is training them to keep it working.' },
   { key: 'story-bakery', project: 'bakery', days: 75, person: 'Joseph Tara', title: 'From first job to head baker', hue: 30,
     note: 'Joseph had never had a paid job before the bakery. He started on cleaning, learned the ovens, and now runs the early shift and trains two new workers.',
-    body: 'When the Honiara Bakery opened, one of its first hires had never held a paid job. He began by cleaning trays.\n\nEighteen months later he runs the early shift. He learned the ovens, learned to plan a day’s orders, and now trains the newest workers himself.\n\nThat is the idea behind every SRCA business: *learn to hold a job first, then learn to run one.*' },
+    body: 'When the Honiara Bakery opened, one of its first hires had never held a paid job. He began by cleaning trays.\n\nEighteen months later he runs the early shift. He learned the ovens, learned to plan a day’s orders, and now trains the newest workers himself.\n\nThat is the idea behind every SR&C business: *learn to hold a job first, then learn to run one.*' },
   { key: 'story-literacy', project: 'literacy', days: 110, person: 'Mary Kwaimani', title: 'Reading her own letters', hue: 280,
     note: 'Mary is 52 and joined the evening class in June. Last week she read a letter from her son in Honiara by herself for the first time.',
-    body: 'At fifty-two, one student in the Auki evening class had always asked a neighbour to read her letters.\n\nShe joined the class in June. Last month she read a letter from her son in Honiara **by herself, for the first time**.\n\nShe now helps newer students with their letters before class begins.' },
+    body: 'At fifty-two, one student in the Auki evening class had always asked a neighbor to read her letters.\n\nShe joined the class in June. Last month she read a letter from her son in Honiara **by herself, for the first time**.\n\nShe now helps newer students with their letters before class begins.' },
 ];
 
 // ---------------------------------------------------------------- steps
@@ -366,15 +366,15 @@ async function seedSiteContent(look, users) {
 
   // Replace the bracketed placeholders in the baseline page text with demo
   // copy, so the public site reads properly. Staff edit all of this in
-  // Site management. TODO(team): replace with SRCA's real wording.
+  // Site management. TODO(team): replace with SR&C's real wording.
   const blocks = {
     home: { hero_intro: 'We work alongside communities in Honiara and the provinces through education, basic human needs and job creation.' },
     about: {
       mission: 'To help Solomon Islanders learn, live well and earn, so families can stand on their own.',
       vision: 'Communities across the Solomon Islands where every child learns, every home has clean water, and anyone willing to work can find a job.',
       values: '- **Work alongside**, never over\n- **Self-reliance** before aid\n- **Honest numbers**, openly shared\n- **Respect** for every person and place',
-      history: 'Solomon Rise & Care Association began in 2025, when a couple serving a mission in Honiara saw how far a little organised help could go. A school without desks, a village an hour from clean water, and young people with no first job were problems neighbours wanted to solve together.\n\nThe first school project opened that March and the first business, a bakery, in May. Today about 115 people work with SRCA across seven projects and three businesses.',
-      legal_status: 'SRCA is a registered charitable association in the Solomon Islands, established in 2025. [TBD: registration number, US fiscal sponsor or 501(c)(3) status, and tax-deductibility details.]',
+      history: 'Solomon Rise & Care Association began in 2025, when a couple serving a mission in Honiara saw how far a little organized help could go. A school without desks, a village an hour from clean water, and young people with no first job were problems neighbors wanted to solve together.\n\nThe first school project opened that March and the first business, a bakery, in May. Today about 115 people work with SR&C across seven projects and three businesses.',
+      legal_status: 'SR&C is a registered charitable association in the Solomon Islands, established in 2025. [TBD: registration number, US fiscal sponsor or 501(c)(3) status, and tax-deductibility details.]',
     },
     contact: { contact_name: 'Mele Tavake', contact_role: 'Partnerships coordinator, Solomon Rise & Care Association', contact_email: 'hello@example.org' },
   };
@@ -466,7 +466,7 @@ async function seedUniversity(look, users) {
     .insert([
       { title: 'Phone-friendly bookkeeping for the Honiara Bakery', pillar_id: look.pillar.job_creation, description: 'The bakery records sales and costs in a paper notebook. We need a simple way to record daily sales, costs and stock on a low-cost Android phone that works without signal, and a monthly summary the manager can understand at a glance.', skills_needed: 'Information systems, accounting', total_funding: 3000, problem_status_id: look.problemStatus.open, posted_at: daysAgo(40), created_by: users.editor },
       { title: 'Pijin reading materials for adult learners', pillar_id: look.pillar.education, description: 'Adult literacy classes in Malaita use children’s books. We need twenty short, respectful readers for adults in Solomon Islands Pijin and English on everyday topics such as health, money and letters.', skills_needed: 'Education, linguistics, graphic design', total_funding: 1500, problem_status_id: look.problemStatus.open, posted_at: daysAgo(25), created_by: users.editor },
-      { title: 'Low-cost well maintenance guide', pillar_id: look.pillar.basic_needs, description: 'Village caretakers need a picture-based guide for checking and repairing hand pumps, printable in one colour.', skills_needed: 'Engineering, technical writing', total_funding: 1000, problem_status_id: look.problemStatus.draft, posted_at: null, created_by: users.editor },
+      { title: 'Low-cost well maintenance guide', pillar_id: look.pillar.basic_needs, description: 'Village caretakers need a picture-based guide for checking and repairing hand pumps, printable in one color.', skills_needed: 'Engineering, technical writing', total_funding: 1000, problem_status_id: look.problemStatus.draft, posted_at: null, created_by: users.editor },
     ])
     .returning('id');
 

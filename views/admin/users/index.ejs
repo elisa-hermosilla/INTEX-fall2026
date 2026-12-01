@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1>Users and access</h1>
-    <p>One account system for the admin site and the SRCA app.</p>
+    <p>One account system for the admin site and the SR&amp;C app.</p>
   </div>
   <a class="button" href="/admin/users/new"><%- icon('plus') %> Invite user</a>
 </div>
@@ -25,7 +25,7 @@
            const codes = u.roles.map((r) => r.code);
            const targets = [];
            if (codes.some((c) => ['admin', 'editor', 'viewer'].includes(c))) targets.push('Admin site');
-           if (codes.includes('field_staff')) targets.push('SRCA app'); %>
+           if (codes.includes('field_staff')) targets.push('SR&C app'); %>
         <tr>
           <td><strong><%= u.first_name %> <%= u.last_name %></strong><br><span class="small muted"><%= u.email %></span></td>
           <td><% u.roles.forEach(function (r) { %><span class="pill <%= pillClass(r.code) %>"><%= r.label %></span> <% }) %></td>
@@ -53,7 +53,7 @@
         <li class="row row-between" style="padding: var(--space-3) 0">
           <div>
             <strong><%= s.first_name %> <%= s.last_name %></strong><br>
-            <span class="small muted">Since <%= fmtDateTime(s.started_at) %> &middot; <%= s.browser || 'Browser' %> &middot; <%= s.app === 'field' ? 'SRCA app' : 'Admin site' %></span>
+            <span class="small muted">Since <%= fmtDateTime(s.started_at) %> &middot; <%= s.browser || 'Browser' %> &middot; <%= s.app === 'field' ? 'SR&C app' : 'Admin site' %></span>
           </div>
           <form method="post" action="/admin/sign-ins/<%= s.id %>/end" data-confirm="Sign this session out? They will need to sign in again.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -66,7 +66,7 @@
   </section>
   <section class="card">
     <h2>Roles and permissions</h2>
-    <p>Admins manage everything. Editors run the CRM, review field entries and publish. Viewers can read. Field staff use the SRCA app only.</p>
+    <p>Admins manage everything. Editors run the CRM, review field entries and publish. Viewers can read. Field staff use the SR&amp;C app only.</p>
     <p><a href="/admin/roles">See or change what each role can do</a></p>
   </section>
 </div>

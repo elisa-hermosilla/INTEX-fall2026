@@ -64,7 +64,7 @@ router.get('/info', async (req, res) => {
   const note = 'From approved field entries.';
   const chartHtml = [
     charts.barChart({ title: 'People served by quarter', data: key.quarters.map((r) => ({ label: charts.quarterLabel(r.quarter_start), value: r.people_served })), asOf: key.asOf, note, categoryLabel: 'Quarter', valueLabel: 'People served' }),
-    charts.barChart({ title: 'People employed by SRCA businesses', data: key.employed.map((r) => ({ label: charts.monthLabel(r.month), value: r.employees })), asOf: key.asOf, note, variant: 'alt', categoryLabel: 'Month', valueLabel: 'People employed' }),
+    charts.barChart({ title: 'People employed by SR&C businesses', data: key.employed.map((r) => ({ label: charts.monthLabel(r.month), value: r.employees })), asOf: key.asOf, note, variant: 'alt', categoryLabel: 'Month', valueLabel: 'People employed' }),
     charts.barChart({ title: 'Entries by pillar', data: key.byPillar.map((r) => ({ label: r.pillar_name, value: r.entries })), asOf: key.asOf, note, variant: 'warm', categoryLabel: 'Pillar', valueLabel: 'Approved entries' }),
   ];
 
@@ -81,7 +81,7 @@ router.get('/info', async (req, res) => {
 router.get('/get-involved', async (req, res) => {
   const [page, options, problems] = await Promise.all([q.pageBlocks('get-involved'), inquiries.formOptions(), q.openProblems()]);
   res.render('public/get-involved', {
-    title: 'Get involved',
+    title: 'Get Involved',
     description: page.intro.text,
     page, options, problems,
     values: blankInquiry(String(req.query.type || ''), options),
@@ -107,7 +107,7 @@ router.get('/get-involved/thanks', (req, res) => {
   res.render('public/thanks', {
     title: 'Thank you',
     heading: 'Thank you. We have your inquiry.',
-    steps: ['You will get an email confirming we received it.', 'A named member of the SRCA team reads every inquiry.', 'We reply within 5 business days.'],
+    steps: ['You will get an email confirming we received it.', 'A named member of the SR&C team reads every inquiry.', 'We reply within 5 business days.'],
     noindex: true,
   });
 });
@@ -196,7 +196,7 @@ router.get('/privacy', async (req, res) => {
       .replace(/^\s*#\s+.*\n/, '') // the page supplies its own heading
       .replace(/^\s*(>\s*)?\**DRAFT[^\n]*\n/im, ''); // the "DRAFT - team to review" marker is for the team, not visitors
   } else if (isPlaceholder) {
-    body = 'Our full privacy policy is being finalised. Until then: we collect only what you type into our forms, we use it only to reply to you, and we never sell it.';
+    body = 'Our full privacy policy is being finalized. Until then: we collect only what you type into our forms, we use it only to reply to you, and we never sell it.';
   }
   res.render('public/privacy', { title: 'Privacy policy', description: 'How Solomon Rise & Care Association collects, uses and protects personal information.', body });
 });

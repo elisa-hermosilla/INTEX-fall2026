@@ -22,7 +22,10 @@ async function ask({ system, user, maxTokens, format }) {
     response = await client.messages.create({
       model: config.ai.model,
       max_tokens: maxTokens,
-      system,
+      // Team decision (v0.2): everything the AI writes uses American English.
+      system: `${system}
+
+Write in American English (American spelling and date style).`,
       // Low effort keeps these small, routine tasks fast and cheap.
       output_config: format ? { effort: 'low', format } : { effort: 'low' },
       messages: [{ role: 'user', content: user }],

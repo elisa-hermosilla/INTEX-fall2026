@@ -10,7 +10,7 @@
         <div class="button-row">
           <a class="button button-cta" href="/get-involved?type=donor#inquiry-form">Donate</a>
           <a class="button" href="/about#mission">Our mission</a>
-          <a class="button button-outline" href="/get-involved">Get involved</a>
+          <a class="button button-outline" href="/get-involved">Get Involved</a>
         </div>
       </div>
       <%# The largest image above the fold loads straight away; everything below is lazy. %>
@@ -18,7 +18,7 @@
     </div>
   </section>
 
-  <section class="band band-teal" id="results" aria-labelledby="results-title">
+  <section class="band band-teal" id="results" aria-labeledby="results-title">
     <div class="container">
       <div class="section-head">
         <h2 id="results-title">Results so far</h2>
@@ -30,14 +30,14 @@
       <dl class="results">
         <div class="result"><dt>People served</dt><dd class="metric"><%= fmtNumber(results.people_served) %></dd></div>
         <div class="result"><dt>Active projects</dt><dd class="metric"><%= fmtNumber(results.active_projects) %></dd></div>
-        <div class="result"><dt>SRCA businesses</dt><dd class="metric"><%= fmtNumber(results.active_businesses) %></dd></div>
+        <div class="result"><dt>SR&amp;C businesses</dt><dd class="metric"><%= fmtNumber(results.active_businesses) %></dd></div>
         <div class="result"><dt>People employed</dt><dd class="metric"><%= fmtNumber(results.people_employed) %></dd></div>
       </dl>
       <p><a href="/info#key-results"><strong>See key results and the impact map</strong></a></p>
     </div>
   </section>
 
-  <section class="band" id="what-guides-us" aria-labelledby="guides-title">
+  <section class="band" id="what-guides-us" aria-labeledby="guides-title">
     <div class="container">
       <h2 id="guides-title">What guides us</h2>
       <div class="grid grid-3">
@@ -57,7 +57,7 @@
     </div>
   </section>
 
-  <section class="band band-flush" id="pillars" aria-labelledby="pillars-title">
+  <section class="band band-flush" id="pillars" aria-labeledby="pillars-title">
     <div class="container">
       <h2 id="pillars-title">Three pillars of focus</h2>
       <%- include('partials/pillar-cards', { pillars: pillars }) %>
@@ -65,7 +65,7 @@
   </section>
 
   <% if (story) { %>
-    <section class="band band-surface" id="story" aria-labelledby="story-title">
+    <section class="band band-surface" id="story" aria-labeledby="story-title">
       <div class="container split">
         <%- include('partials/photo', { photo: story.photo, placeholder: 'Story photo', sizes: '(min-width: 860px) 50vw, 100vw' }) %>
         <div>
@@ -78,14 +78,14 @@
     </section>
   <% } %>
 
-  <section class="band" id="partners" aria-labelledby="partners-title">
+  <section class="band" id="partners" aria-labeledby="partners-title">
     <div class="container">
       <h2 class="h2-small" id="partners-title">Current partners</h2>
       <%- include('partials/partners', { partners: partners }) %>
     </div>
   </section>
 
-  <section class="band band-tint" aria-labelledby="cta-title">
+  <section class="band band-tint" aria-labeledby="cta-title">
     <div class="container cta">
       <div>
         <h2 class="h2-small" id="cta-title"><%= home.cta_heading.text %></h2>

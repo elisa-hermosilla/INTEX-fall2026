@@ -1,5 +1,5 @@
 <%#
-  One SRCA business. People employed and the revenue trend come from approved
+  One SR&C business. People employed and the revenue trend come from approved
   monthly field entries. There is deliberately no hand-typed "progress toward
   self-sustaining" bar (team decision: nothing public is typed in by hand).
 %>
@@ -11,7 +11,7 @@
       <p class="breadcrumb"><a href="/info">Info</a> / <a href="/info#our-businesses">Our businesses</a> / <%= business.name %></p>
       <div class="split">
         <div>
-          <p class="eyebrow">SRCA business</p>
+          <p class="eyebrow">SR&amp;C business</p>
           <h1 class="page-title"><%= business.name %></h1>
           <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= business.village %>, <%= business.province %></p>
           <div class="prose lead"><%- md(business.description) %></div>
@@ -21,7 +21,7 @@
     </div>
   </section>
 
-  <section class="band band-surface" aria-labelledby="numbers-title">
+  <section class="band band-surface" aria-labeledby="numbers-title">
     <div class="container">
       <div class="section-head">
         <h2 class="h2-small" id="numbers-title">The numbers</h2>
@@ -47,15 +47,15 @@
     </div>
   </section>
 
-  <section class="band" aria-labelledby="trend-title">
+  <section class="band" aria-labeledby="trend-title">
     <div class="container split split-wide">
       <div class="card card-flat">
         <h2 class="visually-hidden" id="trend-title">Revenue trend</h2>
         <%- chartHtml %>
       </div>
       <div>
-        <h2 class="h2-small">How SRCA businesses work</h2>
-        <p>SRCA starts small businesses and hires community members, so people learn to hold a job before running a business of their own. The goal for each business is to pay its own way.</p>
+        <h2 class="h2-small">How SR&amp;C businesses work</h2>
+        <p>SR&amp;C starts small businesses and hires community members, so people learn to hold a job before running a business of their own. The goal for each business is to pay its own way.</p>
         <p>Field staff record employees, hours and revenue each month. A reviewer checks every report before it appears here.</p>
         <p><a class="button button-outline" href="/get-involved?type=business#inquiry-form">Offer mentoring or expertise</a></p>
       </div>

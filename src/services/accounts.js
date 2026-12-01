@@ -79,8 +79,8 @@ async function sendMfaCode(user) {
   await email.send({
     to: user.email,
     type: 'mfa_code',
-    subject: `${code} is your SRCA sign-in code`,
-    text: `Your sign-in code is ${code}\n\nIt expires in 10 minutes. If you did not try to sign in, tell an SRCA admin.${email.SIGNATURE}`,
+    subject: `${code} is your SR&C sign-in code`,
+    text: `Your sign-in code is ${code}\n\nIt expires in 10 minutes. If you did not try to sign in, tell an SR&C admin.${email.SIGNATURE}`,
     storedBody: 'Sign-in code (not stored).',
   });
 }
@@ -179,7 +179,7 @@ async function sendInvite(user, createdBy) {
     type: 'invite',
     sentByUserId: createdBy,
     subject: 'Set your password for Solomon Rise & Care Association',
-    text: `Hello ${user.first_name},\n\nAn SRCA admin has created an account for you. Open this link to choose your password. The link works once and expires in 72 hours.\n\n${link}${email.SIGNATURE}`,
+    text: `Hello ${user.first_name},\n\nAn SR&C admin has created an account for you. Open this link to choose your password. The link works once and expires in 72 hours.\n\n${link}${email.SIGNATURE}`,
     storedBody: 'Invite link (not stored).',
   });
 }
@@ -195,7 +195,7 @@ async function sendAccountReady(user) {
   return email.send({
     to: user.email,
     type: 'account_ready',
-    subject: 'Your SRCA account is ready',
+    subject: 'Your SR&C account is ready',
     text: `Hello ${user.first_name},\n\nYour account is ready. Sign in here:\n\n${where}\n\nEach time you sign in on a new device we email you a 6-digit code.${email.SIGNATURE}`,
   });
 }

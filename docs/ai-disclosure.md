@@ -26,7 +26,7 @@ In that session the AI wrote the first draft of:
 
 ### Planning and design
 
-`[TBD: describe any AI use in planning. For example: meeting notes were summarised by an AI note-taker; AI helped discuss database design choices and produced the generated ERD, SQL script and database documentation from the team's decisions; AI helped draft the list of features for the problem/solution matrix; AI helped produce digital mock-ups from hand-drawn wireframes. Keep only what is true.]`
+`[TBD: describe any AI use in planning. For example: meeting notes were summarized by an AI note-taker; AI helped discuss database design choices and produced the generated ERD, SQL script and database documentation from the team's decisions; AI helped draft the list of features for the problem/solution matrix; AI helped produce digital mock-ups from hand-drawn wireframes. Keep only what is true.]`
 
 ### AI features inside the product
 
@@ -41,9 +41,9 @@ The product itself uses the Claude API for three features: inquiry triage, draft
 `[TBD: team to complete and correct. A starting list:]`
 
 - Read the client brief and worked back from the requested solutions to the underlying problems (the problem/solution matrix).
-- Wrote the personas, the MoSCoW prioritisation and the OKRs.
+- Wrote the personas, the MoSCoW prioritization and the OKRs.
 - Made the database design decisions chunk by chunk, reviewed the ERD and decided the changes in the review round.
-- Drew the wireframes by hand and chose the designs for the mock-ups, the colour scheme and the fonts.
+- Drew the wireframes by hand and chose the designs for the mock-ups, the color scheme and the fonts.
 - Wrote the build decisions file that set how every feature should behave, including the choices that changed the client's requirements (conflicts resolved by reviewers, no online payments, email-based MFA).
 - Designed the logo and brand.
 - Built the AWS infrastructure: VPC, Elastic Beanstalk, load balancer, RDS, DNS and HTTPS.

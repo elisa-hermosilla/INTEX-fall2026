@@ -1,4 +1,4 @@
-// Public form submissions: the Get involved inquiry form and the Contact
+// Public form submissions: the Get Involved inquiry form and the Contact
 // page's quick message. Both create an inquiry through the shared intake
 // service, so repeat submitters, triage, auto-reply and ownership work the
 // same way whichever form was used.

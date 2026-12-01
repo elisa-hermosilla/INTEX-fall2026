@@ -50,7 +50,7 @@
         <p class="hint">Saving a draft changes nothing on the public site. Publishing makes it live.</p>
       <% } %>
     </form>
-    <section aria-labelledby="preview-title">
+    <section aria-labeledby="preview-title">
       <h2 id="preview-title">Preview<%= draft ? ' (draft)' : '' %></h2>
       <%- include('../site/_preview', { record: {} }) %>
     </section>

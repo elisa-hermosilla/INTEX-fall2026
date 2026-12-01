@@ -20,7 +20,7 @@
   <div class="field <%= errors.title ? 'has-error' : '' %>">
     <label for="title">Title</label>
     <input id="title" name="title" type="text" maxlength="200" value="<%= values.title %>" required aria-describedby="title-hint">
-    <span class="hint" id="title-hint">Used as the email subject, for example "SRCA update: September to November 2026".</span>
+    <span class="hint" id="title-hint">Used as the email subject, for example "SR&amp;C update: September to November 2026".</span>
     <%- err('title') %>
   </div>
   <div class="form-grid">

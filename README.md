@@ -1,9 +1,9 @@
 # INTEX-fall2026
 
-Web app for Solomon Rise & Care Association (SRCA). One Express app serves three things:
+Web app for Solomon Rise & Care Association (SR&C). One Express app serves three things:
 
 - the **public site** for donors and partners (`/`)
-- the **admin site** for SRCA staff (`/admin`)
+- the **admin site** for SR&C staff (`/admin`)
 - the **field app**, an offline-first installable web app for field staff (`/app/`)
 
 BYU INTEX, Fall 2026. This is the first full draft. See [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) for what is finished, what is not, and what the team still needs to decide.
@@ -33,6 +33,12 @@ Node.js 24, Express 5, server-rendered EJS, plain CSS, vanilla browser JavaScrip
    npm run dev
    ```
    Open http://localhost:3000. The health check is at http://localhost:3000/health.
+
+### Opening the app from a phone
+
+When the app starts it prints two addresses: `http://localhost:3000` and the computer's address on the local network (for example `http://192.168.1.20:3000`). A phone on the **same Wi-Fi** can open the second one.
+
+Pages load over that address, but phones only allow offline mode, installing the app, the camera and GPS on HTTPS sites. Test those parts of the field app on the deployed site, not over the network address. If the phone cannot connect, allow Node.js through the computer's firewall for private networks.
 
 ## Test accounts
 

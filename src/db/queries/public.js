@@ -76,7 +76,7 @@ function projects({ pillarId = null } = {}) {
     );
 }
 
-/** SRCA businesses with their latest approved metrics. */
+/** SR&C businesses with their latest approved metrics. */
 function businesses() {
   return knex('project as p')
     .join('project_type as t', 't.id', 'p.project_type_id')
@@ -166,7 +166,7 @@ function openProblems() {
 async function keyResults() {
   const [quarters, employed, byPillar, asOf] = await Promise.all([
     knex('v_people_served_by_quarter').orderBy('quarter_start'),
-    // People employed across all SRCA businesses, month by month.
+    // People employed across all SR&C businesses, month by month.
     knex('v_business_monthly_revenue').select('month').sum('employees as employees').groupBy('month').orderBy('month'),
     knex('v_entries_by_pillar').orderBy('pillar_id'),
     knex('v_approved_entry').max('reviewed_at as at').first(),

@@ -48,7 +48,7 @@
     <p class="small"><a href="/admin/stories">Stories are edited under Stories and consent</a></p>
   </nav>
 
-  <section aria-labelledby="preview-title">
+  <section aria-labeledby="preview-title">
     <div class="row row-between">
       <h2 id="preview-title">Preview: <%= record.name %><%= draft ? ' (draft)' : '' %></h2>
       <% if (record.publicUrl) { %><a class="small" href="<%= record.publicUrl %>">See the published page <%- icon('external', { size: 16 }) %></a><% } %>

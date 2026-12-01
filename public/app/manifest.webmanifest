@@ -1,6 +1,6 @@
 {
-  "name": "SRCA field app",
-  "short_name": "SRCA",
+  "name": "SR&C field app",
+  "short_name": "SR&C",
   "description": "Record project results for Solomon Rise & Care Association, with or without signal.",
   "id": "/app/",
   "start_url": "/app/",

@@ -43,7 +43,7 @@
           <label class="chip"><input type="checkbox" name="roles" value="<%= r.id %>" <%= values.roleIds.includes(r.id) ? 'checked' : '' %>> <%= r.label %></label>
         <% }) %>
       </div>
-      <span class="hint">Admin, Editor and Viewer sign in to the admin site. Field staff sign in to the SRCA app only. A person can hold more than one role.</span>
+      <span class="hint">Admin, Editor and Viewer sign in to the admin site. Field staff sign in to the SR&amp;C app only. A person can hold more than one role.</span>
       <%- err('roles') %>
     </fieldset>
 
@@ -53,7 +53,7 @@
         <option value="en" <%= values.preferred_language === 'en' ? 'selected' : '' %>>English</option>
         <option value="pis" <%= values.preferred_language === 'pis' ? 'selected' : '' %>>Solomon Islands Pijin</option>
       </select>
-      <span class="hint">The SRCA app starts in this language. The user can switch it in Settings.</span>
+      <span class="hint">The SR&amp;C app starts in this language. The user can switch it in Settings.</span>
     </div>
 
     <fieldset class="field">
