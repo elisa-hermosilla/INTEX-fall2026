@@ -68,7 +68,7 @@ async function main() {
     await phone.fill('#f-note', `${MARK} worker's new note`);
     await phone.fill('#f-reason', 'Five more people arrived after I saved.');
     await phone.click('[data-slot="save"]');
-    await phone.waitForSelector('h1:has-text("Tuvaruhu"), h1', { timeout: 10000 });
+    await phone.waitForSelector('#toast:has-text("Change request saved")', { timeout: 10000 });
     check('Change request saved on the phone while offline', (await phone.evaluate(() => self.SRCA.db.count('outbox'))) === 1);
 
     // --- Meanwhile a reviewer edits the same entry in admin (20 -> 22).

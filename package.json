@@ -17,7 +17,10 @@
     "db:seed": "node src/db/seed.js",
     "brand:placeholders": "node scripts/make-brand-placeholders.js",
     "ai:accuracy": "node scripts/ai-accuracy.js",
-    "test:field-sync": "node tests/field-sync.test.js"
+    "test:field-sync": "node tests/field-sync.test.js",
+    "test:conflict": "node tests/edit-conflict.test.js",
+    "test:handoff": "node tests/handoff.test.js",
+    "test:weight": "node tests/page-weight.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
