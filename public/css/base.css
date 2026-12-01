@@ -8,6 +8,11 @@
   box-sizing: border-box;
 }
 
+/* The hidden attribute must always win over display rules below. */
+[hidden] {
+  display: none !important;
+}
+
 :root {
   font-family: var(--font-body);
   line-height: 1.55;
