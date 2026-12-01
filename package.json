@@ -15,7 +15,9 @@
     "migrate": "knex migrate:latest",
     "migrate:make": "knex migrate:make",
     "db:seed": "node src/db/seed.js",
-    "brand:placeholders": "node scripts/make-brand-placeholders.js"
+    "brand:placeholders": "node scripts/make-brand-placeholders.js",
+    "ai:accuracy": "node scripts/ai-accuracy.js",
+    "test:field-sync": "node tests/field-sync.test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

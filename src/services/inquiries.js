@@ -1,0 +1,328 @@
+// Inquiry intake, shared by every public form (Get involved, Contact quick
+// message) and by the CRM screens.
+//
+// What happens to a new inquiry:
+//   1. The submitter is matched to one contact by email (repeat submitters
+//      become one contact; a Closed contact reopens to New).
+//   2. The inquiry is saved. The submitter never waits for the steps below.
+//   3. In the background: AI triage, then the auto-reply, then an owner is
+//      chosen and emailed. If the AI is unavailable the inquiry simply shows
+//      "Not triaged" with a Retry button.
+//
+// Owner rules (team decision):
+//   - a contact that already has an owner keeps them;
+//   - otherwise the AI's suggested owner;
+//   - otherwise the inquiry type's default owner;
+//   - otherwise Unassigned (shown on every editor's and admin's dashboard).
+
+const config = require('../config');
+const knex = require('../db/knex');
+const ai = require('../ai');
+const email = require('../email');
+const audit = require('./audit');
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const asArray = (v) => (v === undefined || v === null || v === '' ? [] : Array.isArray(v) ? v : [v]);
+const clean = (v, max) => String(v === undefined || v === null ? '' : v).trim().slice(0, max);
+// Types that are asked for a giving range, and for an organization.
+const GIVING_TYPES = ['donor', 'funder'];
+const INDIVIDUAL_TYPES = ['donor', 'volunteer_mentor', 'other'];
+
+/** Lookup lists for the forms (active values only). */
+async function formOptions() {
+  const [types, pillars, supportTypes, givingRanges, regions] = await Promise.all([
+    knex('inquiry_type').where({ is_active: true }).orderBy('sort_order'),
+    knex('pillar').where({ is_active: true }).orderBy('sort_order'),
+    knex('support_type').where({ is_active: true }).orderBy('sort_order'),
+    knex('giving_range').where({ is_active: true }).orderBy('sort_order'),
+    knex('region').where({ is_active: true }).orderByRaw("case when country = 'United States' then 0 when country = 'Other' then 2 else 1 end, country, state_province"),
+  ]);
+  return { types, pillars, supportTypes, givingRanges, regions };
+}
+
+/**
+ * Checks a submitted form. "quick" is the Contact page's short message form
+ * (name, email, message, consent only).
+ * Returns { values, errors } where errors is { field: message }.
+ */
+async function validate(body, { quick = false } = {}) {
+  const options = await formOptions();
+  const errors = {};
+  const type = options.types.find((t) => t.code === body.inquiry_type) || (quick ? options.types.find((t) => t.code === 'other') : null);
+
+  const fullName = clean(body.name, 200);
+  const [firstName, ...rest] = fullName.split(/\s+/);
+  const values = {
+    typeCode: type ? type.code : '',
+    typeId: type ? type.id : null,
+    name: fullName,
+    firstName: (firstName || '').slice(0, 100),
+    // A single-word name is stored with an empty last name placeholder.
+    lastName: rest.join(' ').slice(0, 100) || '-',
+    email: clean(body.email, 254).toLowerCase(),
+    phone: clean(body.phone, 30),
+    organization: clean(body.organization, 200),
+    jobTitle: clean(body.job_title, 100),
+    regionId: Number(body.region) || null,
+    pillarIds: asArray(body.pillars).map(Number).filter((id) => options.pillars.some((p) => p.id === id)),
+    supportTypeIds: asArray(body.support).map(Number).filter((id) => options.supportTypes.some((s) => s.id === id)),
+    givingRangeId: Number(body.giving_range) || null,
+    academicProgram: clean(body.academic_program, 150),
+    message: clean(body.message, 5000),
+    consent: body.consent === 'yes',
+    newsletter: body.newsletter === 'yes',
+    sourcePage: clean(body.source_page, 255) || '/',
+  };
+
+  if (!type) errors.inquiry_type = 'Choose an inquiry type.';
+  if (!fullName) errors.name = 'Enter your name.';
+  if (!EMAIL.test(values.email)) errors.email = 'Enter a valid email address, like name@example.org.';
+  if (!values.message) errors.message = 'Enter a message.';
+  if (!values.consent) errors.consent = 'Tick the box to agree to be contacted about this inquiry.';
+
+  if (!quick) {
+    if (!values.regionId || !options.regions.some((r) => r.id === values.regionId)) errors.region = 'Choose your country or state.';
+    if (values.pillarIds.length === 0) errors.pillars = 'Choose at least one pillar of interest.';
+    if (values.supportTypeIds.length === 0) errors.support = 'Choose at least one type of support.';
+    if (type && !INDIVIDUAL_TYPES.includes(type.code) && !values.organization) errors.organization = 'Enter your organization.';
+    if (type && type.code === 'university' && !values.academicProgram) errors.academic_program = 'Enter your university program.';
+  } else {
+    values.regionId = null;
+  }
+  // Fields that do not apply to the chosen type are dropped, not saved.
+  if (!type || !GIVING_TYPES.includes(type.code) || !options.givingRanges.some((g) => g.id === values.givingRangeId)) values.givingRangeId = null;
+  if (!type || type.code !== 'university') values.academicProgram = '';
+
+  return { values, errors, options };
+}
+
+/**
+ * Saves an inquiry (and its contact) and starts the background steps.
+ * Returns { inquiryId, contactId }.
+ */
+async function create(values, req) {
+  const result = await knex.transaction(async (trx) => {
+    const statuses = Object.fromEntries((await trx('contact_status').select('id', 'code')).map((s) => [s.code, s.id]));
+
+    let organizationId = null;
+    if (values.organization) {
+      const org = await trx('organization').whereRaw('lower(name) = ?', [values.organization.toLowerCase()]).first('id');
+      organizationId = org ? org.id : (await trx('organization').insert({ name: values.organization }).returning('id'))[0].id;
+    }
+
+    // One contact per email address.
+    let contact = await trx('contact').whereRaw('lower(email) = ?', [values.email]).first();
+    if (contact) {
+      const update = {};
+      if (!contact.phone && values.phone) update.phone = values.phone;
+      if (!contact.organization_id && organizationId) update.organization_id = organizationId;
+      if (!contact.job_title && values.jobTitle) update.job_title = values.jobTitle;
+      if (!contact.region_id && values.regionId) update.region_id = values.regionId;
+      if (values.newsletter && !contact.newsletter_opt_in_at) update.newsletter_opt_in_at = trx.fn.now();
+      // An archived contact who writes again becomes active again.
+      if (contact.archived_at) Object.assign(update, { archived_at: null, archived_by: null });
+      // A new inquiry from a Closed contact reopens them.
+      if (contact.contact_status_id === statuses.closed) {
+        update.contact_status_id = statuses.new;
+        await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: statuses.closed, to_status_id: statuses.new });
+      }
+      if (Object.keys(update).length) await trx('contact').where({ id: contact.id }).update(update);
+    } else {
+      [contact] = await trx('contact')
+        .insert({
+          first_name: values.firstName,
+          last_name: values.lastName,
+          email: values.email,
+          phone: values.phone || null,
+          job_title: values.jobTitle || null,
+          organization_id: organizationId,
+          region_id: values.regionId,
+          contact_status_id: statuses.new,
+          newsletter_opt_in_at: values.newsletter ? trx.fn.now() : null,
+        })
+        .returning('*');
+      await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: null, to_status_id: statuses.new });
+    }
+
+    const [inquiry] = await trx('inquiry')
+      .insert({
+        contact_id: contact.id,
+        inquiry_type_id: values.typeId,
+        giving_range_id: values.givingRangeId,
+        academic_program: values.academicProgram || null,
+        message: values.message,
+        source_page: values.sourcePage,
+        contact_consent_at: trx.fn.now(),
+      })
+      .returning('id');
+    if (values.pillarIds.length) await trx('inquiry_pillar').insert(values.pillarIds.map((pillar_id) => ({ inquiry_id: inquiry.id, pillar_id })));
+    if (values.supportTypeIds.length) await trx('inquiry_support_type').insert(values.supportTypeIds.map((support_type_id) => ({ inquiry_id: inquiry.id, support_type_id })));
+    await audit.log(req, { action: 'create', table: 'crm.inquiry', recordId: inquiry.id, userId: null, summary: `New inquiry from the public form (${values.sourcePage})`, trx });
+    return { inquiryId: inquiry.id, contactId: contact.id };
+  });
+
+  // Not awaited: the visitor gets their confirmation page straight away.
+  afterCreate(result.inquiryId).catch((err) => console.error(`Inquiry ${result.inquiryId} follow-up failed: ${err.message}`));
+  return result;
+}
+
+/** Staff who may own inquiries: active, with the "edit CRM" permission. */
+async function ownerCandidates() {
+  return knex('staff_user as u')
+    .where('u.is_active', true)
+    .whereExists(knex('user_role as ur').join('role as r', 'r.id', 'ur.role_id').whereRaw('ur.user_id = u.id').andWhere('r.can_edit_crm', true).andWhere('r.is_active', true))
+    .orderBy(['u.first_name', 'u.last_name'])
+    .select(
+      'u.id',
+      'u.first_name',
+      'u.last_name',
+      'u.email',
+      knex.raw(`(select count(*)::int from inquiry i join contact c on c.id = i.contact_id
+                 where c.owner_user_id = u.id and not i.is_spam and i.first_response_at is null) as open_inquiries`)
+    );
+}
+
+async function loadInquiry(inquiryId) {
+  return knex('inquiry as i')
+    .join('contact as c', 'c.id', 'i.contact_id')
+    .join('inquiry_type as t', 't.id', 'i.inquiry_type_id')
+    .leftJoin('organization as o', 'o.id', 'c.organization_id')
+    .leftJoin('giving_range as g', 'g.id', 'i.giving_range_id')
+    .where('i.id', inquiryId)
+    .first('i.*', 'c.first_name', 'c.last_name', 'c.email', 'c.owner_user_id', 't.code as type_code', 't.label as type_label', 't.default_owner_user_id', 'o.name as organization', 'g.label as giving_range');
+}
+
+/**
+ * Runs AI triage for one inquiry and saves the suggestion in crm.ai_triage
+ * (replacing an earlier pending suggestion). Used after submission and by
+ * the Retry button. Returns the suggestion data, or null if the AI failed.
+ */
+async function runTriage(inquiryId, triggeredBy = null) {
+  const inquiry = await loadInquiry(inquiryId);
+  if (!inquiry) return null;
+  const [types, pillars, values, owners, formPillars, formSupport] = await Promise.all([
+    knex('inquiry_type').where({ is_active: true }).orderBy('sort_order').select('id', 'code', 'label'),
+    knex('pillar').orderBy('sort_order').select('id', 'code', 'name as label'),
+    knex('likely_value').orderBy('sort_order').select('id', 'code', 'label'),
+    ownerCandidates(),
+    knex('inquiry_pillar as ip').join('pillar as p', 'p.id', 'ip.pillar_id').where('ip.inquiry_id', inquiryId).pluck('p.name'),
+    knex('inquiry_support_type as s').join('support_type as st', 'st.id', 's.support_type_id').where('s.inquiry_id', inquiryId).pluck('st.label'),
+  ]);
+
+  // Only what the sender typed about their inquiry goes to the AI: no email
+  // address, no phone number, and never any beneficiary information.
+  const result = await ai.triage(
+    {
+      message: inquiry.message,
+      formType: inquiry.type_label,
+      organization: inquiry.organization,
+      academicProgram: inquiry.academic_program,
+      givingRange: inquiry.giving_range,
+      formPillars,
+      formSupport,
+      options: {
+        types,
+        pillars,
+        values,
+        owners: owners.map((o) => ({ id: o.id, name: `${o.first_name} ${o.last_name}`, openInquiries: o.open_inquiries, isDefaultForType: o.id === inquiry.default_owner_user_id })),
+      },
+    },
+    triggeredBy
+  );
+  if (!result.ok) return null;
+
+  const d = result.data;
+  const byCode = (list, code) => (list.find((x) => x.code === code) || {}).id || null;
+  const row = {
+    inquiry_id: inquiryId,
+    ai_call_id: result.callId,
+    suggested_inquiry_type_id: byCode(types, d.inquiry_type),
+    suggested_pillar_id: byCode(pillars, d.pillar),
+    suggested_likely_value_id: byCode(values, d.likely_value),
+    suggested_is_spam: Boolean(d.is_spam),
+    suggested_owner_user_id: d.owner_id || null,
+    decision: 'pending',
+  };
+  await knex('ai_triage').insert(row).onConflict('inquiry_id').merge();
+  // The spam flag takes effect at once so staff are not emailed about junk.
+  // Staff can clear it, and that counts as an override.
+  if (row.suggested_is_spam) await knex('inquiry').where({ id: inquiryId }).update({ is_spam: true });
+  return { ...row, reason: d.reason };
+}
+
+/** Sets a contact's owner and emails them. Pass req for the audit log (null for automatic assignment). */
+async function assignOwner(contactId, ownerId, req, { inquiryId = null, automatic = false } = {}) {
+  const contact = await knex('contact').where({ id: contactId }).first();
+  if (!contact) return;
+  const owner = ownerId ? await knex('staff_user').where({ id: ownerId, is_active: true }).first() : null;
+  await knex('contact').where({ id: contactId }).update({ owner_user_id: owner ? owner.id : null });
+  await audit.log(req, {
+    action: 'update',
+    table: 'crm.contact',
+    recordId: contactId,
+    userId: req && req.user ? req.user.id : null,
+    summary: owner ? `${automatic ? 'Automatically assigned' : 'Assigned'} ${contact.first_name} ${contact.last_name} to ${owner.first_name} ${owner.last_name}` : `Removed the owner of ${contact.first_name} ${contact.last_name}`,
+    changes: { owner_user_id: [contact.owner_user_id, owner ? owner.id : null] },
+  });
+  if (owner) await notifyOwner(owner, contact, inquiryId, automatic ? 'A new inquiry was assigned to you' : 'An inquiry was assigned to you');
+}
+
+async function notifyOwner(owner, contact, inquiryId, subject) {
+  const link = inquiryId ? `${config.appBaseUrl}/admin/inquiries/${inquiryId}` : `${config.appBaseUrl}/admin/contacts/${contact.id}`;
+  await email.send({
+    to: owner.email,
+    type: 'owner_notification',
+    contactId: contact.id,
+    inquiryId,
+    subject: `${subject}: ${contact.first_name} ${contact.last_name}`,
+    text: `Hello ${owner.first_name},\n\n${contact.first_name} ${contact.last_name} has sent SRCA an inquiry and you are the owner.\n\nOpen it here:\n${link}\n\nPlease reply within 5 business days.${email.SIGNATURE}`,
+  });
+  await knex('contact_note').insert({ contact_id: contact.id, author_user_id: null, body: `${owner.first_name} ${owner.last_name} was notified by email.` });
+}
+
+// The background steps after an inquiry is saved.
+async function afterCreate(inquiryId) {
+  const triage = await runTriage(inquiryId);
+  const inquiry = await loadInquiry(inquiryId);
+  if (!inquiry || inquiry.is_spam) return; // no auto-reply and no owner email for spam
+
+  await email.send({
+    to: inquiry.email,
+    type: 'auto_reply',
+    contactId: inquiry.contact_id,
+    inquiryId,
+    subject: 'We received your message',
+    text: `Dear ${inquiry.first_name},\n\nThank you for contacting Solomon Rise & Care Association. A member of our team will read your message and reply within 5 business days.\n\nYour message:\n${inquiry.message}${email.SIGNATURE}`,
+  });
+  await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: 'Auto-reply sent to submitter.' });
+
+  const contact = await knex('contact').where({ id: inquiry.contact_id }).first();
+  if (contact.owner_user_id) {
+    const owner = await knex('staff_user').where({ id: contact.owner_user_id, is_active: true }).first();
+    if (owner) await notifyOwner(owner, contact, inquiryId, 'New inquiry from one of your contacts');
+    return;
+  }
+  const candidates = (await ownerCandidates()).map((o) => o.id);
+  const suggested = triage && candidates.includes(triage.suggested_owner_user_id) ? triage.suggested_owner_user_id : null;
+  const fallback = candidates.includes(inquiry.default_owner_user_id) ? inquiry.default_owner_user_id : null;
+  const ownerId = suggested || fallback;
+  if (ownerId) await assignOwner(contact.id, ownerId, null, { inquiryId, automatic: true });
+}
+
+/**
+ * Business days (Monday to Friday, no holiday calendar) between a date and
+ * now, not counting the starting day. Overdue means more than 5.
+ */
+function businessDaysSince(date, now = new Date()) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  const end = new Date(now);
+  end.setHours(0, 0, 0, 0);
+  let days = 0;
+  for (d.setDate(d.getDate() + 1); d <= end; d.setDate(d.getDate() + 1)) {
+    if (d.getDay() !== 0 && d.getDay() !== 6) days += 1;
+  }
+  return days;
+}
+
+module.exports = { formOptions, validate, create, runTriage, assignOwner, ownerCandidates, loadInquiry, businessDaysSince, OVERDUE_AFTER_DAYS: 5 };

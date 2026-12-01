@@ -47,6 +47,9 @@ module.exports = {
     // TLS is on unless explicitly turned off (only a local Postgres needs that).
     ssl: process.env.DATABASE_SSL !== 'false',
     caPath: process.env.DATABASE_CA_PATH || null,
+    // Connections this app process may open. Keep it small on the Supabase
+    // session pooler, which allows only a few connections in total.
+    poolMax: Number(process.env.DB_POOL_MAX) || 10,
   },
   storage: {
     mode: oneOf('STORAGE_MODE', ['disk', 's3'], 'disk'),

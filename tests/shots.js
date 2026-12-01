@@ -11,7 +11,7 @@ const { startApp, launch, signIn, knex } = require('./helpers');
 async function main() {
   const [outDir, email, password, ...paths] = process.argv.slice(2);
   fs.mkdirSync(outDir, { recursive: true });
-  const { base, close } = await startApp(3101);
+  const { base, close } = await startApp(Number(process.env.SHOT_PORT) || 3101);
   const browser = await launch();
   try {
     for (const [label, viewport] of [['phone', { width: 390, height: 800 }], ['desktop', { width: 1440, height: 900 }]]) {

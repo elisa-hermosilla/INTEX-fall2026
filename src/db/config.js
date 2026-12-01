@@ -29,7 +29,7 @@ module.exports = {
   searchPath: ['core', 'field', 'crm', 'cms', 'uni', 'report', 'public'],
   // One small pool per app process. The Supabase session pooler has a low
   // connection limit, so keep max modest.
-  pool: { min: 0, max: 10 },
+  pool: { min: 0, max: config.db.poolMax },
   migrations: {
     directory: path.join(__dirname, 'migrations'),
     // Keep Knex's bookkeeping tables out of the app schemas.
