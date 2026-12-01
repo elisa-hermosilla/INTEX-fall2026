@@ -8,7 +8,7 @@ This policy explains what information Solomon Rise & Care Association collects t
 
 ## Who we are
 
-Solomon Rise & Care Association (SRCA) is a non-profit charitable association in the Solomon Islands, established in 2025. We work in education, basic human needs and job creation. [TBD: registered name, registration number and postal address]
+Solomon Rise & Care Association (SR&C) is a non-profit charitable association in the Solomon Islands, established in 2025. We work in education, basic human needs and job creation. [TBD: registered name, registration number and postal address]
 
 ## Information you give us
 
@@ -39,7 +39,7 @@ Every form asks you to agree to be contacted about your inquiry. We cannot accep
 
 ### Newsletter and updates
 
-We send donor updates only to people who tick the newsletter box. Every update has an unsubscribe link. One click removes you from the list. You can also ask us to remove you.
+We send donor newsletters only to people who tick the newsletter box. Every update has an unsubscribe link. One click removes you from the list. You can also ask us to remove you.
 
 ## Photos and stories of community members
 
@@ -47,12 +47,12 @@ Our field staff record photos and stories of the work in the Solomon Islands.
 
 - Before a photo or story of a person is used, a staff member reads them a statement that explains where it may appear and that they can say no. We record who agreed and when.
 - For a child, we ask a parent or guardian, and record the guardian's name.
-- A photo or story appears on this website only when every person in it has agreed and an SRCA reviewer has approved it.
-- **Anyone can withdraw their consent at any time** by telling SRCA staff or writing to us. When they do, every photo and story showing them is removed from this website straight away.
+- A photo or story appears on this website only when every person in it has agreed and an SR&C reviewer has approved it.
+- **Anyone can withdraw their consent at any time** by telling SR&C staff or writing to us. When they do, every photo and story showing them is removed from this website straight away.
 
 ## Staff accounts
 
-SRCA staff sign in to our internal tools with an email address and password, and a code sent by email. We record sign-ins, the type of browser used and the internet address, and we keep a log of changes staff make. We do this to keep the system secure.
+SR&C staff sign in to our internal tools with an email address and password, and a code sent by email. We record sign-ins, the type of browser used and the internet address, and we keep a log of changes staff make. We do this to keep the system secure.
 
 ## Cookies and storage on your device
 

@@ -11,7 +11,7 @@
   if (!box || !window.L || !latInput || !lngInput) return;
   box.hidden = false;
 
-  // Centre on the entry's position, or on the Solomon Islands if it has none.
+  // Center on the entry's position, or on the Solomon Islands if it has none.
   var lat = parseFloat(box.getAttribute('data-lat'));
   var lng = parseFloat(box.getAttribute('data-lng'));
   var hasPoint = isFinite(lat) && isFinite(lng);

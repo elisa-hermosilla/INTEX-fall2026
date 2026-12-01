@@ -1,5 +1,5 @@
 <%#
-  One donor update. A draft shows the editor; approved and sent updates are
+  One donor newsletter. A draft shows the editor; approved and sent updates are
   read-only. Locals: update (with figures and problems), previewHtml,
   recipientCount, figureKey(), formatValue(), periodLabel.
 %>
@@ -10,7 +10,7 @@
   const statusLabel = isDraft ? 'Draft' : update.status === 'approved' ? 'Approved' : 'Sent';
   const problems = update.problems;
 %>
-<p class="crumbs"><a href="/admin/updates">Donor updates</a> / <%= update.title %></p>
+<a class="back-link" href="/admin/updates"><%- icon('arrow-left', { size: 16 }) %> Back to newsletters</a>
 <div class="page-head">
   <div>
     <h1><%= update.title %></h1>
@@ -55,7 +55,7 @@
             <button class="button button-outline button-small" type="button" data-md="link">Link</button>
             <button class="button button-outline button-small" type="button" data-md="list">Bulleted list</button>
           </div>
-          <textarea id="body" name="body" rows="18" aria-describedby="body-hint"><%= update.body %></textarea>
+          <textarea id="body" name="body" data-rich-editor rows="18" aria-describedby="body-hint"><%= update.body %></textarea>
           <span class="hint" id="body-hint">Markdown. Write {{F1}}, {{F2}} and so on where a number belongs: the saved figure is put in for you. Do not type figures by hand.</span>
         </div>
         <div class="button-row">
@@ -91,7 +91,7 @@
               <tr>
                 <td><code>{{<%= figureKey(f) %>}}</code></td>
                 <td><%= f.label %><br><a class="small" href="/admin/updates/<%= update.id %>/figures/<%= f.id %>"><%= f.entry_count %> source entr<%= f.entry_count === 1 ? 'y' : 'ies' %></a></td>
-                <td class="num"><strong><%= formatValue(f) %></strong></td>
+                <td class="num"><%= formatValue(f) %></td>
               </tr>
             <% }) %>
           </tbody>
@@ -142,4 +142,5 @@
     <% } %>
   </div>
 </div>
+<%- include('../partials/editor-assets') %>
 <%- include('../partials/bottom') %>

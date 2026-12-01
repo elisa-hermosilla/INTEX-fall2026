@@ -1,7 +1,7 @@
 <%# Add or edit a contact. Locals: contact (null when adding), values, errors, statuses, owners, regions. %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
-<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / <a href="/admin/contacts">Contacts</a> / <%= contact ? 'Edit' : 'Add contact' %></p>
+<a class="back-link" href="<%= contact ? '/admin/contacts/' + contact.id : '/admin/contacts' %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
 <div class="page-head">
   <div>
     <h1><%= contact ? 'Edit contact' : 'Add contact' %></h1>
@@ -73,7 +73,7 @@
       <%- err('owner') %>
     </div>
   </div>
-  <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter ? 'checked' : '' %>> <span>This person asked to receive the SRCA newsletter and donor updates</span></label>
+  <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter ? 'checked' : '' %>> <span>This person asked to receive the SR&amp;C donor newsletter</span></label>
   <div class="button-row">
     <button class="button" type="submit"><%= contact ? 'Save changes' : 'Add contact' %></button>
     <a class="button button-outline" href="<%= contact ? `/admin/contacts/${contact.id}` : '/admin/contacts' %>">Cancel</a>

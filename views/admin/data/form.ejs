@@ -1,7 +1,7 @@
 <%#
   Generic add / edit form for one Manage data table, built from the table's
   config. Locals: cfg, row (null when adding), values, errors, options,
-  labels, archived.
+  labels, archived, home (where Back and Cancel lead).
 %>
 <%- include('../partials/top') %>
 <%
@@ -13,7 +13,7 @@
     return field.timestamp ? v.toISOString().slice(0, 10) : isoDate(v);
   };
 %>
-<p class="crumbs"><a href="/admin/data">Manage data</a> / <a href="/admin/data/<%= cfg.slug %>"><%= cfg.title %></a> / <%= row ? 'Edit' : 'Add' %></p>
+<a class="back-link" href="<%= home %>"><%- icon('arrow-left') %> Back</a>
 <div class="page-head">
   <h1><%= row ? cfg.describe(row) : 'Add ' + cfg.singular %></h1>
   <% if (archived) { %><span class="pill pill-closed"><%= cfg.archive === 'is_active' ? 'Deactivated' : 'Archived' %></span><% } %>
@@ -93,7 +93,7 @@
               <button type="button" class="button button-outline button-small" data-md="preview">Preview</button>
             </div>
           <% } %>
-          <textarea id="<%= id %>" name="<%= field.name %>" rows="<%= field.type === 'markdown' ? 8 : 4 %>" <% if (field.max) { %>maxlength="<%= field.max %>"<% } %> <% if (field.required) { %>required<% } %> <% if (described) { %>aria-describedby="<%= described %>"<% } %>><%= value || '' %></textarea>
+          <textarea id="<%= id %>" name="<%= field.name %>" <%= field.type === 'markdown' ? 'data-rich-editor' : '' %> rows="<%= field.type === 'markdown' ? 8 : 4 %>" <% if (field.max) { %>maxlength="<%= field.max %>"<% } %> <% if (field.required) { %>required<% } %> <% if (described) { %>aria-describedby="<%= described %>"<% } %>><%= value || '' %></textarea>
           <% if (field.type === 'markdown') { %><span class="hint">Markdown: **bold**, *italic*, [link text](https://address), and lines starting with "- " for a list.</span><% } %>
           <% if (field.hint) { %><span class="hint" id="<%= id %>-hint"><%= field.hint %></span><% } %>
           <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
@@ -120,7 +120,7 @@
 
     <div class="button-row">
       <button class="button" type="submit"><%= row ? 'Save changes' : 'Add ' + cfg.singular %></button>
-      <a class="button button-outline" href="/admin/data/<%= cfg.slug %>">Cancel</a>
+      <a class="button button-outline" href="<%= home %>">Cancel</a>
     </div>
   </form>
 
@@ -145,4 +145,5 @@
     </section>
   <% } %>
 </div>
+<%- include('../partials/editor-assets') %>
 <%- include('../partials/bottom') %>

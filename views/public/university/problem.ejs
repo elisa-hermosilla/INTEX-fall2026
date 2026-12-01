@@ -1,6 +1,6 @@
 <%# One open problem and its application form. Locals: problem, descriptionHtml, values, errors. %>
-<%- include('../../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/university.css'] }) %>
-<%- include('../../partials/public-header', { active: 'get-involved' }) %>
+<%- include('../../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
+<%- include('../../partials/public-header', { active: 'info' }) %>
 <%
   const errorKeys = Object.keys(errors);
   const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : '';
@@ -8,7 +8,7 @@
 %>
 <main id="main">
   <div class="container section">
-    <p class="breadcrumb"><a href="/get-involved">Get involved</a> / <a href="/get-involved#university-projects">University project board</a> / <%= problem.title %></p>
+    <p class="back-row"><a class="pill-link" href="/university-projects">&larr; University Projects</a></p>
     <p class="eyebrow">Open problem for a student team</p>
     <h1 class="page-title"><%= problem.title %></h1>
     <div class="split split-wide">
@@ -16,9 +16,9 @@
       <div class="card card-flat">
         <h2 class="visually-hidden">At a glance</h2>
         <dl class="stack">
-          <div><dt class="small muted">Pillar</dt><dd><a href="/pillars/<%= problem.pillar_slug %>"><%= problem.pillar_name %></a></dd></div>
-          <% if (problem.skills_needed) { %><div><dt class="small muted">Skills needed</dt><dd><strong><%= problem.skills_needed %></strong></dd></div><% } %>
-          <% if (problem.total_funding !== null) { %><div><dt class="small muted">Total funding available</dt><dd><strong><%= fmtMoney(problem.total_funding) %></strong></dd></div><% } %>
+          <div><dt class="small muted">Pillar</dt><dd><a class="pill-link" href="/pillars/<%= problem.pillar_slug %>"><%= problem.pillar_name %></a></dd></div>
+          <% if (problem.skills_needed) { %><div><dt class="small muted">Skills needed</dt><dd><%= problem.skills_needed %></dd></div><% } %>
+          <% if (problem.total_funding !== null) { %><div><dt class="small muted">Total funding available</dt><dd><%= fmtMoney(problem.total_funding) %></dd></div><% } %>
           <div><dt class="small muted">How funding works</dt><dd>Funding released at milestones, after a short progress report for each one.</dd></div>
           <% if (problem.posted_at) { %><div><dt class="small muted">Posted</dt><dd><%= fmtDate(problem.posted_at) %></dd></div><% } %>
         </dl>
@@ -28,12 +28,12 @@
   </div>
 
   <div class="band band-surface">
-    <div class="container">
+    <div class="container" data-reveal>
       <h2>How it works</h2>
       <ol>
         <li>Your team applies with the form below. One person is the team lead and our contact.</li>
-        <li>SRCA reviewers score every application against the same rubric: understanding of the problem, approach, team capability, handoff, and fit for low-cost phones and limited data.</li>
-        <li>If you are approved, we agree milestones with you and email the team lead a private link.</li>
+        <li>SR&amp;C reviewers score every application against the same rubric: understanding of the problem, approach, team capability, handoff, and fit for low-cost phones and limited data.</li>
+        <li>If you are approved, we agree on milestones with you and email the team lead a private link.</li>
         <li>After each milestone your team sends a short progress report through that link. Funds for the milestone are released once the report is accepted.</li>
       </ol>
     </div>
@@ -93,13 +93,13 @@
           <div class="field full <%= errors.proposal ? 'has-error' : '' %>">
             <label for="proposal">Your proposal <span class="req">(required)</span></label>
             <textarea id="proposal" name="proposal" rows="8" maxlength="8000" required <%- describe('proposal', 'proposal-hint') %>><%= values.proposal %></textarea>
-            <span class="hint" id="proposal-hint">What you would build or do, how you would test it with SRCA staff, your timeline, and what SRCA keeps when you finish.</span>
+            <span class="hint" id="proposal-hint">What you would build or do, how you would test it with SR&amp;C staff, your timeline, and what SR&amp;C keeps when you finish.</span>
             <%- err('proposal') %>
           </div>
         </div>
 
         <div class="field <%= errors.consent ? 'has-error' : '' %>">
-          <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" <%= values.consent ? 'checked' : '' %> required <%- errors.consent ? describe('consent', '') : '' %>> <span>I agree to be contacted by SRCA about this application. <span class="req">(required)</span></span></label>
+          <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" <%= values.consent ? 'checked' : '' %> required <%- errors.consent ? describe('consent', '') : '' %>> <span>I agree to be contacted by SR&amp;C about this application. <span class="req">(required)</span></span></label>
           <%- err('consent') %>
         </div>
 

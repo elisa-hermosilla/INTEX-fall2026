@@ -1,0 +1,126 @@
+/* Field Entries (list and full-page detail), Stories, and Photos & Consent.
+   Colors and spacing come from tokens.css. */
+
+/* ---------------------------------------------------------------- entry list */
+.entry-list {
+  padding: 0;
+}
+
+.entry-list-empty {
+  margin: 0;
+  padding: var(--space-4);
+}
+
+.entry-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* ---------------------------------------------------------------- entry page */
+.entry-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.entry-nav .back-link {
+  margin-bottom: 0;
+}
+
+.entry-steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Previous or Next when there is nowhere to go: visible, but clearly off. */
+.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* The detail page is a readable column, not the full width of a wide screen. */
+.entry-page {
+  max-width: 60rem;
+}
+
+.entry-page .alert .button {
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------------- stories */
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.story-actions form {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- photos & consent */
+.consent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.consent-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.consent-card img {
+  display: block;
+  width: 100%;
+  height: 11rem;
+  object-fit: cover;
+  background: var(--placeholder);
+}
+
+.consent-card .consent-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.consent-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.consent-card li {
+  padding: var(--space-1) 0;
+  font-size: 0.92rem;
+}
+
+.consent-card .consent-foot {
+  margin-top: auto;
+  font-size: 0.9rem;
+}
+
+.consent-card.is-blocked {
+  border-color: var(--danger);
+}
+
+/* Data values are normal weight (v0.2 shared look); only labels and titles carry emphasis. */
+.entry-page .kv-grid dd,
+.entry-page .bad {
+  font-weight: 400;
+}

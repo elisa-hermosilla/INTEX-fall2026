@@ -28,30 +28,37 @@ async function main() {
   try {
     await signIn(page, base, 'admin.demo@example.org', 'SrcaDemo-2026');
 
-    // --- 1. Publish an update to a page: Site management > edit > Publish (2 clicks).
+    // --- 1. Publish an update to a page: Site Management > the section > Publish (3 clicks).
+    //     The Publish button is in the "unsaved changes" bar that appears once something is edited.
     const block = () => knex('page_block as b').join('page as p', 'p.id', 'b.page_id').where({ 'p.slug': 'home', 'b.block_key': 'hero_headline' }).first('b.id', 'b.text_value');
     const original = (await block()).text_value;
     const updated = `${original} (handoff test)`;
+    const publish = '[data-unsaved-bar] button:has-text("Publish")';
     await page.goto(`${base}/admin`);
-    await click('.sidebar a:has-text("Site management")');
+    await click('.sidebar a:has-text("Site Management")'); // click 1
+    await click('.section-card:has-text("Top of the page")'); // click 2
     await page.fill('#f_hero_headline', updated);
-    await click('.page-head button:has-text("Publish")');
-    check('Publish a page update in 2 clicks from the dashboard', (await block()).text_value === updated);
+    await click(publish); // click 3
+    check('Publish a page update in 3 clicks from the dashboard', (await block()).text_value === updated);
     const home = await (await fetch(`${base}/`)).text();
     check('The public home page shows the published headline', home.includes('(handoff test)'));
     // Put the headline back the same way a staff member would.
     await page.goto(`${base}/admin/site`);
+    await click('.section-card:has-text("Top of the page")');
     await page.fill('#f_hero_headline', original);
-    await click('.page-head button:has-text("Publish")');
+    await click(publish);
     check('Headline restored', (await block()).text_value === original);
 
-    // --- 2. Approve a field entry: Field entries > Approve and publish (2 clicks).
+    // --- 2. Approve a field entry: Field Entries > open the first entry > Approve and publish (3 clicks).
+    //     Rows with a waiting change request open the request page instead, so pick a plain pending entry.
     await page.goto(`${base}/admin`);
-    await click('.sidebar a:has-text("Field entries")');
-    const entryId = await page.getAttribute('.item-list a[aria-current="true"]', 'data-entry-id');
+    await click('.sidebar a:has-text("Field Entries")');
+    const row = page.locator('a[data-entry-id]:not(:has-text("Change request")):not(:has-text("Conflict"))').first();
+    const entryId = await row.getAttribute('data-entry-id');
+    await Promise.all([page.waitForNavigation(), row.click()]);
     await click('button:has-text("Approve and publish")');
     const entry = await knex('field_entry as e').join('review_status as rs', 'rs.id', 'e.review_status_id').where('e.id', entryId).first('rs.code as status');
-    check('Approve a field entry in 2 clicks from the dashboard', entry.status === 'approved');
+    check('Approve a field entry in 3 clicks from the dashboard', entry.status === 'approved');
     // Return it to the queue so the demo still has it waiting.
     const pending = await knex('review_status').where({ code: 'pending' }).first('id');
     await knex('field_entry').where({ id: entryId }).update({ review_status_id: pending.id, reviewed_by: null, reviewed_at: null, review_note: null });

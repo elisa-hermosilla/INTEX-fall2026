@@ -2,11 +2,11 @@
 
 **DRAFT – team to review**
 
-December 1, 2026
+December 1, 2026. Updated for version 0.2.
 
 Check against the finished build before publishing.
 
-This guide is for a developer taking over the SRCA system. For day-to-day tasks see `docs/runbook.md`.
+This guide is for a developer taking over the SR&C system. For day-to-day tasks see `docs/runbook.md`.
 
 ## Architecture
 
@@ -15,7 +15,7 @@ One Node.js application serves three things:
 | Part | Address | Who uses it |
 | --- | --- | --- |
 | Public site | `/` | Donors, funders, partners |
-| Admin site | `/admin` | SRCA staff (admin, editor, viewer) |
+| Admin site | `/admin` | SR&C staff (admin, editor, viewer) |
 | Field app | `/app/` | Field staff, on phones, offline-first |
 
 - **Server:** Node.js 24, Express 5, server-rendered EJS templates, plain CSS, vanilla browser JavaScript. No front-end framework and no build step.
@@ -30,7 +30,7 @@ One Node.js application serves three things:
 | `core` | Staff accounts, roles, sign-ins, MFA codes, pillars, projects and businesses, photos, audit log, AI call log |
 | `field` | Field entries, people and consent, photo-person links, change requests |
 | `crm` | Contacts, organizations, inquiries, notes, status history, emails, AI triage and reply drafts |
-| `cms` | Pages and blocks, content versions, stories, board members, documents, donor updates |
+| `cms` | Pages and blocks, content versions, stories, board members, documents, donor newsletters (table `cms.donor_update`) |
 | `uni` | University open problems, applications, rubric scores, milestones, progress reports |
 | `report` | Read-only views that calculate every public number |
 
@@ -48,16 +48,19 @@ src/middleware/            session.js, security.js (headers, CSRF, rate limits),
 src/routes/auth.js         Sign-in, MFA, invites, sign-out
 src/routes/media.js        Serves photos and documents with consent checks
 src/routes/public/         Public pages and forms
-src/routes/admin/          Admin site, one file per area
+src/routes/admin/          Admin site, one file per area (crm, entries, stories, updates, projects,
+                           university, site, users, data, audit)
 src/routes/app/            Field app shell, service worker template, sync API
-src/services/              accounts, audit, entries, consent, images, inquiries, markdown, charts
+src/services/              accounts, audit, entries, consent, images, inquiries, markdown, charts,
+                           content (versions), donor-updates, university, site-contact
 src/storage/               File storage (disk or S3)
 src/email/                 Email (dev or SES)
 src/ai/                    AI features (mock or Claude)
 src/db/                    Knex config, migrations/, seed.js, seed-data/
-views/                     EJS templates; shared pieces in views/partials/
-public/                    Static files: css/, js/, brand/, app/ (field app)
-scripts/                   One-off scripts (placeholder brand files, AI accuracy)
+views/                     EJS templates; shared pieces in views/partials/ and views/admin/partials/
+public/                    Static files: css/, js/, brand/, app/ (field app),
+                           vendor/ (Leaflet map, Toast UI Editor)
+scripts/                   One-off scripts (placeholder brand files, photo import, AI accuracy test)
 tests/                     Playwright acceptance scripts
 docs/                      These documents
 ```
@@ -70,7 +73,7 @@ docs/                      These documents
 4. **Pending.** The entry is stored in `field.field_entry` with review status Pending. Photos are resized by `src/services/images.js` and saved through the storage module.
 5. **Review.** A reviewer approves, edits or rejects it in the admin site.
 6. **Report views.** `report.v_approved_entry` and the views built on it include approved entries only. `report.v_publishable_photo` and `report.v_public_story` also apply the consent rules.
-7. **Public pages.** Public routes read the report views directly, with no caching, and show an "as of" date.
+7. **Public pages.** Public routes read the report views directly, with no caching.
 
 An item leaves the phone's outbox only after the server confirms it. If the session has expired, the API answers 401, the phone keeps everything, and the app asks the worker to sign in.
 
@@ -80,7 +83,7 @@ All settings are environment variables read in `src/config.js`. `.env.example` l
 
 | Variable | Purpose |
 | --- | --- |
-| `PORT` | Port the app listens on. Default 3000. |
+| `PORT` | Port the app listens on. Default 3000. The app listens on every network interface (`0.0.0.0`) and prints its local network address at start, so a phone on the same Wi-Fi can open it. Offline mode, install, camera and GPS need HTTPS, so test those on the deployed site. |
 | `NODE_ENV` | `development` or `production`. Production turns on secure cookies, the HTTPS redirect and HSTS. |
 | `APP_BASE_URL` | Public address of the site, used in emailed links. |
 | `SESSION_SECRET` | Signs session cookies and hashes codes and tokens. Required in production. |
@@ -136,6 +139,11 @@ Middleware order is set in `src/app.js`.
 - `db/srandc_database.sql` is the baseline. `npm run db:setup` rebuilds from it and **wipes all data**. Development only.
 - Later schema changes are Knex migrations in `src/db/migrations/`. Run them with `npm run migrate`.
 - `npm run db:seed` rebuilds the demo data. It clears projects, entries, contacts, inquiries, stories and university data first. It keeps staff accounts, lookups and the audit log.
+- `npm run photos:import` copies the photos SR&C gave the team into file storage through the storage module, at three sizes each. iPhone HEIC files are converted to JPEG with the `heic-convert` package (a development dependency). Run it once per computer or bucket, before `db:seed`. The seed reads the manifest the import writes (`photos/srandc/manifest.json`) and creates the `core.photo` rows, alt text and consent records. Without the import, the seed uses placeholder pictures. Photos are never committed to Git.
+
+### What is real in the seed
+
+Mission, vision, core values, tagline, history, founder bios, legal status and contact details are SR&C's own, taken from its company profile and founders bio. Projects, businesses, field entries, numbers, stories and inquiries are invented. Board members and partners that are placeholders are marked `TODO(team)` in `src/db/seed.js`.
 
 ### Database changes since the ERD
 
@@ -166,20 +174,48 @@ Update the ERD and the database documentation with these.
 | `uni.application.report_token_hash` | Private progress-report links |
 | More values allowed in `crm.email_message.email_type` | `invite`, `account_ready`, `university` |
 
-Other forks may add migrations tonight. Check `src/db/migrations/` for the full list.
+**Migration `20261202000100_v02_changes.js`** (version 0.2)
+
+| Change | Why |
+| --- | --- |
+| New row `question` ("Ask a question") in `crm.inquiry_type` | The short message form on Contact and Get Involved |
+| View `report.v_triage_accuracy` dropped | The AI Accuracy page was removed. `crm.ai_triage` and override logging remain |
+| New `cms.page` rows `stories`, `documents`, `university-projects`, each with an `intro` block | Info was split into separate pages |
+| Titles changed for pages `get-involved`, `info` (now "Impact & Results") and `business-profiles` (now "Projects & Businesses") | The slugs are kept as identifiers so text and version history stay |
+| New blocks `tagline` (home) and `contact_phone_1`, `contact_phone_2`, `contact_address` (contact) | Real tagline and office contact details |
+
+Check `src/db/migrations/` for the full list.
 
 ## How to extend
 
 ### Add a public page
 
-1. Add a route in a file under `src/routes/public/`.
+1. Add a route in a file under `src/routes/public/` (`pages.js` for the main pages, `info.js` for the pages under Info).
 2. Add a template in `views/public/` that includes `partials/head`, `partials/public-header` and `partials/public-footer`.
 3. Use the tokens in `public/css/tokens.css`. Do not put hex colors in other stylesheets.
 4. Keep the first load under 1 MB.
 
-### Add a table to Manage data
+Shared public pieces:
 
-Add one entry to the config file `src/admin/data-tables.js` with its columns, labels, field types, required fields and dropdowns. No new screens are needed.
+- `.pill-link` is the small rounded chip for links to other pages. Links inside body paragraphs stay ordinary underlined links.
+- `data-reveal` on an element fades it in when it scrolls into view. `data-reveal-group` on a container reveals its children one at a time (`public/js/reveal.js`). Content is visible without JavaScript and motion is off for people who ask for reduced motion.
+- A link with `data-inquiry-open="<inquiry type code>"` opens the inquiry pop-up with that type chosen. Its `href` is the full-page form, `/get-involved/form?type=<code>`, which is what works without JavaScript.
+
+### Add an admin list page
+
+Include `views/admin/partials/list-head.ejs` for the tabs with counts, the search box, the Filters pop-up and Clear filters. Its header comment lists the values to pass. `public/js/admin-list.js` applies filters at once and loads more rows on scroll for a link marked `data-load-more`. Use `<a class="back-link">` instead of breadcrumbs.
+
+### Add a long text field with the visual editor
+
+Put `data-rich-editor` on the `<textarea>` and include `views/admin/partials/editor-assets.ejs` on the page. `public/js/admin-editor.js` turns it into a Word-style editor (Toast UI Editor, vendored in `public/vendor/toastui/`, loaded only on admin editing pages). The value still saves as Markdown, and the server renders Markdown with raw HTML off (`src/services/markdown.js`). Without JavaScript the plain textarea is used.
+
+### Change what Site Management can edit
+
+Each page's sections are listed in `PAGE_SECTIONS` in `src/routes/admin/site.js`, the fields are defined in `src/admin/content-form.js`, and content is saved through `src/services/content.js`, which keeps versions in `cms.content_version` per page. The full-screen preview renders `views/admin/site/_preview-section.ejs`, which mirrors the public markup: if a public layout changes, change its twin there too.
+
+### Add a table to Manage Data
+
+Add one entry to the config file `src/admin/data-tables.js` with its columns, labels, field types, required fields and dropdowns. No new screens are needed. Projects and businesses have their own page (`src/routes/admin/projects.js`) but reuse this config for their add and edit forms.
 
 ### Add a migration
 
@@ -198,6 +234,9 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 | Command | What it does |
 | --- | --- |
 | `npm run test:field-sync` | Records 10 entries with photos offline in Chrome, reconnects, and checks nothing is lost or duplicated. |
+| `node tests/edit-conflict.test.js` | A change request made offline that conflicts with a reviewer's edit. |
+| `node tests/handoff.test.js` | Publish a page update, approve a field entry and export the CRM, each within three clicks of the dashboard. |
+| `node tests/page-weight.js` | First-load size of the field app and every public page against the 1 MB budget. |
 | `node tests/shots.js <dir> <email> <password> <paths>` | Screenshots pages at phone and desktop widths. |
 | `npm run ai:accuracy` | Runs AI triage on the sample inquiries and reports accuracy. |
 
@@ -205,4 +244,4 @@ In `EMAIL_MODE=dev` the sign-in code is printed to the server console and saved 
 
 ## Known limits
 
-See `docs/BUILD-REPORT.md` for what is finished, what is not, and every `TODO:` left in the code.
+See `docs/BUILD-REPORT.md` (first draft) and `docs/BUILD-REPORT-v0.2.md` (version 0.2) for what is finished, what is not, and every `TODO:` left in the code.

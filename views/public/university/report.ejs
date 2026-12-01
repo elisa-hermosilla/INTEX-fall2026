@@ -3,8 +3,8 @@
   Locals: application, milestones, next (milestone a report can be sent for),
   values, errors, sent, token.
 %>
-<%- include('../../partials/head', { title: title, noindex: true, styles: ['/css/public.css', '/css/university.css'] }) %>
-<%- include('../../partials/public-header', { active: 'get-involved' }) %>
+<%- include('../../partials/head', { title: title, noindex: true, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
+<%- include('../../partials/public-header', { active: 'info' }) %>
 <%
   const errorKeys = Object.keys(errors);
   const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : '';
@@ -18,12 +18,12 @@
   <p class="lead"><%= application.problem_title %>. Funds for each milestone are released after its progress report is accepted.</p>
 
   <% if (sent) { %>
-    <div class="alert alert-success" role="status">Thank you. Your report was received. SRCA staff will review it and release the milestone's funds once it is accepted.</div>
+    <div class="alert alert-success" role="status">Thank you. Your report was received. SR&amp;C staff will review it and release the milestone's funds once it is accepted.</div>
   <% } %>
 
   <h2>Milestones</h2>
   <% if (milestones.length === 0) { %>
-    <p class="muted">SRCA has not added your milestones yet. We will email the team lead when they are agreed.</p>
+    <p class="muted">SR&amp;C has not added your milestones yet. We will email the team lead when they are agreed.</p>
   <% } %>
   <div class="table-wrap" role="region" aria-label="Milestones" tabindex="0">
     <table>
@@ -31,7 +31,7 @@
       <tbody>
         <% milestones.forEach(function (m) { %>
           <tr>
-            <td><strong><%= m.title %></strong></td>
+            <td><%= m.title %></td>
             <td class="nowrap"><%= m.due_date ? fmtDate(m.due_date) : 'To be agreed' %></td>
             <td class="num"><%= fmtMoney(m.amount) %></td>
             <td>
@@ -62,7 +62,7 @@
       <div class="field <%= errors.summary ? 'has-error' : '' %>">
         <label for="summary">What did the team complete? <span class="req">(required)</span></label>
         <textarea id="summary" name="summary" rows="7" maxlength="8000" required aria-describedby="summary-hint<%= errors.summary ? ' summary-error' : '' %>"><%= values.summary %></textarea>
-        <span class="hint" id="summary-hint">What is done, what you tested with SRCA staff, and anything blocking the next milestone.</span>
+        <span class="hint" id="summary-hint">What is done, what you tested with SR&amp;C staff, and anything blocking the next milestone.</span>
         <%- err('summary') %>
       </div>
       <div class="field <%= errors.file ? 'has-error' : '' %>">
@@ -71,7 +71,7 @@
         <%- err('file') %>
       </div>
       <div class="field <%= errors.consent ? 'has-error' : '' %>">
-        <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" required <%- errors.consent ? 'aria-describedby="consent-error"' : '' %>> <span>Our team agrees to share this report with SRCA, and it contains no personal information about community members. <span class="req">(required)</span></span></label>
+        <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" required <%- errors.consent ? 'aria-describedby="consent-error"' : '' %>> <span>Our team agrees to share this report with SR&amp;C, and it contains no personal information about community members. <span class="req">(required)</span></span></label>
         <%- err('consent') %>
       </div>
       <button class="button" type="submit">Send progress report</button>
@@ -79,9 +79,9 @@
   <% } else if (next && next.hasWaitingReport) { %>
     <div class="alert alert-info" role="status">Your report for &ldquo;<%= next.title %>&rdquo; is waiting for review. You can send the next one after its funds are released.</div>
   <% } else if (next && next.hasAcceptedReport) { %>
-    <div class="alert alert-info" role="status">Your report for &ldquo;<%= next.title %>&rdquo; was accepted. SRCA will release the funds shortly.</div>
+    <div class="alert alert-info" role="status">Your report for &ldquo;<%= next.title %>&rdquo; was accepted. SR&amp;C will release the funds shortly.</div>
   <% } else if (milestones.length) { %>
-    <div class="alert alert-success" role="status">Every milestone's funds have been released. Thank you for your work with SRCA.</div>
+    <div class="alert alert-success" role="status">Every milestone's funds have been released. Thank you for your work with SR&amp;C.</div>
   <% } %>
   <p class="small muted">Keep this page's link private and share it only with your team. <a href="/privacy">Privacy policy</a></p>
 </main>

@@ -1,4 +1,4 @@
-<%# Contact: a named person (editable site content) and a quick message form that creates an inquiry. %>
+<%# Contact: the office contact details (editable site content) and a quick message form that creates an "Ask a question" inquiry. %>
 <%
   const has = (name) => Boolean(errors[name]);
   const errorText = (name) => has(name) ? `<span class="field-error" id="err-${name}">${escapeHtml(errors[name])}</span>` : '';
@@ -9,7 +9,7 @@
   const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail);
 %>
 <%- include('../partials/head', { title: (errorKeys.length ? 'Error: ' : '') + title, description: description, styles: ['/css/public.css'] }) %>
-<%- include('../partials/public-header') %>
+<%- include('../partials/public-header', { active: 'contact' }) %>
 <main id="main">
   <section class="band band-intro">
     <div class="container">
@@ -20,20 +20,29 @@
 
   <section class="band band-flush">
     <div class="container split split-contact">
-      <div class="card">
-        <%- include('partials/photo', { photo: page.contact_name.photo || page.contact_photo.photo, cls: 'avatar', sizes: '88px' }) %>
+      <%# No named contact person yet (v0.2), so the card shows the office. All of it is editable in Site Management. %>
+      <div class="card card-static">
         <h2 class="h2-small"><%= page.contact_name.text %></h2>
-        <p><%= page.contact_role.text %></p>
-        <p class="meta">
-          <%- icon('mail', { size: 18 }) %>
-          <% if (looksLikeEmail) { %><a href="mailto:<%= contactEmail %>"><strong><%= contactEmail %></strong></a><% } else { %><strong><%= contactEmail %></strong><% } %>
-        </p>
+        <% if (page.contact_role.text) { %><p><%= page.contact_role.text %></p><% } %>
+        <address class="contact-details">
+          <p class="meta">
+            <%- icon('mail', { size: 18 }) %>
+            <% if (looksLikeEmail) { %><a href="mailto:<%= contactEmail %>"><%= contactEmail %></a><% } else { %><span><%= contactEmail %></span><% } %>
+          </p>
+          <% [page.contact_phone_1.text, page.contact_phone_2.text].filter(Boolean).forEach(function (phone) { %>
+            <p class="meta"><%- icon('phone', { size: 18 }) %> <a href="tel:<%= phone.replace(/[^0-9+]/g, '') %>"><%= phone %></a></p>
+          <% }) %>
+          <% if (page.contact_address.text) { %>
+            <p class="meta"><%- icon('map-pin', { size: 18 }) %> <span><%= page.contact_address.text %></span></p>
+          <% } %>
+        </address>
         <p class="meta"><%- icon('clock', { size: 18 }) %> We reply within 5 business days.</p>
         <hr>
-        <p>Giving, partnering or bringing a university team? The <a href="/get-involved"><strong>Get involved</strong></a> form routes you to the right person faster.</p>
+        <p>Giving, partnering or bringing a university team?</p>
+        <p><a class="pill-link" href="/get-involved">See the ways to Get Involved</a></p>
       </div>
 
-      <div class="card">
+      <div class="card card-static">
         <h2 class="h2-small" id="quick-title">Send a quick message</h2>
         <% if (errorKeys.length) { %>
           <div class="error-summary" role="alert">
@@ -43,8 +52,8 @@
         <% } %>
         <form method="post" action="/contact" novalidate aria-labelledby="quick-title">
           <div class="hp-field" aria-hidden="true">
-            <label for="website">Leave this field empty</label>
-            <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+            <label for="contact-website">Leave this field empty</label>
+            <input type="text" id="contact-website" name="website" tabindex="-1" autocomplete="off">
           </div>
           <div class="form-grid">
             <div class="field <%= has('name') ? 'has-error' : '' %>">
@@ -64,7 +73,7 @@
             <%- errorText('message') %>
           </div>
           <div class="field <%= has('consent') ? 'has-error' : '' %>">
-            <label class="check"><input type="checkbox" id="contact-consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- describe('consent') %>> <span>I agree to be contacted by SRCA about this message. <%- req %></span></label>
+            <label class="check"><input type="checkbox" id="contact-consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- describe('consent') %>> <span>I agree to be contacted by SR&amp;C about this message. <%- req %></span></label>
             <%- errorText('consent') %>
           </div>
           <div class="button-row">

@@ -93,7 +93,7 @@ app.use((req, res) => {
   });
 });
 
-// Express recognises an error handler by its four arguments.
+// Express recognizes an error handler by its four arguments.
 // Details go to the server log; the visitor gets a plain message.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {

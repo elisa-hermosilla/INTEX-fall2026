@@ -1,85 +1,93 @@
-<%# Get involved: three paths, the university project board and the inquiry form, on one page. %>
+<%#
+  Get Involved (v0.2): the three paths and other ways to help. Every button
+  is an ordinary link to the inquiry form with the type already chosen; with
+  JavaScript the same form opens in a pop-up (data-inquiry-open). The
+  university project board moved to its own page (/university-projects).
+%>
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
 <%- include('../partials/public-header', { active: 'get-involved' }) %>
 <main id="main">
   <section class="band band-intro">
     <div class="container">
-      <h1 class="page-title">Get involved</h1>
+      <h1 class="page-title">Get Involved</h1>
       <p class="lead"><%= page.intro.text %></p>
     </div>
   </section>
 
+  <%# Pills that stay under the top bar while the page scrolls. %>
   <nav class="section-links" aria-label="Sections on this page">
     <div class="container">
       <ul>
-        <li><a href="#paths">Ways to help</a></li>
-        <li><a href="#university-projects">University projects</a></li>
-        <li><a href="#inquiry-form">Inquiry form</a></li>
+        <li><a href="#paths">Three paths</a></li>
+        <li><a href="#more-ways">More ways to help</a></li>
+        <li><a href="#what-happens-next">What happens next</a></li>
       </ul>
     </div>
   </nav>
 
   <section class="band" id="paths" aria-labelledby="paths-title">
     <div class="container">
-      <h2 id="paths-title">Ways to help</h2>
-      <%# Each button reloads this page with the inquiry type chosen, so the
-          form below is pre-filled even with JavaScript turned off. %>
-      <div class="grid grid-3">
-        <article class="card" id="donors">
+      <h2 id="paths-title">Three paths</h2>
+      <div class="grid grid-3" data-reveal-group>
+        <article class="card card-pinned" id="donors">
           <span class="icon-tile"><%- icon('users', { size: 24 }) %></span>
           <h3 class="card-title">Donors</h3>
           <p>Give once or regularly and follow the results your gift supports.</p>
-          <p><a class="button button-cta" href="/get-involved?type=donor#inquiry-form">Donate</a></p>
-          <p class="small muted">We do not take payments on this site. Tell us what you would like to give and a named person will reply with how.</p>
+          <p class="small muted">We do not take payments on this site. Tell us what you would like to give and someone from our office will reply with how.</p>
+          <p class="card-foot card-foot-start"><a class="button button-cta" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a></p>
         </article>
-        <article class="card" id="universities">
+        <article class="card card-pinned" id="universities">
           <span class="icon-tile"><%- icon('graduation-cap', { size: 24 }) %></span>
           <h3 class="card-title">Universities</h3>
-          <p>Bring a student team to an open problem on the university project board.</p>
-          <p><a class="button" href="#university-projects">See open projects</a></p>
-          <p class="small"><a href="/get-involved?type=university#inquiry-form">Or send a university inquiry</a></p>
+          <p>Bring a student team to an open problem from one of our projects or businesses.</p>
+          <p class="small"><a class="pill-link" href="/get-involved/form?type=university" data-inquiry-open="university">Or send a university inquiry</a></p>
+          <p class="card-foot card-foot-start"><a class="button button-cta" href="/university-projects">See Open Projects</a></p>
         </article>
-        <article class="card" id="businesses">
+        <article class="card card-pinned" id="businesses">
           <span class="icon-tile"><%- icon('briefcase', { size: 24 }) %></span>
           <h3 class="card-title">Businesses and NGOs</h3>
           <p>Offer mentoring, expertise, in-kind support, or a partnership idea.</p>
-          <p><a class="button" href="/get-involved?type=business#inquiry-form">Propose a partnership</a></p>
+          <p class="card-foot card-foot-start"><a class="button button-cta" href="/get-involved/form?type=business" data-inquiry-open="business">Propose a Partnership</a></p>
         </article>
       </div>
     </div>
   </section>
 
-  <section class="band band-surface" id="university-projects" aria-labelledby="uni-title">
+  <section class="band band-surface" id="more-ways" aria-labelledby="more-title">
     <div class="container">
-      <div class="section-head">
-        <div>
-          <h2 id="uni-title">University project board</h2>
-          <p>Open problems for student teams. Teams apply, reviewers score each application against a rubric, and approved teams report progress at each funded milestone.</p>
-        </div>
-      </div>
-      <% if (problems.length === 0) { %>
-        <p class="muted">There are no open problems right now. <a href="/get-involved?type=university#inquiry-form">Send a university inquiry</a> and we will tell you when one opens.</p>
-      <% } %>
-      <div class="grid grid-3">
-        <% problems.forEach(function (p) { %>
-          <article class="card card-flat">
-            <div class="row row-between">
-              <h3><%= p.title %></h3>
-              <span class="pill pill-new">Open</span>
-            </div>
-            <p class="small muted">
-              <%= p.pillar_name %><% if (p.skills_needed) { %> &middot; <%= p.skills_needed %><% } %> &middot; Funding released at milestones
-            </p>
-            <p><a href="/university-projects/<%= p.id %>">Apply with your team<span class="visually-hidden">: <%= p.title %></span></a></p>
-          </article>
-        <% }) %>
+      <h2 id="more-title">More ways to help</h2>
+      <div class="grid grid-3" data-reveal-group>
+        <article class="card card-flat card-pinned">
+          <h3>Ask a Question</h3>
+          <p>Not sure where you fit, or just want to know more? Send us a short message.</p>
+          <p class="card-foot card-foot-start"><a class="button" href="/get-involved/form?type=question" data-inquiry-open="question">Ask a Question</a></p>
+        </article>
+        <article class="card card-flat card-pinned">
+          <h3>Volunteer or mentor</h3>
+          <p>Share your time or skills with students, families or the people our businesses employ.</p>
+          <p class="card-foot card-foot-start"><a class="button" href="/get-involved/form?type=volunteer_mentor" data-inquiry-open="volunteer_mentor">Offer Your Time</a></p>
+        </article>
+        <article class="card card-flat card-pinned">
+          <h3>Foundations and grant makers</h3>
+          <p>Tell us about your funding priorities and we will send what you need to decide.</p>
+          <p class="card-foot card-foot-start"><a class="button" href="/get-involved/form?type=funder" data-inquiry-open="funder">Start a Conversation</a></p>
+        </article>
       </div>
     </div>
   </section>
 
-  <section class="band" id="inquiry-form">
+  <section class="band" id="what-happens-next" aria-labelledby="next-title">
     <div class="container">
-      <%- include('partials/inquiry-form', { options: options, values: values, errors: errors, sourcePage: sourcePage, headingTag: 'h2' }) %>
+      <h2 class="h2-small" id="next-title">What happens next</h2>
+      <ol class="next-steps">
+        <li>You get an email confirming we received your inquiry.</li>
+        <li>Someone from the SR&amp;C office reads it.</li>
+        <li>We reply within 5 business days.</li>
+      </ol>
+      <p class="pill-row">
+        <a class="pill-link" href="/impact">See our results</a>
+        <a class="pill-link" href="/contact">Contact the office</a>
+      </p>
     </div>
   </section>
 </main>

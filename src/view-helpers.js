@@ -4,6 +4,8 @@
 // Inline SVG icons: one request-free, tiny set drawn in the current text
 // color. Paths are simple 24x24 line drawings.
 const ICONS = {
+  filter: '<path d="M4 5h16l-6 7.500V19l-4-2v-4.500z"/>',
+  'arrow-left': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   'graduation-cap': '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/>',
   droplet: '<path d="M12 3s6 6.2 6 11a6 6 0 0 1-12 0c0-4.8 6-11 6-11z"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
@@ -14,6 +16,7 @@ const ICONS = {
   shield: '<path d="M12 3l8 3v6c0 4.500-3.200 8-8 9-4.800-1-8-4.500-8-9V6z"/>',
   check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  phone: '<path d="M6.500 3h3l1.500 4.500-2 1.500a12 12 0 0 0 6 6l1.500-2 4.500 1.500v3a2 2 0 0 1-2 2C10.500 19.500 4.500 13.500 4.500 5a2 2 0 0 1 2-2z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   pencil: '<path d="M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19z"/>',
   users: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.500-3.500 3-5.500 6.500-5.500s6 2 6.500 5.500"/><path d="M16 4.800a3.500 3.500 0 0 1 0 6.400M18.500 14.800c1.700.800 2.700 2.500 3 5.200"/>',

@@ -70,7 +70,7 @@ router.post('/university-projects/report/:token', publicFormLimit, receiveFile, 
   else if (next.hasWaitingReport) errors.summary = 'A report for this milestone is already waiting for review.';
   else if (next.hasAcceptedReport) errors.summary = 'The report for this milestone was already accepted.';
   if (!errors.summary && values.summary.length < 30) errors.summary = 'Describe your progress in at least a few sentences.';
-  if (req.body.consent !== 'yes') errors.consent = 'Tick the box to confirm you may share this report with SRCA.';
+  if (req.body.consent !== 'yes') errors.consent = 'Tick the box to confirm you may share this report with SR&C.';
   if (req.uploadError) errors.file = req.uploadError;
   // Check the file really is a PDF by its first bytes, not just its name.
   else if (req.file && !(req.file.mimetype === 'application/pdf' && req.file.buffer.subarray(0, 5).toString('latin1') === '%PDF-')) errors.file = 'The file must be a PDF.';

@@ -5,9 +5,9 @@
   const here = `/admin/contacts/${contact.id}`;
   const canEdit = user.can.can_edit_crm;
   const erased = Boolean(contact.erased_at);
-  const emailLabels = { auto_reply: 'Auto-reply', owner_notification: 'Owner notification', staff_reply: 'Staff reply', donor_update: 'Donor update', university: 'University board', other: 'Other' };
+  const emailLabels = { auto_reply: 'Auto-reply', owner_notification: 'Owner notification', staff_reply: 'Staff reply', donor_update: 'Donor newsletter', university: 'University board', other: 'Other' };
 %>
-<p class="crumbs"><a href="/admin/inquiries">Inquiries</a> / <a href="/admin/contacts">Contacts</a> / <%= name %></p>
+<a class="back-link" href="/admin/contacts"><%- icon('arrow-left', { size: 16 }) %> Back to contacts</a>
 <div class="page-head">
   <div>
     <h1><%= name %></h1>
@@ -58,7 +58,7 @@
       <ul class="item-list">
         <% emails.forEach(function (m) { %>
           <li class="email-row">
-            <strong><%= m.subject %></strong><br>
+            <%= m.subject %><br>
             <span class="small muted"><%= emailLabels[m.email_type] || m.email_type %> &middot; <%= fmtDateTime(m.created_at) %> &middot; <%= m.status %></span>
           </li>
         <% }) %>
@@ -132,7 +132,7 @@
       <% } %>
       <ul class="plain-list">
         <% additional.forEach(function (a) { %>
-          <li><a href="/admin/contacts/<%= a.id %>"><strong><%= a.first_name %> <%= a.last_name %></strong></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
+          <li><a href="/admin/contacts/<%= a.id %>"><%= a.first_name %> <%= a.last_name %></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
         <% }) %>
       </ul>
       <% if (canEdit && contact.organization) { %>

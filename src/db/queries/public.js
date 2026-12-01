@@ -76,7 +76,7 @@ function projects({ pillarId = null } = {}) {
     );
 }
 
-/** SRCA businesses with their latest approved metrics. */
+/** SR&C businesses with their latest approved metrics. */
 function businesses() {
   return knex('project as p')
     .join('project_type as t', 't.id', 'p.project_type_id')
@@ -159,14 +159,19 @@ function openProblems() {
     .where('s.code', 'open')
     .whereNull('o.archived_at')
     .orderBy('o.posted_at', 'desc')
-    .select('o.id', 'o.title', 'o.skills_needed', 'o.total_funding', 'pl.name as pillar_name');
+    .select('o.id', 'o.title', 'o.skills_needed', 'o.total_funding', 'o.posted_at', 'o.description', 'pl.name as pillar_name', 'pl.slug as pillar_slug');
+}
+
+/** The rubric reviewers score applications against (shown on the University Projects page). */
+function rubricCriteria() {
+  return knex('rubric_criterion').where({ is_active: true }).orderBy('sort_order').select('name', 'description', 'max_points');
 }
 
 /** Numbers behind the three Key results charts, plus the latest approval date. */
 async function keyResults() {
   const [quarters, employed, byPillar, asOf] = await Promise.all([
     knex('v_people_served_by_quarter').orderBy('quarter_start'),
-    // People employed across all SRCA businesses, month by month.
+    // People employed across all SR&C businesses, month by month.
     knex('v_business_monthly_revenue').select('month').sum('employees as employees').groupBy('month').orderBy('month'),
     knex('v_entries_by_pillar').orderBy('pillar_id'),
     knex('v_approved_entry').max('reviewed_at as at').first(),
@@ -176,5 +181,5 @@ async function keyResults() {
 
 module.exports = {
   pageBlocks, headline, pillars, pillarResults, pillarGoals, projects, businesses, businessBySlug, businessMonthly, allBusinessMonthly,
-  stories, story, boardMembers, partners, documents, openProblems, keyResults,
+  stories, story, boardMembers, partners, documents, openProblems, rubricCriteria, keyResults,
 };

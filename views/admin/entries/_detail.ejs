@@ -1,6 +1,7 @@
 <%#
-  The review screen for one entry. Used inside the queue (index.ejs) and on
-  its own page (show.ejs). Locals: entry, returnTo (where forms come back to).
+  The review screen for one entry, shown on its full page (show.ejs).
+  Locals: entry, returnTo (where forms come back to), afterUrl (where to go
+  after approving or rejecting: the next entry in the list), editUrl.
 %>
 <%
   const canReview = user.can.can_review_entries;
@@ -43,7 +44,7 @@
     <p class="small muted"><%= entry.status === 'rejected' ? 'Rejected' : 'Reviewed' %> by <%= entry.reviewed_by_name %> on <%= fmtDateTime(entry.reviewed_at) %>.<% if (entry.review_note) { %> Note to worker: &ldquo;<%= entry.review_note %>&rdquo;<% } %></p>
   <% } %>
   <% entry.openRequests.forEach(function (r) { %>
-    <p class="alert alert-<%= r.status === 'conflict' ? 'error' : 'warning' %>"><%- icon('flag') %> <span>The worker asked to change this entry<%= r.status === 'conflict' ? ', and it conflicts with a later edit' : '' %>. <a href="/admin/edit-requests/<%= r.id %>">Open the change request</a></span></p>
+    <p class="alert alert-<%= r.status === 'conflict' ? 'error' : 'warning' %>"><%- icon('flag') %> <span>The worker asked to change this entry<%= r.status === 'conflict' ? ', and it conflicts with a later edit' : '' %>.</span> <a class="button button-outline button-small" href="/admin/edit-requests/<%= r.id %>">Review the change request</a></p>
   <% }) %>
 </section>
 
@@ -86,7 +87,7 @@
         <figure class="<%= photo.is_hidden ? 'is-hidden-photo' : '' %>">
           <img class="photo" src="/media/<%= photo.id %>/400" alt="<%= photo.alt_text || `Photo ${i + 1} from this entry` %>" width="400" height="300" loading="lazy">
           <figcaption>
-            <strong>Photo <%= i + 1 %></strong>
+            Photo <%= i + 1 %>
             <% if (photo.is_hidden) { %><span class="pill pill-closed">Hidden</span><% } %><br>
             <% if (photo.people.length === 0) { %>
               <span class="ok"><%- icon('check', { size: 16 }) %> No identifiable people</span>
@@ -121,7 +122,7 @@
       <% entry.people.forEach(function (p) { %>
         <li class="row row-between" style="padding: var(--space-3) 0">
           <div>
-            <strong><%= p.full_name %></strong><% if (p.is_child) { %> <span class="pill pill-pending">Child</span><% } %><br>
+            <%= p.full_name %><% if (p.is_child) { %> <span class="pill pill-pending">Child</span><% } %><br>
             <span class="small <%= p.consent.ok ? 'ok' : 'bad' %>"><%= p.consent.label %><% if (p.consent_given_at && !p.withdrawn_at) { %>, <%= fmtDate(p.consent_given_at) %><% } %><% if (p.withdrawn_at) { %> on <%= fmtDate(p.withdrawn_at) %><% } %></span>
           </div>
           <% if (canReview && !p.withdrawn_at && p.consent_given_at) { %>
@@ -138,6 +139,23 @@
   <% } %>
 </section>
 
+<% const pastRequests = entry.requests.filter((r) => !['pending', 'conflict'].includes(r.status)); %>
+<% if (pastRequests.length) { %>
+  <section class="card">
+    <h2>Earlier change requests</h2>
+    <ul class="item-list">
+      <% pastRequests.forEach(function (r) { %>
+        <li>
+          <a class="item" href="/admin/edit-requests/<%= r.id %>">
+            <span class="item-title"><span><%= r.requested_by_name %>, <%= fmtDate(r.requested_at) %></span><span class="pill <%= pillClass(r.status) %>"><%= r.status_label %></span></span>
+            <% if (r.reason) { %><span class="small muted"><%= r.reason %></span><% } %>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+<% } %>
+
 <% if (canReview) { %>
   <section class="card">
     <h2>Decision</h2>
@@ -146,6 +164,7 @@
     <% } %>
     <form method="post" action="/admin/entries/<%= entry.id %>/approve" data-once>
       <%- formStart %>
+      <% if (locals.afterUrl) { %><input type="hidden" name="after" value="<%= afterUrl %>"><% } %>
       <div class="field">
         <label for="review_note">Note to field staff <span class="opt">(optional when approving, required when rejecting)</span></label>
         <input type="text" id="review_note" name="review_note" maxlength="2000" value="<%= entry.status === 'pending' ? '' : entry.review_note || '' %>">
@@ -153,7 +172,7 @@
       <div class="button-row">
         <button class="button" type="submit" <%= hasConflict ? 'disabled' : '' %>><%- icon('check') %> Approve and publish</button>
         <button class="button button-danger" type="submit" formaction="/admin/entries/<%= entry.id %>/reject"><%- icon('x') %> Reject</button>
-        <a class="button button-outline" href="/admin/entries/<%= entry.id %>/edit"><%- icon('pencil') %> Edit entry</a>
+        <a class="button button-outline" href="<%= locals.editUrl || '/admin/entries/' + entry.id + '/edit' %>"><%- icon('pencil') %> Edit entry</a>
       </div>
       <p class="hint">Approved entries feed the public results, pillar pages and impact map.</p>
     </form>

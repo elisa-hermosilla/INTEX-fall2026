@@ -58,7 +58,7 @@ router.post('/sign-in', signInLimit, async (req, res) => {
   const { kind } = destination(user, next);
   if (await accounts.isLocked(user.id)) {
     await accounts.logFailure(req, user.id, 'locked', kind);
-    return fail('This account is locked for 15 minutes after 5 failed attempts. Try again later or ask an SRCA admin.', 429);
+    return fail('This account is locked for 15 minutes after 5 failed attempts. Try again later or ask an SR&C admin.', 429);
   }
   if (!(await accounts.checkPassword(password, user.password_hash))) {
     await accounts.logFailure(req, user.id, 'bad_password', kind);
@@ -147,9 +147,9 @@ router.post('/change-password', async (req, res) => {
 router.get('/invite/:token', async (req, res) => {
   const invite = await accounts.findInvite(req.params.token);
   if (!invite) {
-    return res.status(410).render('error', { title: 'Link expired', heading: 'This link has expired', message: 'Invite links work once and last 72 hours. Ask an SRCA admin to send you a new one.' });
+    return res.status(410).render('error', { title: 'Link expired', heading: 'This link has expired', message: 'Invite links work once and last 72 hours. Ask an SR&C admin to send you a new one.' });
   }
-  return page(res, 'set-password', { heading: 'Set your password', intro: 'Choose a password for your SRCA account. You will then sign in with your email, this password and an emailed code.', action: `/invite/${req.params.token}`, minLength: accounts.MIN_PASSWORD });
+  return page(res, 'set-password', { heading: 'Set your password', intro: 'Choose a password for your SR&C account. You will then sign in with your email, this password and an emailed code.', action: `/invite/${req.params.token}`, minLength: accounts.MIN_PASSWORD });
 });
 
 router.post('/invite/:token', signInLimit, async (req, res) => {

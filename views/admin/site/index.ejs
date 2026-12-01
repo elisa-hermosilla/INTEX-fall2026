@@ -1,0 +1,55 @@
+<%#
+  Site Management main page: every editable section of the public site,
+  grouped under the page it appears on. No page list and no dropdown (v0.2).
+  Locals: groups ([{ id, title, publicUrl, historyHref, draft, sections,
+  extra: { title, items }, note }]), canEdit.
+%>
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Site Management</h1>
+    <p>Choose the part of the public site you want to change. You can preview it and save a draft before you publish.</p>
+  </div>
+</div>
+<% if (!canEdit) { %>
+  <div class="alert alert-info">You can view site content. Editing and publishing need the Editor or Admin role.</div>
+<% } %>
+
+<% groups.forEach(function (group) { %>
+  <section class="site-group" aria-labelledby="<%= group.id %>">
+    <div class="site-group-head">
+      <h2 id="<%= group.id %>"><%= group.title %></h2>
+      <% if (group.draft) { %><span class="pill pill-pending">Draft not published</span><% } %>
+      <span class="site-group-links">
+        <a href="<%= group.historyHref %>"><%- icon('clock', { size: 16 }) %> History<span class="visually-hidden"> of <%= group.title %></span></a>
+        <% if (group.publicUrl) { %><a href="<%= group.publicUrl %>"><%- icon('external', { size: 16 }) %> View page<span class="visually-hidden"> <%= group.title %></span></a><% } %>
+      </span>
+    </div>
+    <ul class="section-grid">
+      <% group.sections.forEach(function (s) { %>
+        <li>
+          <a class="section-card" href="<%= s.href %>">
+            <span class="section-card-title"><%= s.label %></span>
+            <% if (s.hint) { %><span class="section-card-hint"><%= s.hint %></span><% } %>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+    <% if (group.extra && group.extra.items.length) { %>
+      <h3 class="site-subhead"><%= group.extra.title %></h3>
+      <ul class="section-grid">
+        <% group.extra.items.forEach(function (s) { %>
+          <li>
+            <a class="section-card" href="<%= s.href %>">
+              <span class="section-card-title"><%= s.label %> <% if (s.draft) { %><span class="pill pill-pending">Draft</span><% } %></span>
+              <% if (s.hint) { %><span class="section-card-hint"><%= s.hint %></span><% } %>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <% if (group.note) { %><p class="small"><a href="<%= group.note.href %>"><%= group.note.text %></a></p><% } %>
+  </section>
+<% }) %>
+<p class="hint">Headline results, charts and the impact map are calculated from approved field entries and cannot be typed here. Partners, documents and lookup lists are under Manage Data.</p>
+<%- include('../partials/bottom') %>

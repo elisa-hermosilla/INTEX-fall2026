@@ -104,7 +104,7 @@ api.get('/bootstrap', async (req, res) => {
     .join('province as pr', 'pr.id', 'p.province_id')
     .where('p.is_active', true)
     .orderBy('p.name')
-    .select('p.id', 'p.name', 'p.village', 't.code as type', 'pl.code as pillar', 'pl.name as pillar_name', 'pr.name as province');
+    .select('p.id', 'p.name', 'p.village', 'p.description', 't.code as type', 'pl.code as pillar', 'pl.name as pillar_name', 'pr.name as province');
 
   // About 30 days of history, matching what the phone keeps.
   const mine = await knex('field_entry as e')

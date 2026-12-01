@@ -1,0 +1,14 @@
+<%#
+  One project or business on its own page. This is where a row link on the
+  Projects & Businesses list leads when JavaScript is off (with it on, the
+  same details open in a pop-up). Locals: project.
+%>
+<%- include('../partials/top') %>
+<a class="back-link" href="/admin/projects?tab=<%= project.type === 'business' ? 'businesses' : 'projects' %>"><%- icon('arrow-left') %> Back</a>
+<div class="page-head">
+  <h1><%= project.name %></h1>
+</div>
+<section class="card project-page">
+  <%- include('_detail', { project: project, inDialog: false }) %>
+</section>
+<%- include('../partials/bottom') %>

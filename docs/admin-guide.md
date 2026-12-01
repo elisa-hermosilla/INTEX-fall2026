@@ -2,32 +2,33 @@
 
 **DRAFT – team to review**
 
-December 1, 2026
+December 1, 2026. Updated for version 0.2.
 
 Check against the finished build before publishing.
 
-This guide is for Solomon Rise & Care Association (SRCA) staff who use the admin site. You do not need a developer for anything described here.
+This guide is for Solomon Rise & Care Association (SR&C) staff who use the admin site. You do not need a developer for anything described here.
 
 ## Contents
 
 1. Signing in
 2. Roles
-3. The dashboard
+3. The dashboard and how lists work
 4. Inquiries and contacts
-5. Field entries
-6. Consent
-7. Editing the public site
+5. Field Entries
+6. Photos & Consent
+7. Site Management
 8. Stories
-9. Donor updates
-10. University project board
-11. Users
-12. Manage data
-13. Audit log
-14. Three common tasks, step by step
+9. Donor Newsletter
+10. Projects & Businesses
+11. University Board
+12. Users & Access
+13. Manage Data
+14. Audit Log
+15. Three common tasks, step by step
 
 ## 1. Signing in
 
-The admin site is at `[TBD: site address]/admin`. Field staff use the same account in the SRCA app.
+The admin site is at `[TBD: site address]/admin`. Field staff use the same account in the SR&C app.
 
 1. Go to the admin site. You are sent to the sign-in page.
 2. Enter your work email and password. Select **Continue**.
@@ -47,14 +48,14 @@ Things to know:
 
 | Role | Can do |
 | --- | --- |
-| Admin | Everything, including managing users and roles, Manage data, the audit log, erasing a contact, and CSV export. |
+| Admin | Everything, including Users & Access, Manage Data, the Audit Log, erasing a contact, and CSV export. |
 | Editor | Edit and publish site content, manage inquiries and contacts, review field entries, score university applications. |
 | Viewer | Read the admin site. Cannot change anything. |
-| Field staff | Use the SRCA app only. Cannot open the admin site. |
+| Field staff | Use the SR&C app only. Cannot open the admin site. |
 
-A person can hold more than one role. Admins can see and adjust what each role may do under **Roles and permissions**. The Admin role always keeps every permission.
+A person can hold more than one role. Admins can see and adjust what each role may do on the **Roles & Permissions** tab of **Users & Access**. The Admin role always keeps every permission.
 
-## 3. The dashboard
+## 3. The dashboard and how lists work
 
 The first page after sign-in shows four numbers:
 
@@ -63,7 +64,20 @@ The first page after sign-in shows four numbers:
 - field entries waiting for review
 - people served this quarter
 
-It also lists the inquiries assigned to you, with overdue ones first, and any unassigned inquiries.
+Beside them it lists the inquiries assigned to you, with overdue ones first, any unassigned inquiries, and a chart of people served by quarter.
+
+### The sidebar
+
+Dashboard, Inquiries, Field Entries, Stories (with Photos & Consent under it), Donor Newsletter, Projects & Businesses, University Board and Site Management. Admins also see Users & Access, Manage Data and Audit Log.
+
+### Every list works the same way
+
+- **Tabs** across the top switch between the main views. Each tab shows a count.
+- **Search** is always visible. Type and press Enter.
+- **Filters** opens a small pop-up. A filter applies as soon as you choose it.
+- **Clear filters** appears beside the search box when a search or filter is on.
+
+Pages inside a section have a **Back** link at the top.
 
 ## 4. Inquiries and contacts
 
@@ -71,7 +85,17 @@ Everyone who sends a form on the public site becomes a **contact**. Each form th
 
 ### The inbox
 
-**Inquiries** in the sidebar lists inquiries. You can filter by type, status, pillar and owner. An **Overdue** badge marks an inquiry with no staff reply after 5 business days (Monday to Friday).
+**Inquiries** in the sidebar lists inquiries under three tabs:
+
+- **Assigned to Me** (shown first): open inquiries you own.
+- **Unassigned**: open inquiries with no owner.
+- **All**: every inquiry.
+
+Use **Filters** for type, status and pillar, and for showing overdue, spam or archived items. An **Overdue** badge marks an inquiry with no staff reply after 5 business days (Monday to Friday).
+
+The type **Ask a question** is the short message form on the public Contact and Get Involved pages.
+
+**All contacts** opens the list of people, with Active and Archived tabs.
 
 ### Status
 
@@ -87,7 +111,7 @@ The owner is the staff member responsible for the contact.
 
 - A contact who already has an owner keeps them.
 - Otherwise the system assigns the owner the AI suggests.
-- If the AI suggests no one, the usual owner for that inquiry type is used. Admins set this in Manage data.
+- If the AI suggests no one, the usual owner for that inquiry type is used. Admins set this under Inquiry types in Manage Data.
 - If there is still no owner, the inquiry shows as **Unassigned** on every editor's and admin's dashboard.
 
 You can change the owner at any time. The new owner gets an email.
@@ -101,31 +125,33 @@ You can change the owner at any time. The new owner gets an email.
 
 For each new inquiry the AI suggests a type, a pillar, a likely value, whether it is spam, and an owner. It also drafts a first reply.
 
-- **A person always decides.** You can accept or change every suggestion. Changes are recorded so SRCA can measure how accurate the AI is.
+- **A person always decides.** You can accept or change every suggestion. Changes are recorded so SR&C can measure how accurate the AI is.
 - **Nothing is sent automatically.** A draft reply goes out only when you edit it and select Send.
 - If the AI is not available, the inquiry shows **Not triaged** with a **Retry** button. Everything else still works.
 
 ### Archiving and erasing
 
-- **Archive** hides a contact from lists. Nothing is lost. Use the Archived filter to find and restore them.
+- **Archive** hides a contact from lists. Nothing is lost. Use the Archived tab of the contacts list to find and restore them.
 - **Erase contact** (admins only) is for privacy requests. It replaces the name, email, phone and message text with "Erased". The rows stay so that counts remain correct. This cannot be undone.
 
 ### Export to CSV
 
-Admins can export the contacts currently shown, with the same filters applied. Every export is recorded in the audit log.
+Admins can export contacts with **Export CSV** on the Inquiries page. The file holds every contact that matches the search and filters, whichever tab is open. Every export is recorded in the audit log.
 
-## 5. Field entries
+## 5. Field Entries
 
-Field staff record entries in the SRCA app. Each entry arrives as **Pending**. Only **Approved** entries count in public results, pillar pages and the impact map.
+Field staff record entries in the SR&C app. Each entry arrives as **Pending**. Only **Approved** entries count in public results, pillar pages and the impact map.
 
 ### Reviewing an entry
 
-1. Open **Field entries**. The Pending list is shown first.
-2. Select an entry. You see its details, photos, the people in it with their consent, and any warnings.
+1. Open **Field Entries**. The **Pending** tab is shown first. The other tabs are **Approved** and **Rejected**.
+2. Select an entry. It opens on its own page with its details, photos, the people in it with their consent, and any warnings.
 3. Choose one:
-   - **Approve.** The entry becomes public data.
+   - **Approve and publish.** The entry becomes public data.
    - **Edit entry.** Correct the project, date, numbers, note or location, then approve. Every edit is recorded with the old and new values.
    - **Reject.** You must write a note. The worker sees your note in the app.
+
+After you approve or reject, the next entry in the list opens. **Previous** and **Next** move through the list in order, and **Back to list** returns to the tab and search you came from.
 
 There is no bulk approve. Each entry is checked by a person.
 
@@ -141,7 +167,7 @@ If two entries have the same project, date and type, the newer one is flagged. Y
 
 ### Change requests
 
-Once an entry is uploaded, the worker cannot edit it. They send a **change request** with a reason.
+Once an entry is uploaded, the worker cannot edit it. They send a **change request** with a reason. Change requests appear in the **Pending** tab with a **Change request** or **Conflict** badge. There is no separate list.
 
 - You see the current values next to the requested values, with differences highlighted.
 - **Accept** copies the new values into the entry. **Reject** needs a note.
@@ -151,120 +177,128 @@ Once an entry is uploaded, the worker cannot edit it. They send a **change reque
 
 An entry with no location shows **No GPS**. You can set or correct the location with the map picker.
 
-## 6. Consent
+## 6. Photos & Consent
 
 Each person shown in a photo or named in a story has a consent record: who agreed and when. For a child it also names the guardian.
 
+**Photos & Consent**, under Stories in the sidebar, lists every photo with the people in it and whether it can be shown. Its tabs are **All Photos**, **Can Be Shown** and **Not Public**.
+
 To withdraw consent:
 
-1. Open the entry or story the person appears in, or **Stories and consent**.
+1. Open **Photos & Consent**, or the entry the person appears in.
 2. Find the person and select **Withdraw consent**.
 3. Add the reason if you have one.
 
 Everything showing that person leaves the public site at once. The withdrawal is recorded in the audit log.
 
-## 7. Editing the public site
+## 7. Site Management
 
-Open **Site management**.
+Open **Site Management**. The page lists every part of the public site you can edit, grouped under the page it belongs to (Home, About, Get Involved and so on).
 
-1. Pick a page.
-2. Edit the text beside the preview.
-3. Select **Save draft**. Visitors still see the published version.
-4. When it is ready, an editor or admin selects **Publish**.
+1. Select a section. Only that section's fields open.
+2. Change the text or photo. A bar appears saying **You have unsaved changes**.
+3. Select **Preview** to see the section full screen as visitors will see it. It has an orange border and a "Preview" label. Press Escape or **Close** to return.
+4. Select **Save Draft** to keep your work without changing the public site, or **Publish** to make it live.
 
-**Version history** lists every earlier version. **Restore** turns an old version into a new draft, which you can then publish.
+If you try to leave with unsaved changes, the browser asks you first.
+
+**History**, beside each page heading, lists every earlier version of that page. You can **Preview** any version. **Restore** turns an old version of the whole page into a new draft, which you then publish.
 
 Headline numbers cannot be typed in. They are calculated from approved field entries.
 
-### Markdown basics
+### Writing long text
 
-Long text fields use Markdown, a simple way to format text. The toolbar adds these for you.
-
-| You type | You get |
-| --- | --- |
-| `**bold**` | **bold** |
-| `*italic*` | *italic* |
-| `[link text](https://example.org)` | a link |
-| `- item` on each line | a bulleted list |
-| a blank line | a new paragraph |
-
-Use **Preview** to check how it will look.
+Long text fields have a small editor like a word processor. Its buttons give you headings, bold, italic, bulleted and numbered lists, and links. The usual keyboard shortcuts work, such as Ctrl+B for bold.
 
 ## 8. Stories
 
 A public story is built by an editor from an approved Story entry.
 
-1. Open **Stories and consent**.
-2. Choose an approved story entry and write the public version. Do not include anything the person did not agree to share.
+1. Open **Stories**. The tabs are **Unapproved** (not yet published), **Current** (on the public site) and **Archived**.
+2. Under **Approved story entries without a story**, choose an entry and write the public version. Do not include anything the person did not agree to share.
 3. Choose a photo. Only photos with consent can be chosen.
 4. Save the draft, then publish.
 
+Each row has one-click buttons to move a story between tabs: **Publish**, **Unpublish**, **Archive** and **Restore**.
+
 A story disappears from the public site automatically if anyone in it withdraws consent.
 
-## 9. Donor updates
+## 9. Donor Newsletter
 
-1. Open **Donor updates** and choose a start and end date.
-2. The system calculates the figures from approved entries in that period. The AI writes a draft around them.
+1. Open **Donor Newsletter**, select **New newsletter** and choose a first and last day.
+2. The system calculates the figures from approved entries in that period. The AI writes a draft around them. Figures that are zero are left out.
 3. Edit the text. Each figure links to the entries behind it. If the AI typed a number itself instead of using a calculated figure, it is highlighted with a warning. Check it or remove it.
-4. Approve the update.
+4. Approve the newsletter.
 5. Use **Preview**, then **Send test to me**.
 6. Select **Send to subscribers** and confirm the number of recipients.
 
-Updates go only to contacts who opted in to the newsletter. Every email has an unsubscribe link.
+Newsletters go only to contacts who opted in. Every email has an unsubscribe link.
 
-## 10. University project board
+## 10. Projects & Businesses
 
-- Post open problems for student teams. A problem can be Draft, Open or Closed.
-- Teams apply through the public form. There are no student accounts.
+**Projects & Businesses** lists every project and business, on two tabs.
+
+- Select a row to see its details in a pop-up: all its fields, its main photo and the field staff assigned to it.
+- Admins can **Add**, **Edit**, and **Deactivate** or **Reactivate** a project or business. Deactivating keeps its history.
+
+## 11. University Board
+
+The page has three tabs: **Applications to Review**, **Progress Reports to Accept** and **Problems**.
+
+- Post open problems for student teams with **New Problem** on the Problems tab. A problem can be Draft, Open or Closed.
+- Teams apply through the public University Projects page. There are no student accounts.
 - Reviewers score each application against the rubric. An editor or admin approves or declines.
 - An approved team gets a private emailed link for submitting progress reports.
 - Each milestone's funds are marked released only after its progress report is accepted.
 
-## 11. Users (admins)
+## 12. Users & Access (admins)
 
-Only admins create accounts. There is no self sign-up.
+Only admins create accounts. There is no self sign-up. The page has three tabs: **Users**, **Active Sign-ins** and **Roles & Permissions**.
+
+The Users tab has two sections: admins, editors and viewers; and field staff. Each shows when the person last signed in.
 
 To add a user:
 
-1. Open **Users** and select **Invite user**.
-2. Enter the name and email. Choose roles and the app language. For field staff, choose their assigned projects.
-3. Choose how they get in:
-   - **Send an invite.** They get an email link, valid for 72 hours, to set their own password.
-   - **Set a password now.** You type a temporary password and tell them. They must change it at first sign-in.
+1. Select **Invite User** in the section that fits. A short form opens with a fitting role already chosen.
+2. Enter the name and email. Check the role and the app language. For field staff, choose their assigned projects.
+3. Select **Send invite**. They get an email link, valid for 72 hours, to set their own password.
+
+To set a temporary password yourself instead, use the **full form** link in the pop-up. The person must change that password at first sign-in.
 
 Other tasks on a user's page:
 
 - **Send set-password link** for a forgotten password or an expired invite.
 - **Deactivate account.** The person is signed out everywhere and cannot sign in. Their history is kept. You can restore the account later.
 
-**Active sign-ins** shows who is signed in. **Sign out** ends a session remotely.
+**Active Sign-ins** shows who is signed in. **Sign out** ends a session remotely.
 
-## 12. Manage data (admins)
+## 13. Manage Data (admins)
 
-Manage data covers records that have no screen of their own: projects and businesses, organizations and partners, board members, documents, pillar goals, rubric criteria, provinces, regions and the dropdown lists.
+Manage Data covers records that have no screen of their own: organizations and partners (including partner logos and which partners show on the Home page), board members, documents, rubric criteria, provinces, countries and states, and the dropdown choices for inquiry types, types of support, giving ranges and document types.
 
+- Each card says what the data is used for.
 - Each has a list with search, and add and edit forms.
-- Items are **archived**, not deleted. Use the Archived filter to restore one.
+- Items are **archived**, not deleted. Use the Archived tab to restore one.
 
-## 13. Audit log (admins)
+## 14. Audit Log (admins)
 
-The audit log records who created, edited, archived, restored, published, erased or exported what, and when. Filter by user, table, action and date. Entries cannot be edited or deleted.
+The Audit Log records who created, edited, archived, restored, published, erased or exported what, and when. Search it, or use **Filters** for user, table, action and period. More rows load as you scroll. Entries cannot be edited or deleted.
 
-## 14. Three common tasks, step by step
+## 15. Three common tasks, step by step
 
 Each task is at most three clicks from the dashboard.
 
 ### Publish an update to a page
 
-1. Select **Site management** in the sidebar.
-2. Select the page and change the text. Select **Save draft**.
-3. Select **Publish**.
+1. Select **Site Management** in the sidebar.
+2. Select the section and change the text.
+3. Select **Publish** in the unsaved-changes bar.
 
 ### Approve a field entry
 
-1. Select **Field entries** in the sidebar.
+1. Select **Field Entries** in the sidebar.
 2. Select a Pending entry and check it.
-3. Select **Approve**.
+3. Select **Approve and publish**.
 
 ### Export the CRM to CSV (admins)
 

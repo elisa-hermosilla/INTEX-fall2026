@@ -1,6 +1,6 @@
 <%# Confirmation after a team applies. Locals: problem. %>
-<%- include('../../partials/head', { title: title, noindex: true, styles: ['/css/public.css', '/css/university.css'] }) %>
-<%- include('../../partials/public-header', { active: 'get-involved' }) %>
+<%- include('../../partials/head', { title: title, noindex: true, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
+<%- include('../../partials/public-header', { active: 'info' }) %>
 <main id="main" class="container section">
   <h1 class="page-title">Application received</h1>
   <p class="lead">Thank you. Your team's application for &ldquo;<%= problem.title %>&rdquo; is with our reviewers.</p>
@@ -10,6 +10,6 @@
     <li>Reviewers score each application against the same rubric.</li>
     <li>We email the team lead with the result. Approved teams receive a private link for progress reports.</li>
   </ol>
-  <p><a class="button button-outline" href="/get-involved#university-projects">See other open problems</a></p>
+  <p><a class="button" href="/university-projects">See other open problems</a></p>
 </main>
 <%- include('../../partials/public-footer') %>

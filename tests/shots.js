@@ -15,7 +15,8 @@ async function main() {
   const browser = await launch();
   try {
     for (const [label, viewport] of [['phone', { width: 390, height: 800 }], ['desktop', { width: 1440, height: 900 }]]) {
-      const context = await browser.newContext({ viewport });
+      // Reduced motion switches off scroll-in fades, so a full-page capture shows every section.
+      const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
       const page = await context.newPage();
       page.on('pageerror', (e) => console.log(`[page error] ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && console.log(`[console] ${m.text()}`));

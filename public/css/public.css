@@ -7,18 +7,35 @@
   padding: 0 var(--space-4);
 }
 
-/* ---------------------------------------------------------------- header */
+/* ---------------------------------------------------------------- top bar
+   v0.2: teal like the footer, stays at the top of the window while the page
+   scrolls, navigation pushed to the right. --header-h is the height of the
+   part that stays visible; sticky section pills and anchor targets use it. */
+:root {
+  --header-h: 68px;
+}
+
 .site-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--accent-dark);
+  color: var(--accent-text);
+}
+
+/* The default focus ring is the same dark teal as the bar, so use white here. */
+.site-header :focus-visible,
+.site-footer :focus-visible {
+  outline-color: var(--accent-text);
 }
 
 .header-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-1) var(--space-5);
   padding-top: var(--space-3);
   padding-bottom: var(--space-3);
 }
@@ -27,7 +44,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--ink);
+  color: var(--accent-text);
   font-weight: 800;
   text-decoration: none;
   line-height: 1.15;
@@ -35,18 +52,26 @@
   font-size: 1.15rem;
 }
 
+.brand:hover {
+  color: var(--accent-text);
+}
+
 .brand small {
   display: block;
   font-family: var(--font-body);
   font-weight: 550;
   font-size: 0.8rem;
-  color: var(--ink-muted);
+  color: var(--on-accent-muted);
 }
 
 .logo-mark {
   width: 40px;
   height: 40px;
   flex: none;
+}
+
+.main-nav {
+  margin-left: auto; /* pushes the items fully to the right */
 }
 
 .main-nav ul {
@@ -59,7 +84,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-4);
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-5);
 }
 
 .main-nav > ul > li {
@@ -68,24 +94,38 @@
   align-items: center;
 }
 
+/* White on the dark teal bar: contrast is about 9.6 to 1 (WCAG AA needs 4.5). */
 .main-nav a:not(.button) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--ink);
+  color: var(--accent-text);
   font-weight: 650;
   text-decoration: none;
 }
 
-.main-nav a:not(.button):hover {
-  color: var(--link);
+.main-nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-color: var(--cta);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 8px;
 }
 
-.main-nav a[aria-current='page'] {
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 6px;
+/* A slow "breathing" pulse while the pointer rests on a top-bar item. */
+.main-nav > ul > li > a:hover,
+.main-nav > ul > li > a:focus-visible {
+  animation: breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.07);
+  }
 }
 
 .menu-toggle {
@@ -96,7 +136,7 @@
   height: 44px;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--accent-text);
   cursor: pointer;
   border-radius: var(--radius-control);
 }
@@ -105,9 +145,9 @@
   display: none;
   position: absolute;
   top: 100%;
-  left: 0;
-  z-index: 20;
-  min-width: 13rem;
+  right: 0;
+  z-index: 50;
+  min-width: 14rem;
   padding: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -120,16 +160,26 @@
 .has-menu:focus-within > .submenu,
 .has-menu.open > .submenu {
   display: block;
+  animation: menu-in 160ms var(--ease);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 
 .has-menu.force-closed > .submenu {
   display: none;
 }
 
+/* The dropdown is a white panel, so its links go back to dark text. */
 .submenu a:not(.button) {
   display: flex;
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
+  color: var(--ink);
   font-weight: 550;
 }
 
@@ -139,17 +189,59 @@
   color: var(--ink);
 }
 
-/* On narrow screens the last menu would run off the right edge. */
-@media (max-width: 599px) {
-  .main-nav > ul > li:nth-last-child(2) .submenu {
-    left: auto;
-    right: 0;
-  }
+.submenu :focus-visible {
+  outline-color: var(--focus);
 }
 
-@media (max-width: 750px) {
+/* Phones: the name and the Donate button share the first row and scroll
+   away; only the row of links stays stuck to the top, so the bar never
+   covers much of a small screen. */
+@media (max-width: 859px) {
+  :root {
+    --header-h: 48px;
+  }
+
+  .site-header {
+    top: -56px; /* the height of the first row */
+  }
+
+  .header-row {
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-1);
+    gap: var(--space-1);
+  }
+
+  .brand {
+    flex: 1 1 100%;
+    min-height: 44px;
+    padding-right: 6.5rem; /* room for the Donate button */
+    font-size: 1rem;
+  }
+
+  .main-nav {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .main-nav > ul {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
   .main-nav a:not(.button) {
-    font-size: 0.91rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .main-nav > ul > li:last-child {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-4);
+  }
+
+  .menu-toggle {
+    width: 24px;
   }
 }
 
@@ -374,26 +466,6 @@ img.avatar {
   border-color: var(--border);
 }
 
-.partner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 72px;
-  padding: var(--space-3);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--ink-muted);
-  font-size: 0.9rem;
-  text-align: center;
-  text-decoration: none;
-}
-
-.partner img {
-  max-height: 56px;
-  width: auto;
-}
-
 .check-list {
   list-style: none;
   padding: 0;
@@ -411,18 +483,20 @@ img.avatar {
   margin-top: 0.15em;
 }
 
-/* Sticky row of in-page section links on hub pages */
+/* Row of in-page section links, shown as pills and stuck just under the
+   top bar while the page scrolls (v0.2). */
 .section-links {
   position: sticky;
-  top: 0;
+  top: var(--header-h);
   z-index: 10;
+  padding: var(--space-2) 0;
   background: var(--canvas);
   border-bottom: 1px solid var(--border);
 }
 
 .section-links ul {
   display: flex;
-  gap: var(--space-1) var(--space-5);
+  gap: var(--space-2);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -433,13 +507,26 @@ img.avatar {
 .section-links a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  font-weight: 700;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-dark);
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease);
 }
 
-/* Sections land below the sticky row when reached by an anchor link. */
+.section-links a:hover,
+.section-links a:focus-visible {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Sections land below the top bar (and the pill row) when reached by a link. */
 [id] {
-  scroll-margin-top: 60px;
+  scroll-margin-top: calc(var(--header-h) + 64px);
 }
 
 .breadcrumb {
@@ -609,7 +696,7 @@ img.avatar {
 
 @media (min-width: 860px) {
   .footer-grid {
-    grid-template-columns: 2fr 1fr 1fr 1fr;
+    grid-template-columns: 1.5fr 1.5fr 1fr 1fr;
   }
 
   .footer-grid > :first-child {
@@ -719,21 +806,6 @@ ul.grid {
   aspect-ratio: auto;
   padding: 0;
   border-radius: 50%;
-}
-
-.partner-list li {
-  display: flex;
-}
-
-.partner-list .partner {
-  flex: 1;
-  font-weight: 650;
-  color: var(--ink);
-}
-
-a.partner:hover {
-  border-style: solid;
-  border-color: var(--accent);
 }
 
 /* ---------------------------------------------------------------- results */
@@ -907,5 +979,424 @@ a.partner:hover {
   .split-contact {
     grid-template-columns: 0.8fr 1fr;
     align-items: start;
+  }
+}
+
+/* ================================================================ v0.2 public site
+   Changes the team asked for after the first draft: pill links, orange only
+   for the main calls to action, real photos in a larger hero, a scrolling
+   partners strip, the inquiry pop-up and gentle motion. Every animation is
+   switched off at the end of this file for people who prefer reduced motion. */
+
+/* ---------------------------------------------------------------- pill links
+   Links to other pages are small rounded chips, not underlined text, and
+   look different from buttons (lighter, smaller, fully rounded). Links
+   inside body paragraphs stay ordinary underlined links. */
+.pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
+}
+
+.card a.pill-link {
+  font-weight: 650;
+}
+
+.pill-link:hover,
+.pill-link:focus-visible {
+  background: var(--accent);
+  color: var(--accent-text);
+  transform: translateY(-1px);
+}
+
+/* On the teal bands: a white chip. */
+.band-teal a.pill-link-on-dark {
+  background: var(--surface);
+  color: var(--accent-dark);
+}
+
+.band-teal a.pill-link-on-dark:hover,
+.band-teal a.pill-link-on-dark:focus-visible {
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.after-grid {
+  margin: var(--space-5) 0 0;
+}
+
+/* ---------------------------------------------------------------- buttons
+   Orange (.button-cta) is only for Donate and the three Get Involved path
+   buttons; every other button is teal. Buttons lift slightly on hover. */
+.button {
+  transition: background-color 120ms var(--ease), border-color 120ms var(--ease), transform 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+
+.button:hover {
+  transform: translateY(-1px);
+}
+
+.button-cta:hover {
+  box-shadow: 0 4px 12px rgba(14, 48, 56, 0.25);
+}
+
+/* The hero Donate button "breathes" slowly all the time. */
+.breathe {
+  animation: breathe 3.6s ease-in-out infinite;
+}
+
+/* ---------------------------------------------------------------- cards */
+.card {
+  transition: transform 200ms var(--ease), box-shadow 200ms var(--ease), border-color 200ms var(--ease);
+}
+
+/* Cards lift a little under the pointer. Forms and long text blocks
+   (.card-static) stay still: moving a form while someone types is unkind. */
+.card:not(.card-static):hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgba(14, 48, 56, 0.1);
+}
+
+/* A card whose last line (a pill or button) is pinned to the bottom, so a
+   row of cards lines up whatever the length of their text. */
+.card-pinned {
+  display: flex;
+  flex-direction: column;
+}
+
+.card-pinned .card-foot {
+  display: flex;
+  justify-content: flex-end; /* bottom right */
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+.card-pinned .card-foot-start {
+  justify-content: flex-start;
+}
+
+/* Board cards: "Read bio" sits at the same spot at the bottom of each card. */
+.person-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.person-card details {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+/* ---------------------------------------------------------------- hero */
+.hero .eyebrow {
+  max-width: none;
+  font-size: 0.85rem;
+  color: var(--link);
+}
+
+/* A smaller headline so it never breaks to one word per line. */
+.hero h1 {
+  font-size: clamp(2rem, 4.2vw, 3.1rem);
+  line-height: 1.1;
+}
+
+.hero-grid > * + * {
+  margin-top: var(--space-5);
+}
+
+@media (min-width: 860px) {
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr; /* the photo gets half the hero */
+    gap: var(--space-6);
+    align-items: center;
+  }
+
+  .hero-grid > * + * {
+    margin-top: 0;
+  }
+}
+
+/* The whole photo is shown at its own shape instead of a tight 4:3 crop. */
+.hero-photo {
+  aspect-ratio: auto;
+  height: auto;
+  max-height: 32rem;
+}
+
+.band-teal h2 {
+  margin-bottom: var(--space-2);
+}
+
+/* ---------------------------------------------------------------- partners strip
+   See views/public/partials/partners.ejs for how the loop works. */
+.partner-strip {
+  overflow: hidden;
+  padding: var(--space-2) 0;
+}
+
+.partner-track {
+  display: flex;
+  width: max-content;
+  animation: partner-scroll 45s linear infinite;
+}
+
+.partner-strip:hover .partner-track,
+.partner-strip:focus .partner-track,
+.partner-strip:focus-within .partner-track {
+  animation-play-state: paused;
+}
+
+@keyframes partner-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.partner-list {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-4) 0 0;
+}
+
+.partner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 13.5rem;
+  min-height: 96px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  text-align: center;
+}
+
+.partner img {
+  max-height: 56px;
+  width: auto;
+  max-width: 100%;
+}
+
+.partner-name {
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+/* ---------------------------------------------------------------- footer contact */
+.footer-tagline {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--on-accent-muted);
+}
+
+.footer-contact {
+  font-style: normal;
+}
+
+.footer-contact p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.footer-contact .icon {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+/* ---------------------------------------------------------------- contact page */
+.contact-details {
+  font-style: normal;
+}
+
+.contact-details .meta {
+  color: var(--ink);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.contact-details .icon {
+  flex: none;
+  color: var(--link);
+}
+
+/* ---------------------------------------------------------------- inquiry pop-up
+   A native <dialog>, filled by site.js with the same form partial the
+   full-page form uses. */
+.inquiry-dialog {
+  width: min(46rem, calc(100vw - 2 * var(--space-3)));
+  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-dialog);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-overlay);
+  overflow-y: auto;
+  /* Fades out as well as in, in browsers that can animate a closing dialog. */
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease), overlay 180ms allow-discrete, display 180ms allow-discrete;
+}
+
+.inquiry-dialog[open] {
+  animation: dialog-in 220ms var(--ease);
+}
+
+.inquiry-dialog:not([open]) {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.inquiry-dialog::backdrop {
+  background: rgba(14, 48, 56, 0.5);
+  animation: backdrop-in 220ms var(--ease);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.dialog-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0 var(--space-2);
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.dialog-close:hover {
+  background: var(--accent-tint);
+}
+
+.dialog-form .form-title {
+  margin-top: 0;
+}
+
+.dialog-loading {
+  min-height: 8rem;
+  color: var(--ink-muted);
+}
+
+/* ---------------------------------------------------------------- scroll-in
+   reveal.js adds "reveal-on" to <html> only when it can run and the visitor
+   has not asked for reduced motion. Without that class nothing is hidden, so
+   the page is complete with no JavaScript. */
+.reveal-on [data-reveal],
+.reveal-on [data-reveal-group] > * {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 600ms var(--ease), transform 600ms var(--ease);
+}
+
+.reveal-on [data-reveal].is-visible,
+.reveal-on [data-reveal-group] > .is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Once shown, a card goes back to its normal quick hover transition. */
+.reveal-on [data-reveal-group] > .card.is-settled {
+  transition: transform 200ms var(--ease), box-shadow 200ms var(--ease), border-color 200ms var(--ease);
+}
+
+
+/* A pill that follows a block of body text needs a little air. */
+.prose + p {
+  margin-top: var(--space-3);
+}
+
+/* Phones: the contact details get the full width so the email address fits on one line. */
+@media (max-width: 859px) {
+  .footer-grid > :nth-child(2) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .breathe,
+  .main-nav > ul > li > a:hover,
+  .main-nav > ul > li > a:focus-visible,
+  .has-menu > .submenu,
+  .inquiry-dialog,
+  .inquiry-dialog[open],
+  .inquiry-dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .button,
+  .card,
+  .pill-link {
+    transition: none;
+  }
+
+  .button:hover,
+  .pill-link:hover,
+  .card:not(.card-static):hover {
+    transform: none;
+  }
+
+  /* The partners strip becomes a plain wrapped row. */
+  .partner-track {
+    width: auto;
+    animation: none;
+  }
+
+  .partner-repeat {
+    display: none;
+  }
+
+  .partner-list {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0 var(--space-4);
   }
 }

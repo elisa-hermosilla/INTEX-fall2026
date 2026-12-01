@@ -9,7 +9,7 @@
   <% } %>
   <% people.forEach(function (p) { %>
     <div class="person-row">
-      <strong><%= p.full_name %></strong><% if (p.is_child) { %> <span class="pill pill-contacted">Child</span><% } %><br>
+      <%= p.full_name %><% if (p.is_child) { %> <span class="pill pill-contacted">Child</span><% } %><br>
       <span class="<%= p.consent.ok ? 'ok' : 'bad' %>"><%- icon(p.consent.ok ? 'check' : 'x', { size: 16 }) %> <%= p.consent.label %></span>
       <% if (p.consent_given_at) { %><span class="small muted">&middot; given <%= fmtDate(p.consent_given_at) %></span><% } %>
       <% if (p.withdrawn_at) { %><span class="small muted">&middot; withdrawn <%= fmtDate(p.withdrawn_at) %></span><% } %>

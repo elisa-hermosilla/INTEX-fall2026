@@ -24,6 +24,27 @@ function newKey(id, date = new Date()) {
 }
 
 /**
+ * Resizes one image to the three widths and saves them under fileKey.
+ * Returns the sharp output of the largest file ({ data, info }). Used by
+ * storePhoto and by the photo import script, which stores files without
+ * database rows (the seed creates those).
+ */
+async function storeVariants(buffer, fileKey) {
+  let main;
+  for (const size of SIZES) {
+    const out = await sharp(buffer)
+      .rotate() // apply the camera's orientation, then drop the metadata (including GPS)
+      .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' }) // logos with transparency get a white background
+      .jpeg({ quality: 76, mozjpeg: true })
+      .toBuffer({ resolveWithObject: true });
+    await storage.save(variantKey(fileKey, size), out.data, 'image/jpeg');
+    if (size === LARGEST) main = out;
+  }
+  return main;
+}
+
+/**
  * Resizes and stores one image and writes its core.photo row.
  * Passing an id (the field app sends the photo's UUID) makes the call
  * idempotent: a repeat upload of the same id returns the existing row and
@@ -49,17 +70,7 @@ async function storePhoto({ buffer, id = crypto.randomUUID(), entryId = null, so
   }
 
   const fileKey = existing ? existing.file_key : newKey(id);
-  let main;
-  for (const size of SIZES) {
-    const out = await sharp(buffer)
-      .rotate() // apply the camera's orientation, then drop the metadata (including GPS)
-      .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' }) // logos with transparency get a white background
-      .jpeg({ quality: 76, mozjpeg: true })
-      .toBuffer({ resolveWithObject: true });
-    await storage.save(variantKey(fileKey, size), out.data, 'image/jpeg');
-    if (size === LARGEST) main = out;
-  }
+  const main = await storeVariants(buffer, fileKey);
 
   const row = {
     id,
@@ -85,4 +96,4 @@ async function readPhoto(photo, size) {
   return storage.get(variantKey(photo.file_key, wanted));
 }
 
-module.exports = { storePhoto, readPhoto, variantKey, SIZES };
+module.exports = { storePhoto, storeVariants, readPhoto, variantKey, SIZES };

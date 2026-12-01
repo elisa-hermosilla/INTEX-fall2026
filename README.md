@@ -1,12 +1,12 @@
 # INTEX-fall2026
 
-Web app for Solomon Rise & Care Association (SRCA). One Express app serves three things:
+Web app for Solomon Rise & Care Association (SR&C). One Express app serves three things:
 
 - the **public site** for donors and partners (`/`)
-- the **admin site** for SRCA staff (`/admin`)
+- the **admin site** for SR&C staff (`/admin`)
 - the **field app**, an offline-first installable web app for field staff (`/app/`)
 
-BYU INTEX, Fall 2026. This is the first full draft. See [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) for what is finished, what is not, and what the team still needs to decide.
+BYU INTEX, Fall 2026. This is version 0.2, the second draft. See [docs/BUILD-REPORT-v0.2.md](docs/BUILD-REPORT-v0.2.md) for what changed, what is finished and what the team still needs to decide; [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) covers the first draft.
 
 ## Stack
 
@@ -34,6 +34,12 @@ Node.js 24, Express 5, server-rendered EJS, plain CSS, vanilla browser JavaScrip
    ```
    Open http://localhost:3000. The health check is at http://localhost:3000/health.
 
+### Opening the app from a phone
+
+When the app starts it prints two addresses: `http://localhost:3000` and the computer's address on the local network (for example `http://192.168.1.20:3000`). A phone on the **same Wi-Fi** can open the second one.
+
+Pages load over that address, but phones only allow offline mode, installing the app, the camera and GPS on HTTPS sites. Test those parts of the field app on the deployed site, not over the network address. If the phone cannot connect, allow Node.js through the computer's firewall for private networks.
+
 ## Test accounts
 
 `npm run db:seed` creates one account per role. The password for all of them is `SrcaDemo-2026`.
@@ -60,9 +66,11 @@ The baseline SQL script also creates `admin@example.org` with the temporary pass
 | `npm run migrate` | Applies Knex migrations in `src/db/migrations/` |
 | `npm run migrate:make -- name` | Creates a new migration file |
 | `npm run db:seed` | **Clears demo data and rebuilds it** (projects, entries, photos, contacts, inquiries, stories, university board). Keeps staff accounts, lookups, the audit log |
+| `npm run photos:import` | Copies the photos SR&C gave the team from `project-instructions/` into file storage (three sizes each, HEIC converted to JPEG). Run it once per computer, before `db:seed`; photos are never committed to Git. With `STORAGE_MODE=s3` it uploads them to the bucket |
 | `npm run db:setup` | **Wipes and rebuilds the whole database** from `db/srandc_database.sql`. Run `npm run migrate` and `npm run db:seed` afterwards |
 | `npm run test:field-sync` | Acceptance test: 10 entries with photos recorded offline, then synced (needs Chrome) |
 | `node tests/edit-conflict.test.js` | Acceptance test: a change request that conflicts with a reviewer's edit |
+| `node tests/handoff.test.js` | Acceptance test: publish a page update, approve a field entry and export the CRM, each within three clicks of the dashboard |
 | `node tests/page-weight.js` | Measures first-load size of the field app and public pages against the 1 MB budget |
 | `npm run ai:accuracy` | Runs AI triage on the seeded inquiries and writes `docs/ai-accuracy-results.md` |
 | `npm run brand:placeholders` | Regenerates the placeholder logo and app icons in `public/brand/` |
@@ -89,7 +97,7 @@ src/server.js            Starts the HTTP server
 src/app.js               Express configuration and route mounting
 src/config.js            Reads environment variables (the only file that does)
 src/routes/public/       Public site pages and forms
-src/routes/admin/        Admin site (dashboard, inquiries, field review, site management, ...)
+src/routes/admin/        Admin site (dashboard, inquiries, field entries, stories, projects, site management, ...)
 src/routes/app/          Field app shell, service worker and sync API
 src/routes/auth.js       Sign-in, emailed codes, invites
 src/routes/media.js      Serves every photo and document, checking consent each time
@@ -97,9 +105,10 @@ src/middleware/          Sessions, sign-in and role checks, CSRF, rate limits, s
 src/services/            Shared logic (entries, inquiries, consent, audit log, charts, Markdown, images)
 src/storage/ src/email/ src/ai/   The three swappable modules (disk or S3, dev or SES, mock or Claude)
 src/db/                  Knex config, migrations, seed, setup and check scripts
-src/admin/data-tables.js Config that generates the Manage data screens
+src/admin/data-tables.js Config that generates the Manage Data screens
 views/                   EJS templates (public/, admin/, app/, auth/, partials/)
-public/                  Static files: css/, js/, brand/ (logo and icons), app/ (field app), vendor/leaflet/
+public/                  Static files: css/, js/, brand/ (logo and icons), app/ (field app), vendor/ (Leaflet, Toast UI Editor)
+scripts/                 One-off scripts: photo import, placeholder brand files, AI accuracy test
 tests/                   Playwright acceptance tests and measuring scripts
 docs/                    Handoff documents (drafts) and the build report
 ```
@@ -114,8 +123,8 @@ Public numbers are never typed in. They come from the read-only views in the `re
 
 ## Logo and brand
 
-The logo is a placeholder. To swap in the real one, replace the files in `public/brand/` (same file names). Colors live in `public/css/tokens.css`.
+The logo is still a placeholder (the real logo files were not ready for version 0.2). To swap in the real one, replace the files in `public/brand/` (same file names). Colors live in `public/css/tokens.css`.
 
 ## Documents
 
-Drafts for the client handoff are in [docs/](docs/): admin guide, field app guide, technical guide, runbook, threat model, AI services, running costs, build vs buy, privacy policy and AI disclosure. Each is marked as a draft and lists what the team still needs to fill in.
+Drafts for the client handoff are in [docs/](docs/): admin guide, field app guide, technical guide, runbook, threat model, AI services, running costs, build vs buy, privacy policy and AI disclosure. Each is marked as a draft and lists what the team still needs to fill in. The build reports are `docs/BUILD-REPORT.md` (first draft) and `docs/BUILD-REPORT-v0.2.md`.

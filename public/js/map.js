@@ -77,7 +77,7 @@
       function () {
         var L = window.L;
         box.textContent = '';
-        // Centred on the Solomon Islands; pins set the final view below.
+        // Centerd on the Solomon Islands; pins set the final view below.
         var map = L.map(box, { scrollWheelZoom: false }).setView([-9.2, 160.2], 6);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 13,

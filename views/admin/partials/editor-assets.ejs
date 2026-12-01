@@ -1,0 +1,9 @@
+<%#
+  Loads the visual (Word-style) editor on a page. Any <textarea data-rich-editor>
+  on the page is upgraded by public/js/admin-editor.js; the text still saves as
+  Markdown, and without JavaScript the plain textarea is used.
+%>
+<link rel="stylesheet" href="/vendor/toastui/toastui-editor.min.css">
+<link rel="stylesheet" href="/css/admin-editor.css">
+<script src="/vendor/toastui/toastui-editor-all.min.js" defer></script>
+<script src="/js/admin-editor.js" defer></script>

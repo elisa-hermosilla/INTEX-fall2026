@@ -1,54 +1,64 @@
 <%#
-  The inquiry form. Used inside Get involved (#inquiry-form) and on its own
-  page (/get-involved/form), which is also where validation errors are shown.
+  The inquiry form. One partial, used in two places (v0.2):
+    - on its own page (/get-involved/form?type=donor), which is the
+      no-JavaScript fallback and where direct links land;
+    - inside the pop-up that the Donate, path and Ask a Question buttons
+      open (site.js fetches this partial and shows it in a <dialog>).
   Locals: options (lookup lists), values (what to pre-fill), errors
-          ({ field: message }), sourcePage, headingTag (h2 or h1).
+          ({ field: message }), sourcePage, headingTag (h2 or h1),
+          inDialog (true when shown in the pop-up).
 
   The form works with no JavaScript: every field is in the page and the
   inquiry type is pre-selected by the server from ?type=. site.js only hides
-  the fields that do not apply to the chosen type (data-show-for).
+  the fields that do not apply to the chosen type (data-show-for and
+  data-hide-for). The server applies the same rules whatever is sent.
 %>
 <%
   const tag = locals.headingTag || 'h2';
+  // In the pop-up every id gets a prefix, so it can never clash with a form
+  // already on the page underneath (the Contact form, a university application).
+  const pre = locals.inDialog ? 'dlg-' : '';
   const has = (name) => Boolean(errors[name]);
-  const errorText = (name) => has(name) ? `<span class="field-error" id="err-${name}">${escapeHtml(errors[name])}</span>` : '';
+  const errorText = (name) => has(name) ? `<span class="field-error" id="${pre}err-${name}">${escapeHtml(errors[name])}</span>` : '';
   // aria-describedby ties each error (and hint) to its control for screen readers.
   const describe = (name, hint) => {
-    const ids = [hint ? `hint-${name}` : '', has(name) ? `err-${name}` : ''].filter(Boolean).join(' ');
+    const ids = [hint ? `${pre}hint-${name}` : '', has(name) ? `${pre}err-${name}` : ''].filter(Boolean).join(' ');
     return ids ? `aria-describedby="${ids}"` : '';
   };
   const invalid = (name) => has(name) ? 'aria-invalid="true"' : '';
   const req = '<span class="req">(required)</span>';
+  // Required for every type except "Ask a question"; site.js swaps the label.
+  const reqUnlessQuestion = '<span class="req" data-req-unless="question">(required)</span>';
   const opt = '<span class="opt">(optional)</span>';
   const errorKeys = Object.keys(errors);
   // Which control each error message should jump to.
-  const anchor = { inquiry_type: 'inquiry_type', name: 'name', email: 'email', region: 'region', organization: 'organization', academic_program: 'academic_program', pillars: 'pillars-group', support: 'support-group', message: 'message', consent: 'consent' };
+  const anchor = { pillars: 'pillars-group', support: 'support-group' };
 %>
-<div class="card form-card">
-  <<%= tag %> class="form-title" id="inquiry-form-title">Tell us how you would like to help</<%= tag %>>
-  <p class="muted">Inquiry type is set from the path you chose. You can change it.</p>
+<div class="<%= locals.inDialog ? 'dialog-form' : 'card form-card card-static' %>">
+  <<%= tag %> class="form-title" id="<%= pre %>inquiry-form-title">Tell us how you would like to help</<%= tag %>>
+  <p class="muted">The inquiry type is set from the button you chose. You can change it.</p>
 
   <% if (errorKeys.length) { %>
-    <div class="error-summary" role="alert" tabindex="-1" id="error-summary">
+    <div class="error-summary" role="alert" tabindex="-1" id="<%= pre %>error-summary" data-error-summary>
       <h2>Please fix <%= errorKeys.length === 1 ? 'this problem' : `these ${errorKeys.length} problems` %> and send the form again</h2>
       <ul>
-        <% errorKeys.forEach(function (k) { %><li><a href="#<%= anchor[k] || k %>"><%= errors[k] %></a></li><% }) %>
+        <% errorKeys.forEach(function (k) { %><li><a href="#<%= pre %><%= anchor[k] || k %>"><%= errors[k] %></a></li><% }) %>
       </ul>
     </div>
   <% } %>
 
-  <form method="post" action="/get-involved" novalidate data-inquiry-form aria-labelledby="inquiry-form-title">
+  <form method="post" action="/get-involved" novalidate data-inquiry-form aria-labelledby="<%= pre %>inquiry-form-title">
     <input type="hidden" name="source_page" value="<%= sourcePage %>">
     <%# Honeypot: hidden from people; a bot that fills it in is ignored. %>
     <div class="hp-field" aria-hidden="true">
-      <label for="website">Leave this field empty</label>
-      <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+      <label for="<%= pre %>inquiry-website">Leave this field empty</label>
+      <input type="text" id="<%= pre %>inquiry-website" name="website" tabindex="-1" autocomplete="off">
     </div>
 
     <div class="form-grid">
       <div class="field <%= has('inquiry_type') ? 'has-error' : '' %>">
-        <label for="inquiry_type">Inquiry type <%- req %></label>
-        <select id="inquiry_type" name="inquiry_type" required <%- describe('inquiry_type') %> <%- invalid('inquiry_type') %>>
+        <label for="<%= pre %>inquiry_type">Inquiry type <%- req %></label>
+        <select id="<%= pre %>inquiry_type" name="inquiry_type" required data-inquiry-type <%- describe('inquiry_type') %> <%- invalid('inquiry_type') %>>
           <option value="">Select a type</option>
           <% options.types.forEach(function (t) { %>
             <option value="<%= t.code %>" <%= values.inquiry_type === t.code ? 'selected' : '' %>><%= t.label %></option>
@@ -58,36 +68,36 @@
       </div>
 
       <div class="field" data-show-for="donor funder">
-        <label for="giving_range">Giving range <%- opt %></label>
-        <select id="giving_range" name="giving_range" aria-describedby="hint-giving_range">
+        <label for="<%= pre %>giving_range">Giving range <%- opt %></label>
+        <select id="<%= pre %>giving_range" name="giving_range" aria-describedby="<%= pre %>hint-giving_range">
           <option value="">Select a range</option>
           <% options.givingRanges.forEach(function (g) { %>
             <option value="<%= g.id %>" <%= String(values.giving_range) === String(g.id) ? 'selected' : '' %>><%= g.label %></option>
           <% }) %>
         </select>
-        <span class="hint" id="hint-giving_range">For donors and funders only.</span>
+        <span class="hint" id="<%= pre %>hint-giving_range">For donors and funders only.</span>
       </div>
 
       <div class="field <%= has('name') ? 'has-error' : '' %>">
-        <label for="name">Name <%- req %></label>
-        <input id="name" name="name" type="text" value="<%= values.name %>" autocomplete="name" maxlength="200" required <%- describe('name') %> <%- invalid('name') %>>
+        <label for="<%= pre %>name">Name <%- req %></label>
+        <input id="<%= pre %>name" name="name" type="text" value="<%= values.name %>" autocomplete="name" maxlength="200" required <%- describe('name') %> <%- invalid('name') %>>
         <%- errorText('name') %>
       </div>
 
       <div class="field <%= has('email') ? 'has-error' : '' %>">
-        <label for="email">Email <%- req %></label>
-        <input id="email" name="email" type="email" value="<%= values.email %>" autocomplete="email" maxlength="254" required <%- describe('email') %> <%- invalid('email') %>>
+        <label for="<%= pre %>email">Email <%- req %></label>
+        <input id="<%= pre %>email" name="email" type="email" value="<%= values.email %>" autocomplete="email" maxlength="254" required <%- describe('email') %> <%- invalid('email') %>>
         <%- errorText('email') %>
       </div>
 
       <div class="field">
-        <label for="phone">Phone <%- opt %></label>
-        <input id="phone" name="phone" type="tel" value="<%= values.phone %>" autocomplete="tel" maxlength="30">
+        <label for="<%= pre %>phone">Phone <%- opt %></label>
+        <input id="<%= pre %>phone" name="phone" type="tel" value="<%= values.phone %>" autocomplete="tel" maxlength="30">
       </div>
 
       <div class="field <%= has('region') ? 'has-error' : '' %>">
-        <label for="region">Country / state <%- req %></label>
-        <select id="region" name="region" autocomplete="off" required <%- describe('region') %> <%- invalid('region') %>>
+        <label for="<%= pre %>region">Country / state <%- reqUnlessQuestion %></label>
+        <select id="<%= pre %>region" name="region" autocomplete="off" <%- describe('region') %> <%- invalid('region') %>>
           <option value="">Select country or state</option>
           <% options.regions.forEach(function (r) { %>
             <option value="<%= r.id %>" <%= String(values.region) === String(r.id) ? 'selected' : '' %>><%= r.state_province ? `${r.country} / ${r.state_province}` : r.country %></option>
@@ -99,26 +109,27 @@
       <%# "Organization and role" from the brief is split into two inputs so
           each can be stored where it belongs. %>
       <div class="field <%= has('organization') ? 'has-error' : '' %>">
-        <label for="organization">Organization</label>
-        <input id="organization" name="organization" type="text" value="<%= values.organization %>" autocomplete="organization" maxlength="200" <%- describe('organization', true) %> <%- invalid('organization') %>>
-        <span class="hint" id="hint-organization">Required unless you are writing as an individual.</span>
+        <label for="<%= pre %>organization">Organization</label>
+        <input id="<%= pre %>organization" name="organization" type="text" value="<%= values.organization %>" autocomplete="organization" maxlength="200" <%- describe('organization', true) %> <%- invalid('organization') %>>
+        <span class="hint" id="<%= pre %>hint-organization">Required unless you are writing as an individual.</span>
         <%- errorText('organization') %>
       </div>
 
       <div class="field">
-        <label for="job_title">Role <%- opt %></label>
-        <input id="job_title" name="job_title" type="text" value="<%= values.job_title %>" autocomplete="organization-title" maxlength="100">
+        <label for="<%= pre %>job_title">Role <%- opt %></label>
+        <input id="<%= pre %>job_title" name="job_title" type="text" value="<%= values.job_title %>" autocomplete="organization-title" maxlength="100">
       </div>
 
       <div class="field full <%= has('academic_program') ? 'has-error' : '' %>" data-show-for="university">
-        <label for="academic_program">University program</label>
-        <input id="academic_program" name="academic_program" type="text" value="<%= values.academic_program %>" maxlength="150" <%- describe('academic_program', true) %> <%- invalid('academic_program') %>>
-        <span class="hint" id="hint-academic_program">For universities only, for example &ldquo;MIS capstone program&rdquo;. Your university goes in Organization.</span>
+        <label for="<%= pre %>academic_program">University program</label>
+        <input id="<%= pre %>academic_program" name="academic_program" type="text" value="<%= values.academic_program %>" maxlength="150" <%- describe('academic_program', true) %> <%- invalid('academic_program') %>>
+        <span class="hint" id="<%= pre %>hint-academic_program">For universities only, for example &ldquo;MIS capstone program&rdquo;. Your university goes in Organization.</span>
         <%- errorText('academic_program') %>
       </div>
     </div>
 
-    <fieldset class="field <%= has('pillars') ? 'has-error' : '' %>" id="pillars-group" <%- describe('pillars') %>>
+    <%# Not asked for "Ask a question": that type needs only name, email, message and consent. %>
+    <fieldset class="field <%= has('pillars') ? 'has-error' : '' %>" id="<%= pre %>pillars-group" data-hide-for="question" <%- describe('pillars') %>>
       <legend>Pillars of interest <%- req %></legend>
       <div class="chips">
         <% options.pillars.forEach(function (p) { %>
@@ -128,7 +139,7 @@
       <%- errorText('pillars') %>
     </fieldset>
 
-    <fieldset class="field <%= has('support') ? 'has-error' : '' %>" id="support-group" <%- describe('support') %>>
+    <fieldset class="field <%= has('support') ? 'has-error' : '' %>" id="<%= pre %>support-group" data-hide-for="question" <%- describe('support') %>>
       <legend>Type of support <%- req %></legend>
       <div class="chips">
         <% options.supportTypes.forEach(function (s) { %>
@@ -139,15 +150,15 @@
     </fieldset>
 
     <div class="field <%= has('message') ? 'has-error' : '' %>">
-      <label for="message">Message <%- req %></label>
-      <textarea id="message" name="message" rows="5" maxlength="5000" required <%- describe('message') %> <%- invalid('message') %>><%= values.message %></textarea>
+      <label for="<%= pre %>message">Message <%- req %></label>
+      <textarea id="<%= pre %>message" name="message" rows="5" maxlength="5000" required <%- describe('message') %> <%- invalid('message') %>><%= values.message %></textarea>
       <%- errorText('message') %>
     </div>
 
     <div class="field <%= has('consent') ? 'has-error' : '' %>">
-      <label class="check"><input type="checkbox" id="consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- describe('consent') %> <%- invalid('consent') %>> <span>I agree to be contacted by SRCA about this inquiry. <%- req %></span></label>
+      <label class="check"><input type="checkbox" id="<%= pre %>consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- describe('consent') %> <%- invalid('consent') %>> <span>I agree to be contacted by SR&amp;C about this inquiry. <%- req %></span></label>
       <%- errorText('consent') %>
-      <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter === 'yes' ? 'checked' : '' %>> <span>Send me the SRCA newsletter. <%- opt %></span></label>
+      <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter === 'yes' ? 'checked' : '' %>> <span>Send me the SR&amp;C newsletter. <%- opt %></span></label>
     </div>
 
     <div class="button-row">

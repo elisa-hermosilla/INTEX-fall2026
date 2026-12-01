@@ -1,12 +1,38 @@
-<%- include('../partials/top') %>
-<p class="crumbs"><a href="/admin/entries">Field entries</a> / <%= entry.project_name %></p>
+<%#
+  One field entry on its own full page (v0.2). "Back to list" returns to the
+  tab, search and filters the reviewer came from, and Previous / Next step
+  through that same list in the same order.
+  Locals: entry, ctx (list tab, search and filters), nav ({ position, total, prevId, nextId }).
+%>
+<%- include('../partials/top', { styles: ['/css/admin-entries.css'] }) %>
+<%
+  const listParams = { tab: ctx.tab, q: ctx.q, project: ctx.project, by: ctx.by, type: ctx.type };
+  const listUrl = '/admin/entries' + qs(listParams);
+  const entryUrl = (id) => '/admin/entries/' + id + qs(listParams);
+  // After a decision on a pending entry the reviewer goes straight to the
+  // next one in the list, or back to the list when this was the last.
+  const waiting = ['pending', 'conflict'].includes(entry.status);
+  const afterUrl = waiting && nav.position ? (nav.nextId ? entryUrl(nav.nextId) : nav.prevId ? entryUrl(nav.prevId) : listUrl) : '';
+%>
+<div class="entry-nav">
+  <a class="back-link" href="<%= listUrl %>"><%- icon('arrow-left', { size: 16 }) %> Back to list</a>
+  <% if (nav.position) { %>
+    <nav class="entry-steps" aria-label="Entries in this list">
+      <span class="small muted"><%= nav.position %> of <%= nav.total %></span>
+      <% if (nav.prevId) { %><a class="button button-outline button-small" href="<%= entryUrl(nav.prevId) %>" rel="prev"><%- icon('chevron-left', { size: 16 }) %> Previous</a>
+      <% } else { %><span class="button button-outline button-small is-disabled" aria-disabled="true"><%- icon('chevron-left', { size: 16 }) %> Previous</span><% } %>
+      <% if (nav.nextId) { %><a class="button button-outline button-small" href="<%= entryUrl(nav.nextId) %>" rel="next">Next <%- icon('chevron-right', { size: 16 }) %></a>
+      <% } else { %><span class="button button-outline button-small is-disabled" aria-disabled="true">Next <%- icon('chevron-right', { size: 16 }) %></span><% } %>
+    </nav>
+  <% } %>
+</div>
 <div class="page-head">
   <div>
     <h1><%= entry.entry_type_label %></h1>
     <p><%= entry.project_name %> &middot; <%= fmtDate(entry.entry_date) %></p>
   </div>
 </div>
-<div class="stack">
-  <%- include('_detail', { entry: entry, returnTo: '/admin/entries/' + entry.id }) %>
+<div class="stack entry-page">
+  <%- include('_detail', { entry: entry, returnTo: entryUrl(entry.id), afterUrl: afterUrl, editUrl: '/admin/entries/' + entry.id + '/edit' + qs(listParams) }) %>
 </div>
 <%- include('../partials/bottom') %>

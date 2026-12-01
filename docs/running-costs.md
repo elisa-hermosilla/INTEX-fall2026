@@ -25,20 +25,20 @@ Every paid service the system needs, with a monthly estimate. **The figures belo
 | Application Load Balancer | HTTPS, health checks, two zones | $17–$25 | `[TBD: confirm]` |
 | RDS PostgreSQL (1 small instance + storage + backups) | The database | $15–$35 | `[TBD: confirm instance class and price]` |
 | S3 | Photos and documents | $1–$2 | `[TBD: confirm]` |
-| SES | Sign-in codes, auto-replies, notifications, donor updates | under $1 | `[TBD: confirm]` |
+| SES | Sign-in codes, auto-replies, notifications, donor newsletters | under $1 | `[TBD: confirm]` |
 | Route 53 hosted zone | DNS for the custom domain | about $1 | `[TBD: confirm]` |
 | Secrets Manager | Stores the database credentials | about $1 per secret | `[TBD: number of secrets]` |
 | Data transfer and logs | Outbound traffic, CloudWatch logs | $1–$5 | `[TBD: confirm]` |
 | NAT Gateway, if the VPC design uses one | Lets private subnets reach the internet | $0 or about $35 | `[TBD: is a NAT Gateway used? It is often the largest single line]` |
 | ACM certificate | HTTPS certificate | $0 | Free with the load balancer |
 | Domain registration | The site's name | $1–$2 (about $12–$20 a year) | `[TBD: domain and registrar]` |
-| Claude API | AI triage, draft replies, donor updates | under $1; budget $5 | See `docs/ai-services.md` |
+| Claude API | AI triage, draft replies, donor newsletters | under $1; budget $5 | See `docs/ai-services.md` |
 | Map tiles (OpenStreetMap) | Impact map background | $0 | Free under the OSM tile usage policy at low volume. `[TBD: confirm policy fits; add attribution]` |
 | Exchange-rate API | SBD to USD rate, one call a day | $0 | Free tier |
 
 **Estimated total: about $45 to $110 a month without a NAT Gateway, or about $80 to $145 with one.** `[TBD: replace with the AWS Pricing Calculator total and attach the calculator link]`
 
-`[TBD: the budget SRCA has set, and whether this total fits within it]`
+`[TBD: the budget SR&C has set, and whether this total fits within it]`
 
 ## Ways to lower the cost
 
@@ -54,12 +54,12 @@ Every paid service the system needs, with a monthly estimate. **The figures belo
 
 ## Ownership
 
-SRCA should own every account and the domain, with the team added as users during the project and removed at handoff.
+SR&C should own every account and the domain, with the team added as users during the project and removed at handoff.
 
 | Account | Owner today | Owner after handoff |
 | --- | --- | --- |
-| AWS account | `[TBD]` | SRCA `[TBD: named person]` |
-| Domain registrar | `[TBD]` | SRCA `[TBD]` |
-| Claude Console | `[TBD]` | SRCA `[TBD]` |
-| GitHub repository | `[TBD]` | SRCA `[TBD]` |
-| Email sending domain (SES) | `[TBD]` | SRCA `[TBD]` |
+| AWS account | `[TBD]` | SR&C `[TBD: named person]` |
+| Domain registrar | `[TBD]` | SR&C `[TBD]` |
+| Claude Console | `[TBD]` | SR&C `[TBD]` |
+| GitHub repository | `[TBD]` | SR&C `[TBD]` |
+| Email sending domain (SES) | `[TBD]` | SR&C `[TBD]` |

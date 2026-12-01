@@ -19,7 +19,9 @@ const path = require('node:path');
 const knex = require('../src/db/knex');
 const ai = require('../src/ai');
 const inquiries = require('../src/services/inquiries');
-const SAMPLES = require('../src/db/seed-data/inquiries');
+// Only inquiries that carry an expected answer are scored (a few seed
+// inquiries have none because no pillar clearly applies).
+const SAMPLES = require('../src/db/seed-data/inquiries').filter((sample) => sample.expect);
 
 const CONCURRENCY = 3; // a few at a time: gentle on the AI service and the database pool
 const OUT = path.join(__dirname, '..', 'docs', 'ai-accuracy-results.md');
@@ -108,7 +110,7 @@ async function main() {
   lines.push('| Field | Correct | Accuracy |', '| --- | --- | --- |');
   summary.forEach((s) => lines.push(`| ${s.label} | ${s.right} of ${s.total} | ${s.pct}% |`));
   lines.push(`| All four fields right | ${allRight} of ${scored.length} | ${scored.length ? Math.round((allRight / scored.length) * 1000) / 10 : 0}% |`, '');
-  lines.push('Likely value is a judgement call (low, medium or high), so some disagreement there is expected. Staff see every suggestion and can change it; changes are logged and shown on the AI accuracy page in the admin site.', '');
+  lines.push('Likely value is a judgment call (low, medium or high), so some disagreement there is expected. Staff see every suggestion and can change it; changes are logged with each inquiry (crm.ai_triage).', '');
 
   const misses = scored.filter((r) => !FIELDS.every(([f]) => r.correct[f]));
   lines.push('## Misses', '');

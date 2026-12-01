@@ -1,0 +1,29 @@
+<%# Documents (called "Accountability" in v0.1): published annual reports, financial statements and governance documents. %>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
+<%- include('../partials/public-header', { active: 'info' }) %>
+<main id="main">
+  <section class="band band-intro band-compact">
+    <div class="container">
+      <h1 class="page-title">Documents</h1>
+      <p class="lead"><%= page.intro.text %></p>
+    </div>
+  </section>
+
+  <section class="band" aria-label="Published documents">
+    <div class="container">
+      <% if (documents.length === 0) { %><p class="muted">Annual reports and governance documents will be published here.</p><% } %>
+      <ul class="grid grid-3 doc-list" data-reveal-group>
+        <% documents.forEach(function (d) { %>
+          <li>
+            <a class="card doc-link" href="/documents/<%= d.id %>/file">
+              <%- icon('file', { size: 24 }) %>
+              <span><span class="doc-title"><%= d.title %></span><span class="small muted"><%= d.type_label %><% if (d.year) { %> &middot; <%= d.year %><% } %> &middot; PDF</span></span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+      <p class="pill-row"><a class="pill-link" href="/about#legal-status">Legal status</a> <a class="pill-link" href="/impact">Impact &amp; Results</a> <a class="pill-link" href="/contact">Ask us for a document</a></p>
+    </div>
+  </section>
+</main>
+<%- include('../partials/public-footer') %>

@@ -1,9 +1,9 @@
 <%# Create or edit a staff user. Locals: person (null when creating), values, errors, roles, projects. %>
 <%- include('../partials/top') %>
 <% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
-<p class="crumbs"><a href="/admin/users">Users</a> / <%= person ? 'Edit' : 'Invite user' %></p>
+<a class="back-link" href="/admin/users"><%- icon('arrow-left') %> Back</a>
 <div class="page-head">
-  <h1><%= person ? `${person.first_name} ${person.last_name}` : 'Invite user' %></h1>
+  <h1><%= person ? `${person.first_name} ${person.last_name}` : 'Invite User' %></h1>
   <% if (person && !person.is_active) { %><span class="pill pill-closed">Deactivated</span><% } %>
 </div>
 
@@ -43,7 +43,7 @@
           <label class="chip"><input type="checkbox" name="roles" value="<%= r.id %>" <%= values.roleIds.includes(r.id) ? 'checked' : '' %>> <%= r.label %></label>
         <% }) %>
       </div>
-      <span class="hint">Admin, Editor and Viewer sign in to the admin site. Field staff sign in to the SRCA app only. A person can hold more than one role.</span>
+      <span class="hint">Admin, Editor and Viewer sign in to the admin site. Field staff sign in to the SR&amp;C app only. A person can hold more than one role.</span>
       <%- err('roles') %>
     </fieldset>
 
@@ -53,12 +53,12 @@
         <option value="en" <%= values.preferred_language === 'en' ? 'selected' : '' %>>English</option>
         <option value="pis" <%= values.preferred_language === 'pis' ? 'selected' : '' %>>Solomon Islands Pijin</option>
       </select>
-      <span class="hint">The SRCA app starts in this language. The user can switch it in Settings.</span>
+      <span class="hint">The SR&amp;C app starts in this language. The user can switch it in Settings.</span>
     </div>
 
     <fieldset class="field">
       <legend>Assigned projects (field staff)</legend>
-      <% if (projects.length === 0) { %><p class="muted">No projects yet. Add them under Projects.</p><% } %>
+      <% if (projects.length === 0) { %><p class="muted">No projects yet. Add them under Projects &amp; Businesses.</p><% } %>
       <div class="chips">
         <% projects.forEach(function (p) { %>
           <label class="chip"><input type="checkbox" name="projects" value="<%= p.id %>" <%= values.projectIds.includes(p.id) ? 'checked' : '' %>> <%= p.name %></label>

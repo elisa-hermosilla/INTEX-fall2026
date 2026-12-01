@@ -114,8 +114,8 @@ async function loadInquiryPage(id) {
 // ---------------------------------------------------------------- inbox
 router.get('/inquiries', async (req, res) => {
   const filters = crm.parseFilters(req.query, req.user);
-  const [list, stats, options] = await Promise.all([crm.listInquiries(filters), crm.inboxStats(), crm.filterOptions()]);
-  res.render('admin/crm/inquiries', { title: 'Inquiries and contacts', section: 'inquiries', filters, params: crm.filterParams(filters), list, stats, options });
+  const [list, stats, options, tabCounts] = await Promise.all([crm.listInquiries(filters), crm.inboxStats(), crm.filterOptions(), crm.inboxTabCounts(filters)]);
+  res.render('admin/crm/inquiries', { title: 'Inquiries', section: 'inquiries', filters, params: crm.filterParams(filters), list, stats, options, tabCounts, filtersOpen: req.query.filters === 'open' });
 });
 
 // ---------------------------------------------------------------- CSV export
@@ -327,8 +327,11 @@ router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
 // ---------------------------------------------------------------- contacts: list and form
 router.get('/contacts', async (req, res) => {
   const filters = crm.parseFilters(req.query, req.user);
-  const [list, options] = await Promise.all([crm.listContacts(filters), crm.filterOptions()]);
-  res.render('admin/crm/contacts', { title: 'Contacts', section: 'inquiries', filters, params: crm.filterParams(filters), list, options });
+  // The contact list has its own two tabs: Active, and Archived (which includes erased contacts).
+  const tab = req.query.tab === 'archived' ? 'archived' : 'active';
+  filters.archived = tab === 'archived';
+  const [list, options, tabCounts] = await Promise.all([crm.listContacts(filters), crm.filterOptions(), crm.contactTabCounts(filters)]);
+  res.render('admin/crm/contacts', { title: 'Contacts', section: 'inquiries', filters, tab, params: { ...crm.filterParams(filters), show: '', tab }, list, options, tabCounts, filtersOpen: req.query.filters === 'open' });
 });
 
 async function contactFormOptions() {

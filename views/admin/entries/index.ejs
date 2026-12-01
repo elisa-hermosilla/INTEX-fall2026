@@ -1,73 +1,72 @@
-<%- include('../partials/top') %>
+<%#
+  Field Entries: one list with Pending, Approved and Rejected tabs.
+  Change requests from the phone are part of the Pending list (v0.2), marked
+  with a "Change request" or "Conflict" badge. Each row opens a full page.
+%>
+<%- include('../partials/top', { styles: ['/css/admin-entries.css'] }) %>
 <%
-  const link = (extra) => '/admin/entries' + qs(Object.assign({}, filters, extra));
-  const here = link({ id: entry ? entry.id : '' });
+  // The tab, search and filters travel with every link, so the detail page
+  // can come back to this exact list and step through it in the same order.
+  const listParams = { tab: ctx.tab, q: ctx.q, project: ctx.project, by: ctx.by, type: ctx.type };
+  const filtered = ctx.q || ctx.project || ctx.by || ctx.type;
+  const emptyText = filtered ? 'No entries match the search and filters.' : ctx.tab === 'pending' ? 'Nothing is waiting for review.' : `No ${ctx.tab} entries yet.`;
 %>
 <div class="page-head">
   <div>
-    <h1>Field entry review</h1>
-    <p>Entries synced from the SRCA app. Only approved entries appear on the public site.</p>
+    <h1>Field Entries</h1>
+    <p>Entries synced from the SR&amp;C app. Only approved entries appear on the public site.</p>
   </div>
 </div>
 
-<form class="filters" method="get" action="/admin/entries">
-  <input type="hidden" name="status" value="<%= tab %>">
-  <div class="field">
-    <label for="q">Search notes and projects</label>
-    <input type="search" id="q" name="q" value="<%= filters.q %>">
-  </div>
-  <div class="field">
-    <label for="project">Project</label>
-    <select id="project" name="project" data-autosubmit>
-      <option value="">All projects</option>
-      <% projects.forEach(function (p) { %><option value="<%= p.id %>" <%= String(filters.project) === String(p.id) ? 'selected' : '' %>><%= p.name %></option><% }) %>
-    </select>
-  </div>
-  <div class="field">
-    <label for="by">Recorded by</label>
-    <select id="by" name="by" data-autosubmit>
-      <option value="">All field staff</option>
-      <% staff.forEach(function (s) { %><option value="<%= s.id %>" <%= String(filters.by) === String(s.id) ? 'selected' : '' %>><%= s.first_name %> <%= s.last_name %></option><% }) %>
-    </select>
-  </div>
-  <div class="field"><button class="button button-outline" type="submit">Apply filters</button></div>
-</form>
+<%- include('../partials/list-head', {
+  action: '/admin/entries',
+  tab: ctx.tab,
+  tabs: [
+    { key: 'pending', label: 'Pending', count: counts.pending },
+    { key: 'approved', label: 'Approved', count: counts.approved },
+    { key: 'rejected', label: 'Rejected', count: counts.rejected },
+  ],
+  q: ctx.q,
+  searchLabel: 'Search notes and projects',
+  filters: [
+    { name: 'project', label: 'Project or business', all: 'All projects', value: ctx.project, options: projects.map((p) => ({ value: p.id, label: p.name })) },
+    { name: 'type', label: 'Entry type', all: 'All entry types', value: ctx.type, options: types.map((t) => ({ value: t.id, label: t.label })) },
+    { name: 'by', label: 'Recorded by', all: 'All field staff', value: ctx.by, options: staff.map((s) => ({ value: s.id, label: s.first_name + ' ' + s.last_name })) },
+  ],
+  filtersOpen: filtersOpen,
+}) %>
 
-<nav class="tabs" aria-label="Entry status">
-  <a href="<%= link({ status: 'pending', id: '' }) %>" <% if (tab === 'pending') { %>aria-current="page"<% } %>>Pending (<%= pendingCount %>)</a>
-  <a href="<%= link({ status: 'approved', id: '' }) %>" <% if (tab === 'approved') { %>aria-current="page"<% } %>>Approved</a>
-  <a href="<%= link({ status: 'rejected', id: '' }) %>" <% if (tab === 'rejected') { %>aria-current="page"<% } %>>Rejected</a>
-  <a href="/admin/edit-requests">Change requests (<%= requestCount %>)</a>
-</nav>
-
-<div class="cols cols-list-detail">
-  <section class="card" style="padding: 0" aria-label="Entries">
-    <% if (list.length === 0) { %>
-      <p style="padding: var(--space-4)" class="muted"><%= tab === 'pending' ? 'Nothing is waiting for review.' : 'No entries match.' %></p>
-    <% } %>
-    <ul class="item-list">
-      <% list.forEach(function (e) { %>
-        <li>
-          <a class="item" data-entry-id="<%= e.id %>" href="<%= link({ id: e.id }) %>" <% if (entry && entry.id === e.id) { %>aria-current="true"<% } %>>
-            <span class="item-title"><span><%= e.project_name %></span><span class="pill <%= pillClass(e.status) %>"><%= e.status_label %></span></span>
-            <span class="small muted">
-              <%= e.entry_type_label %> &middot; <%= e.recorded_by_name %> &middot; Synced <%= fmtDate(e.synced_at, { year: false }) %>
-              <% if (e.expected_photos > 0) { %>&middot; <%= e.photos_received %> of <%= e.expected_photos %> photos<% } %>
-              <% if (e.possible_duplicate_of_id) { %>&middot; <strong class="bad">Possible duplicate</strong><% } %>
-              <% if (e.latitude === null) { %>&middot; No GPS<% } %>
+<section class="card entry-list" aria-label="Entries">
+  <% if (list.length === 0) { %>
+    <p class="muted entry-list-empty"><%= emptyText %></p>
+  <% } %>
+  <ul class="item-list">
+    <% list.forEach(function (e) { %>
+      <%
+        // A waiting change request is what the reviewer must deal with first,
+        // so its row opens the request; other rows open the entry.
+        const href = e.open_request_id ? `/admin/edit-requests/${e.open_request_id}` : `/admin/entries/${e.id}${qs(listParams)}`;
+      %>
+      <li>
+        <a class="item" data-entry-id="<%= e.id %>" href="<%= href %>">
+          <span class="item-title">
+            <span><%= e.project_name %></span>
+            <span class="entry-badges">
+              <% if (e.open_request_status === 'conflict') { %><span class="pill pill-danger">Conflict</span>
+              <% } else if (e.open_request_status) { %><span class="pill pill-talking">Change request</span><% } %>
+              <% if (e.status !== 'conflict') { %><span class="pill <%= pillClass(e.status) %>"><%= e.status_label %></span><% } %>
             </span>
-          </a>
-        </li>
-      <% }) %>
-    </ul>
-  </section>
-
-  <div class="stack">
-    <% if (entry) { %>
-      <%- include('_detail', { entry: entry, returnTo: here }) %>
-    <% } else { %>
-      <section class="card"><p class="muted">Choose an entry from the list to review it.</p></section>
-    <% } %>
-  </div>
-</div>
+          </span>
+          <span class="small muted">
+            <%= e.entry_type_label %> &middot; <%= fmtDate(e.entry_date) %> &middot; <%= e.recorded_by_name %> &middot; Synced <%= fmtDate(e.synced_at, { year: false }) %>
+            <% if (e.expected_photos > 0) { %>&middot; <%= e.photos_received %> of <%= e.expected_photos %> photos<% } %>
+            <% if (e.possible_duplicate_of_id) { %>&middot; <span class="bad">Possible duplicate</span><% } %>
+            <% if (e.latitude === null) { %>&middot; No GPS<% } %>
+          </span>
+        </a>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+<% if (list.length === 200) { %><p class="hint">Showing the 200 most recent. Use the search or Filters to narrow the list.</p><% } %>
 <%- include('../partials/bottom') %>

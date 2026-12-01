@@ -1,0 +1,46 @@
+/* The visual editor for long text fields (public/js/admin-editor.js).
+   Small adjustments so the vendored Toast UI editor matches the admin site:
+   our fonts, borders and focus color. Colors come from tokens.css. */
+.rich-editor {
+  margin-top: var(--space-1);
+  background: var(--surface);
+}
+
+.rich-editor .toastui-editor-defaultUI {
+  border-color: var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.rich-editor .toastui-editor-defaultUI:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rich-editor .toastui-editor-defaultUI-toolbar {
+  background: var(--canvas);
+  border-bottom-color: var(--border);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+
+.rich-editor .toastui-editor-contents {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.rich-editor .toastui-editor-contents p,
+.rich-editor .toastui-editor-contents li {
+  color: var(--ink);
+}
+
+.rich-editor .toastui-editor-contents h1,
+.rich-editor .toastui-editor-contents h2,
+.rich-editor .toastui-editor-contents h3 {
+  font-family: var(--font-display);
+  color: var(--ink);
+  border-bottom: 0;
+}
+
+.rich-editor .toastui-editor-contents a {
+  color: var(--link);
+}

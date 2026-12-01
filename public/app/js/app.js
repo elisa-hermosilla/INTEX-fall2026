@@ -130,7 +130,7 @@
     tabs.hidden = !state.user;
     tabs.setAttribute('aria-label', t('nav.label'));
     applyStrings(tabs);
-    var current = state.view === 'form' ? 'new' : state.view === 'detail' ? 'entries' : state.view;
+    var current = state.view === 'form' ? 'new' : state.view === 'detail' ? 'entries' : state.view === 'project' ? 'home' : state.view;
     tabs.querySelectorAll('a').forEach(function (a) {
       if (a.getAttribute('data-tab') === current) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -185,10 +185,28 @@
   }
 
   // ---------------------------------------------------------------- install
+  // True once the app runs from the home screen, or the browser has told us
+  // it was installed. The "Put the app on your phone" button is then hidden.
+  function isInstalled() {
+    return state.installed || navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
+
+  // The install button and its pop-up of steps. Shown on Home, Settings and
+  // the first-run screen until the app is installed.
   function installGuide(container) {
+    if (isInstalled()) { container.replaceChildren(); return; }
     var guide = clone('tpl-install');
+    var dialog = slot(guide, 'dialog');
     var button = slot(guide, 'installButton');
     if (state.installEvent) button.hidden = false;
+    slot(guide, 'open').addEventListener('click', function () {
+      // Very old browsers have no showModal; show the steps in the page instead.
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+    });
+    slot(guide, 'close').addEventListener('click', function () {
+      if (dialog.close) dialog.close(); else dialog.removeAttribute('open');
+    });
     button.addEventListener('click', function () {
       if (!state.installEvent) return;
       state.installEvent.prompt();
@@ -283,18 +301,18 @@
       slot(root, 'today').textContent = entries.filter(function (e) { return e.recordedAt && localDate(new Date(e.recordedAt)) === today; }).length;
       slot(root, 'waiting').textContent = w.entries + w.requests;
 
-      entries.sort(function (a, b) { return a.recordedAt < b.recordedAt ? 1 : -1; });
-      var recent = slot(root, 'recent');
-      entries.slice(0, 5).forEach(function (e) { recent.appendChild(entryRow(e, w)); });
-      slot(root, 'recentEmpty').hidden = entries.length > 0;
-
       var mine = state.projects.filter(function (p) { return p.assigned; });
       var list = slot(root, 'projects');
       mine.forEach(function (p) {
         var row = clone('tpl-project-row');
         var link = slot(row, 'link');
-        link.href = '#/new/' + p.id;
-        link.setAttribute('aria-label', t('home.recordFor', { project: p.name }));
+        // The name opens the project's page; the bordered plus goes straight
+        // to the entry form with this project already chosen.
+        link.href = '#/project/' + p.id;
+        link.setAttribute('aria-label', t('home.openProject', { project: p.name }));
+        var record = slot(row, 'record');
+        record.href = '#/new/' + p.id;
+        record.setAttribute('aria-label', t('home.recordFor', { project: p.name }));
         slot(row, 'title').textContent = p.name;
         slot(row, 'meta').textContent = p.village + ', ' + p.province;
         list.appendChild(row);
@@ -302,7 +320,7 @@
       slot(root, 'projectsEmpty').hidden = mine.length > 0;
 
       slot(root, 'lastSync').textContent = r[2] ? t('home.lastSync', { when: niceDateTime(r[2]) }) : t('home.neverSynced');
-      if (state.installEvent) installGuide(slot(root, 'install'));
+      installGuide(slot(root, 'install'));
 
       return buildBanners(slot(root, 'banners'), w).then(function () {
         if (state.justReady) {
@@ -312,6 +330,34 @@
         }
         show(root, 'home');
       });
+    });
+  }
+
+  // ---------------------------------------------------------------- project info
+  // Everything shown here is already on the phone (the project list from the
+  // last sync and this worker's own entries), so it works with no signal.
+  function showProject(id) {
+    var project = projectById(Number(id));
+    if (!project) { location.hash = '#/home'; return null; }
+    return Promise.all([db.all('entries'), sync.waiting()]).then(function (r) {
+      var root = clone('tpl-project');
+      slot(root, 'name').textContent = project.name;
+      slot(root, 'place').textContent = project.village + ', ' + project.province;
+      slot(root, 'record').href = '#/new/' + project.id;
+      slot(root, 'kind').textContent = t('project.kind.' + (project.type === 'business' ? 'business' : 'project'));
+      slot(root, 'pillar').textContent = project.pillar_name;
+      if (project.description) {
+        var about = slot(root, 'about');
+        about.textContent = project.description;
+        about.hidden = false;
+      }
+      var mine = r[0].filter(function (e) { return String(e.projectId) === String(project.id); });
+      mine.sort(function (a, b) { return a.recordedAt < b.recordedAt ? 1 : -1; });
+      var list = slot(root, 'entries');
+      mine.slice(0, 10).forEach(function (e) { list.appendChild(entryRow(e, r[1])); });
+      slot(root, 'entriesEmpty').hidden = mine.length > 0;
+      show(root, 'project');
+      return null;
     });
   }
 
@@ -1015,10 +1061,11 @@
 
   // ---------------------------------------------------------------- sync wiring
   function loadState() {
-    return Promise.all([db.setting('user'), db.setting('language'), db.lookup('projects')]).then(function (r) {
+    return Promise.all([db.setting('user'), db.setting('language'), db.lookup('projects'), db.setting('installed')]).then(function (r) {
       state.user = r[0] || null;
       state.lang = r[1] || (r[0] && r[0].language) || 'en';
       state.projects = r[2] || [];
+      if (r[3]) state.installed = true;
     });
   }
 
@@ -1089,6 +1136,7 @@
     else if (name === 'change') showForm('change', id);
     else if (name === 'entries') showEntries();
     else if (name === 'entry') showDetail(id);
+    else if (name === 'project') showProject(id);
     else if (name === 'settings') showSettings();
     else showHome();
   }
@@ -1106,6 +1154,14 @@
     window.addEventListener('beforeinstallprompt', function (event) {
       event.preventDefault();
       state.installEvent = event;
+      refreshSoon();
+    });
+    // The browser reports a finished install: remember it on this phone and
+    // take the install button away.
+    window.addEventListener('appinstalled', function () {
+      state.installed = true;
+      state.installEvent = null;
+      db.setSetting('installed', true).catch(function () {});
       refreshSoon();
     });
     document.addEventListener('visibilitychange', function () {

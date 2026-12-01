@@ -1,28 +1,28 @@
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
 <div class="page-head">
   <div>
-    <h1>Donor updates</h1>
-    <p>Turn a period's approved field results into an update. The numbers come from the data; a person approves every word before it is sent.</p>
+    <h1>Donor Newsletter</h1>
+    <p>Turn the approved field results for a range of dates into a newsletter for donors. The numbers come from the data; a person approves every word before it is sent.</p>
   </div>
   <% if (user.can.can_publish) { %>
-    <a class="button" href="/admin/updates/new"><%- icon('plus') %> New update</a>
+    <a class="button" href="/admin/updates/new"><%- icon('plus') %> New newsletter</a>
   <% } %>
 </div>
 
-<p class="muted"><%= subscribers %> contact<%= subscribers === 1 ? '' : 's' %> currently opted in to updates.</p>
+<p class="muted"><%= subscribers %> contact<%= subscribers === 1 ? '' : 's' %> currently opted in to the newsletter.</p>
 
-<div class="table-wrap" role="region" aria-label="Donor updates" tabindex="0">
+<div class="table-wrap" role="region" aria-label="Donor newsletters" tabindex="0">
   <table>
     <thead>
       <tr><th>Title</th><th>Period</th><th>Status</th><th>Created</th><th><span class="visually-hidden">Actions</span></th></tr>
     </thead>
     <tbody>
       <% if (rows.length === 0) { %>
-        <tr><td colspan="5">No donor updates yet. Choose "New update" to draft the first one.</td></tr>
+        <tr><td colspan="5">No newsletters yet. Choose "New newsletter" to draft the first one.</td></tr>
       <% } %>
       <% rows.forEach(function (u) { %>
         <tr>
-          <td><a href="/admin/updates/<%= u.id %>"><strong><%= u.title %></strong></a></td>
+          <td><a href="/admin/updates/<%= u.id %>"><%= u.title %></a></td>
           <td class="nowrap"><%= fmtDate(u.period_start) %> to <%= fmtDate(u.period_end) %></td>
           <td><span class="pill <%= pillClass(u.status) %>"><%= u.status === 'draft' ? 'Draft' : u.status === 'approved' ? 'Approved' : 'Sent' %></span></td>
           <td><%= fmtDate(u.created_at) %><br><span class="small muted"><%= u.created_by_name %></span></td>

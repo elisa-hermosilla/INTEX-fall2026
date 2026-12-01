@@ -1,4 +1,4 @@
-// Public form submissions: the Get involved inquiry form and the Contact
+// Public form submissions: the Get Involved inquiry form and the Contact
 // page's quick message. Both create an inquiry through the shared intake
 // service, so repeat submitters, triage, auto-reply and ownership work the
 // same way whichever form was used.
@@ -29,16 +29,24 @@ function sourcePage(req) {
   return given.startsWith('/') && !given.startsWith('//') ? given.slice(0, 255) : req.path;
 }
 
+// The pop-up sends the same form with fetch and marks the request, so the
+// server can answer with just the form (with errors) or just the thank-you
+// message instead of a whole page.
+const fromDialog = (req) => req.get('x-requested-with') === 'srca-inquiry-dialog';
+
+const STEPS = ['You will get an email confirming we received it.', 'Someone from the SR&C office reads every inquiry.', 'We reply within 5 business days.'];
+
 // ---------------------------------------------------------------- inquiry form
 router.post('/get-involved', publicFormLimit, async (req, res) => {
   const body = req.body || {};
-  if (isBot(body)) return res.redirect(303, '/get-involved/thanks');
+  const done = () => (fromDialog(req) ? res.render('public/partials/inquiry-thanks', { steps: STEPS }) : res.redirect(303, '/get-involved/thanks'));
+  if (isBot(body)) return done();
 
   const { values, errors, options } = await inquiries.validate({ ...body, source_page: sourcePage(req) });
   if (Object.keys(errors).length) {
-    // Show the form again on its own page with what the person typed and
-    // each problem next to its field.
-    return res.status(422).render('public/inquiry-form-page', {
+    // Show the form again with what the person typed and each problem next
+    // to its field: inside the pop-up, or on the form's own page.
+    const locals = {
       title: 'Tell us how you would like to help',
       description: '',
       noindex: true,
@@ -61,15 +69,19 @@ router.post('/get-involved', publicFormLimit, async (req, res) => {
         consent: text(body.consent),
         newsletter: text(body.newsletter),
       },
-    });
+    };
+    if (fromDialog(req)) return res.status(422).render('public/partials/inquiry-form', { ...locals, headingTag: 'h2', inDialog: true });
+    return res.status(422).render('public/inquiry-form-page', locals);
   }
 
   await inquiries.create(values, req);
   // POST/Redirect/GET: refreshing the confirmation page cannot send the form twice.
-  return res.redirect(303, '/get-involved/thanks');
+  return done();
 });
 
 // ---------------------------------------------------------------- contact quick message
+// Creates an "Ask a question" inquiry (v0.2), so it is triaged and answered
+// like every other inquiry.
 router.post('/contact', publicFormLimit, async (req, res) => {
   const body = req.body || {};
   if (isBot(body)) return res.redirect(303, '/contact/thanks');

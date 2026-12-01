@@ -99,3 +99,35 @@ td .overdue {
 .table-wrap table {
   min-width: 48rem;
 }
+
+/* ---------------------------------------------------------------- dashboard
+   The widgets sit side by side whenever there is room for at least two
+   (v0.2), and stack on a phone. auto-fit does this without a breakpoint, so
+   it also works when the browser window is narrow or zoomed in. */
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.dash-card {
+  padding: 0;
+}
+
+.dash-card h2 {
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+
+.dash-empty {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.dash-more {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: 0.92rem;
+}

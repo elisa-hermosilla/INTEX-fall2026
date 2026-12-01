@@ -34,9 +34,9 @@ router.use(require('./entries'));
 router.use(require('./stories'));
 router.use(require('./crm'));
 router.use(require('./site'));
+router.use(require('./projects'));
 router.use(require('./data'));
 router.use(require('./audit'));
-router.use(require('./ai'));
 router.use(require('./updates'));
 router.use(require('./university'));
 

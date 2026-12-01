@@ -1,4 +1,4 @@
-<%- include('partials/top') %>
+<%- include('partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <%
   const row = (i) => `
     <li>
@@ -17,12 +17,12 @@
 </div>
 
 <div class="stat-grid">
-  <a class="stat" href="/admin/inquiries">
+  <a class="stat" href="/admin/inquiries?tab=all">
     <b>Open inquiries</b>
     <span class="figure"><%= fmtNumber(metrics.open) %></span>
     <small>Still being worked</small>
   </a>
-  <a class="stat" href="/admin/inquiries?overdue=1">
+  <a class="stat" href="/admin/inquiries?tab=all&amp;show=overdue">
     <b>Overdue inquiries</b>
     <span class="figure <%= metrics.overdue ? 'figure-danger' : '' %>"><%= fmtNumber(metrics.overdue) %></span>
     <small>No reply after 5 business days</small>
@@ -39,24 +39,26 @@
   </div>
 </div>
 
-<div class="cols cols-2">
-  <section class="card" style="padding: 0">
-    <h2 style="padding: var(--space-4) var(--space-4) 0">Assigned to me</h2>
+<%# The three widgets sit side by side whenever there is room (v0.2), and stack on a phone. %>
+<div class="dash-grid">
+  <section class="card dash-card">
+    <h2>Assigned to me</h2>
     <% if (assignedToMe.length === 0) { %>
-      <p class="muted" style="padding: 0 var(--space-4) var(--space-4)">No inquiries are waiting for your reply.</p>
+      <p class="muted dash-empty">No inquiries are waiting for your reply.</p>
     <% } %>
     <ul class="item-list"><%- assignedToMe.map(row).join('') %></ul>
+    <p class="dash-more"><a href="/admin/inquiries?tab=mine">All inquiries assigned to me</a></p>
   </section>
-  <section class="card" style="padding: 0">
-    <h2 style="padding: var(--space-4) var(--space-4) 0">Unassigned</h2>
+  <section class="card dash-card">
+    <h2>Unassigned</h2>
     <% if (unassigned.length === 0) { %>
-      <p class="muted" style="padding: 0 var(--space-4) var(--space-4)">Every inquiry has an owner.</p>
+      <p class="muted dash-empty">Every inquiry has an owner.</p>
     <% } %>
     <ul class="item-list"><%- unassigned.map(row).join('') %></ul>
+    <p class="dash-more"><a href="/admin/inquiries?tab=unassigned">All unassigned inquiries</a></p>
+  </section>
+  <section class="card dash-chart">
+    <%- chart %>
   </section>
 </div>
-
-<section class="card" style="margin-top: var(--space-5); max-width: 40rem">
-  <%- chart %>
-</section>
 <%- include('partials/bottom') %>

@@ -1,10 +1,10 @@
 <%# One pillar: what it is for, goals, results (from approved entries), projects and a story. %>
-<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
 <%- include('../partials/public-header', { active: 'about' }) %>
 <main id="main">
   <section class="band band-intro">
     <div class="container">
-      <p class="breadcrumb"><a href="/about">About</a> / <a href="/about#focus-areas">Focus areas</a> / <%= pillar.name %></p>
+      <p class="back-row"><a class="pill-link" href="/about#focus-areas">&larr; About: three pillars of focus</a></p>
       <nav class="pill-switch" aria-label="Focus areas">
         <% pillars.forEach(function (p) { %>
           <a href="/pillars/<%= p.slug %>" <% if (p.id === pillar.id) { %>aria-current="page"<% } %>><%- icon(p.icon || 'check', { size: 18 }) %> <%= p.name %></a>
@@ -34,7 +34,7 @@
           <h2 class="h2-small">Results</h2>
           <p class="small muted">From approved field entries<% if (results && results.as_of) { %> &middot; as of <%= fmtDate(results.as_of) %><% } %></p>
         </div>
-        <dl class="grid grid-3 stat-list">
+        <dl class="grid grid-3 stat-list" data-reveal-group>
           <div class="card card-flat stat-card"><dt>People served</dt><dd class="metric"><%= fmtNumber(results ? results.people_served : 0) %></dd></div>
           <div class="card card-flat stat-card"><dt>Project visits this year</dt><dd class="metric"><%= fmtNumber(results ? results.visits_this_year : 0) %></dd></div>
           <div class="card card-flat stat-card"><dt>Active <%= pillar.code === 'job_creation' ? 'businesses' : 'projects' %></dt><dd class="metric"><%= fmtNumber(results ? results.active_projects : 0) %></dd></div>
@@ -43,21 +43,21 @@
     </div>
   </section>
 
-  <section class="band" id="projects" aria-labelledby="projects-title">
+  <section class="band" id="projects" aria-labeledby="projects-title">
     <div class="container">
       <h2 id="projects-title"><%= pillar.code === 'job_creation' ? 'Businesses' : 'Projects' %></h2>
       <% if (projects.length === 0) { %><p class="muted">Projects under this pillar will be listed here.</p><% } %>
-      <div class="grid grid-3">
+      <div class="grid grid-3" data-reveal-group>
         <% projects.forEach(function (p) { %>
-          <article class="card card-flat">
+          <article class="card project-card">
             <%- include('partials/photo', { photo: p.photo, placeholder: 'Project photo' }) %>
-            <h3><%= p.name %></h3>
+            <h3 class="card-title"><%= p.name %></h3>
             <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= p.village %>, <%= p.province %></p>
             <p><%= p.description %></p>
-            <% if (p.type !== 'business' || Number(p.people_served) > 0) { %><p class="small muted"><strong><%= fmtNumber(p.people_served) %></strong> people served &middot; <strong><%= fmtNumber(p.visits) %></strong> visits</p><% } %>
-            <p class="small">
-              <% if (p.type === 'business') { %><a href="/businesses/<%= p.slug %>">Business profile<span class="visually-hidden">: <%= p.name %></span></a> &middot; <% } %>
-              <a href="/info?pillar=<%= pillar.code %>#impact-map">View on impact map<span class="visually-hidden">: <%= p.name %></span></a>
+            <% if (p.type !== 'business' || Number(p.people_served) > 0) { %><p class="small muted"><%= fmtNumber(p.people_served) %> people served &middot; <%= fmtNumber(p.visits) %> visits</p><% } %>
+            <p class="pill-row card-foot">
+              <% if (p.type === 'business') { %><a class="pill-link" href="/businesses/<%= p.slug %>">Business profile<span class="visually-hidden">: <%= p.name %></span></a><% } %>
+              <a class="pill-link" href="/impact?pillar=<%= pillar.code %>">On the map<span class="visually-hidden">: <%= p.name %></span></a>
             </p>
           </article>
         <% }) %>
@@ -66,14 +66,14 @@
   </section>
 
   <% if (story) { %>
-    <section class="band band-tint" aria-labelledby="story-title">
-      <div class="container split">
+    <section class="band band-tint" aria-labeledby="story-title">
+      <div class="container split" data-reveal>
         <%- include('partials/photo', { photo: story.photo, placeholder: 'Story photo', sizes: '(min-width: 860px) 50vw, 100vw' }) %>
         <div>
           <p class="eyebrow">Success story</p>
           <h2 id="story-title"><%= story.title %></h2>
           <p><%= excerpt(story.body, 260) %></p>
-          <p><a href="/stories/<%= story.slug %>"><strong>Read this story</strong></a></p>
+          <p class="pill-row"><a class="pill-link" href="/stories/<%= story.slug %>">Read this story</a> <a class="pill-link" href="/stories">More stories</a></p>
         </div>
       </div>
     </section>

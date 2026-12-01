@@ -1,71 +1,105 @@
-<%# University board home. Locals: problems, queue (applications needing a decision), reports (waiting for acceptance), showArchived. %>
-<%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
+<%#
+  University Board home: three tabs (v0.2).
+    applications  applications waiting for a decision
+    reports       progress reports waiting to be accepted
+    problems      the problems themselves (the only tab with New Problem)
+  Locals: tab, tabs, search, filtersOpen, problemList, problemFilter, pillars,
+  statuses, and per tab: queue | reports | problems, status, pillar.
+%>
+<%- include('../partials/top') %>
+<%
+  const problemOptions = problemList.map(function (p) { return { value: p.id, label: p.title }; });
+%>
 <div class="page-head">
   <div>
-    <h1>University board</h1>
+    <h1>University Board</h1>
     <p>Post problems for student teams, score applications against the rubric, and release funding at milestones.</p>
   </div>
-  <% if (user.can.can_publish) { %>
-    <a class="button" href="/admin/university/problems/new"><%- icon('plus') %> New problem</a>
+  <% if (tab === 'problems' && user.can.can_publish) { %>
+    <a class="button" href="/admin/university/problems/new"><%- icon('plus') %> New Problem</a>
   <% } %>
 </div>
 
-<div class="cols cols-2">
-  <section class="card">
-    <h2>Applications to review</h2>
-    <% if (queue.length === 0) { %><p class="muted">No applications are waiting for a decision.</p><% } %>
-    <ul class="item-list">
-      <% queue.forEach(function (a) { %>
-        <li>
-          <a class="item" href="/admin/university/applications/<%= a.id %>">
-            <span class="item-title"><span><%= a.team_name %></span><span class="pill <%= pillClass(a.status) %>"><%= a.status_label %></span></span>
-            <span class="small muted"><%= a.university %> &middot; <%= a.problem_title %> &middot; received <%= fmtDate(a.submitted_at) %></span>
-          </a>
-        </li>
-      <% }) %>
-    </ul>
-  </section>
-  <section class="card">
-    <h2>Progress reports to accept</h2>
-    <% if (reports.length === 0) { %><p class="muted">No progress reports are waiting.</p><% } %>
-    <ul class="item-list">
-      <% reports.forEach(function (r) { %>
-        <li>
-          <a class="item" href="/admin/university/applications/<%= r.application_id %>#milestones">
-            <span class="item-title"><span><%= r.team_name %></span><span class="pill pill-pending">Waiting</span></span>
-            <span class="small muted"><%= r.milestone_title %> &middot; sent <%= fmtDate(r.submitted_at) %></span>
-          </a>
-        </li>
-      <% }) %>
-    </ul>
-  </section>
-</div>
+<% if (tab === 'applications') { %>
+  <%- include('../partials/list-head', {
+    action: '/admin/university', tabs: tabs, tab: tab, q: search, searchLabel: 'Search by team, university or problem', filtersOpen: filtersOpen,
+    filters: [{ name: 'problem', label: 'Problem', all: 'All problems', value: problemFilter || '', options: problemOptions }],
+  }) %>
+  <div class="table-wrap" role="region" aria-label="Applications to review" tabindex="0">
+    <table>
+      <thead>
+        <tr><th scope="col">Team</th><th scope="col">Problem</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        <% if (queue.length === 0) { %><tr><td colspan="5"><%= search || problemFilter ? 'No application matches this search and these filters.' : 'No applications are waiting for a decision.' %></td></tr><% } %>
+        <% queue.forEach(function (a) { %>
+          <tr>
+            <td><a href="/admin/university/applications/<%= a.id %>"><%= a.team_name %></a><br><span class="small muted"><%= a.university %><% if (a.program) { %> &middot; <%= a.program %><% } %></span></td>
+            <td><%= a.problem_title %></td>
+            <td class="nowrap"><%= fmtDate(a.submitted_at) %></td>
+            <td><span class="pill <%= pillClass(a.status) %>"><%= a.status_label %></span></td>
+            <td><a class="button button-outline button-small" href="/admin/university/applications/<%= a.id %>">Review<span class="visually-hidden"> <%= a.team_name %></span></a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
 
-<h2 class="section-gap">Problems</h2>
-<div class="tabs" role="navigation" aria-label="Show">
-  <a href="/admin/university" <% if (!showArchived) { %>aria-current="page"<% } %>>Current</a>
-  <a href="/admin/university?archived=1" <% if (showArchived) { %>aria-current="page"<% } %>>Archived</a>
-</div>
-<div class="table-wrap" role="region" aria-label="Problems" tabindex="0">
-  <table>
-    <thead>
-      <tr><th>Problem</th><th>Pillar</th><th>Status</th><th class="num">Funding</th><th class="num">Applications</th><th><span class="visually-hidden">Actions</span></th></tr>
-    </thead>
-    <tbody>
-      <% if (problems.length === 0) { %>
-        <tr><td colspan="6"><%= showArchived ? 'No archived problems.' : 'No problems yet. Choose "New problem" to post the first one.' %></td></tr>
-      <% } %>
-      <% problems.forEach(function (p) { %>
-        <tr>
-          <td><a href="/admin/university/problems/<%= p.id %>"><strong><%= p.title %></strong></a><% if (p.skills_needed) { %><br><span class="small muted"><%= p.skills_needed %></span><% } %></td>
-          <td><%= p.pillar_name %></td>
-          <td><span class="pill <%= pillClass(p.archived_at ? 'archived' : p.status) %>"><%= p.archived_at ? 'Archived' : p.status_label %></span></td>
-          <td class="num"><%= p.total_funding === null ? '' : fmtMoney(p.total_funding) %></td>
-          <td class="num"><%= p.applications %><% if (p.waiting) { %> <span class="small muted">(<%= p.waiting %> to review)</span><% } %></td>
-          <td><a class="button button-outline button-small" href="/admin/university/problems/<%= p.id %>">Open<span class="visually-hidden"> <%= p.title %></span></a></td>
-        </tr>
-      <% }) %>
-    </tbody>
-  </table>
-</div>
+<% } else if (tab === 'reports') { %>
+  <%- include('../partials/list-head', {
+    action: '/admin/university', tabs: tabs, tab: tab, q: search, searchLabel: 'Search by team, milestone or problem', filtersOpen: filtersOpen,
+    filters: [{ name: 'problem', label: 'Problem', all: 'All problems', value: problemFilter || '', options: problemOptions }],
+  }) %>
+  <div class="table-wrap" role="region" aria-label="Progress reports to accept" tabindex="0">
+    <table>
+      <thead>
+        <tr><th scope="col">Team</th><th scope="col">Milestone</th><th scope="col">Problem</th><th scope="col" class="num">Funds</th><th scope="col">Sent</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        <% if (reports.length === 0) { %><tr><td colspan="6"><%= search || problemFilter ? 'No progress report matches this search and these filters.' : 'No progress reports are waiting.' %></td></tr><% } %>
+        <% reports.forEach(function (r) { %>
+          <tr>
+            <td><a href="/admin/university/applications/<%= r.application_id %>#milestones"><%= r.team_name %></a></td>
+            <td><%= r.milestone_title %></td>
+            <td><%= r.problem_title %></td>
+            <td class="num"><%= r.amount === null ? '' : fmtMoney(r.amount) %></td>
+            <td class="nowrap"><%= fmtDate(r.submitted_at) %></td>
+            <td><a class="button button-outline button-small" href="/admin/university/applications/<%= r.application_id %>#milestones">Open<span class="visually-hidden"> report from <%= r.team_name %></span></a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+<% } else { %>
+  <%- include('../partials/list-head', {
+    action: '/admin/university', tabs: tabs, tab: tab, q: search, searchLabel: 'Search problems', filtersOpen: filtersOpen,
+    filters: [
+      { name: 'status', label: 'Status', all: 'All current', value: status, options: statuses.map(function (s) { return { value: s.code, label: s.label }; }).concat([{ value: 'archived', label: 'Archived' }]) },
+      { name: 'pillar', label: 'Pillar', all: 'All pillars', value: pillar, options: pillars.map(function (p) { return { value: p.id, label: p.name }; }) },
+    ],
+  }) %>
+  <div class="table-wrap" role="region" aria-label="Problems" tabindex="0">
+    <table>
+      <thead>
+        <tr><th scope="col">Problem</th><th scope="col">Pillar</th><th scope="col">Status</th><th scope="col" class="num">Funding</th><th scope="col" class="num">Applications</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        <% if (problems.length === 0) { %>
+          <tr><td colspan="6"><%= status === 'archived' ? 'No archived problems.' : search || status || pillar ? 'No problem matches this search and these filters.' : 'No problems yet. Choose "New Problem" to post the first one.' %></td></tr>
+        <% } %>
+        <% problems.forEach(function (p) { %>
+          <tr>
+            <td><a href="/admin/university/problems/<%= p.id %>"><%= p.title %></a><% if (p.skills_needed) { %><br><span class="small muted"><%= p.skills_needed %></span><% } %></td>
+            <td><%= p.pillar_name %></td>
+            <td><span class="pill <%= pillClass(p.archived_at ? 'archived' : p.status) %>"><%= p.archived_at ? 'Archived' : p.status_label %></span></td>
+            <td class="num"><%= p.total_funding === null ? '' : fmtMoney(p.total_funding) %></td>
+            <td class="num"><%= p.applications %><% if (p.waiting) { %> <span class="small muted">(<%= p.waiting %> to review)</span><% } %></td>
+            <td><a class="button button-outline button-small" href="/admin/university/problems/<%= p.id %>">Open<span class="visually-hidden"> <%= p.title %></span></a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
 <%- include('../partials/bottom') %>

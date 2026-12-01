@@ -1,0 +1,81 @@
+<%#
+  Photos & Consent (its own page under Stories since v0.2). Every photo with
+  the people in it, each person's consent, and whether the photo can appear
+  on the public site, with the reason when it cannot. Consent is withdrawn
+  from here through the same confirmation page as before.
+  Locals: ctx (tab, search, project, page), photos, counts, projects, hasMore, canWithdraw, filtersOpen.
+%>
+<%- include('../partials/top') %>
+<%
+  const params = { tab: ctx.tab, q: ctx.q, project: ctx.project };
+  const here = '/admin/stories/consent' + qs(params);
+  const filtered = ctx.q || ctx.project;
+%>
+<div class="page-head">
+  <div>
+    <h1>Photos &amp; Consent</h1>
+    <p>A photo is public only while its field entry is approved, it is not hidden, and everyone in it has given consent.</p>
+  </div>
+</div>
+
+<%- include('../partials/list-head', {
+  action: '/admin/stories/consent',
+  tab: ctx.tab,
+  tabs: [
+    { key: 'all', label: 'All Photos', count: counts.all },
+    { key: 'public', label: 'Can Be Shown', count: counts.public },
+    { key: 'blocked', label: 'Not Public', count: counts.blocked },
+  ],
+  q: ctx.q,
+  searchLabel: 'Search people, descriptions and projects',
+  filters: [
+    { name: 'project', label: 'Project or business', all: 'All projects', value: ctx.project, options: projects.map((p) => ({ value: p.id, label: p.name })) },
+  ],
+  filtersOpen: filtersOpen,
+}) %>
+
+<% if (photos.length === 0) { %>
+  <p class="card muted"><%= filtered ? 'No photos match the search and filters.' : 'No photos here.' %></p>
+<% } %>
+<ul class="consent-grid" id="consent-list">
+  <% photos.forEach(function (p) { %>
+    <li class="card consent-card <%= p.is_public ? '' : 'is-blocked' %>">
+      <img src="/media/<%= p.id %>/400" alt="<%= p.alt_text || 'Photo without a description' %>" width="400" height="300" loading="lazy">
+      <div class="consent-body">
+        <div>
+          <% if (p.is_public) { %><span class="pill pill-success">Can be shown</span>
+          <% } else { %><span class="pill pill-danger">Not public</span><% } %>
+        </div>
+        <% if (p.reasons.length) { %>
+          <ul class="small bad"><% p.reasons.forEach(function (r) { %><li><%= r %></li><% }) %></ul>
+        <% } %>
+        <% if (p.people.length === 0) { %>
+          <p class="small muted">No identifiable people.</p>
+        <% } else { %>
+          <ul>
+            <% p.people.forEach(function (person) { %>
+              <li>
+                <span class="<%= person.consent.ok ? 'ok' : 'bad' %>"><%- icon(person.consent.ok ? 'check' : 'x', { size: 16 }) %></span>
+                <%= person.full_name %><br>
+                <span class="small muted"><%= person.consent.label %></span>
+                <% if (canWithdraw && !person.withdrawn_at && person.consent_given_at) { %>
+                  <span class="small">&middot; <a href="/admin/stories/people/<%= person.id %>/withdraw?back=<%= encodeURIComponent(here) %>">Withdraw consent<span class="visually-hidden"> for <%= person.full_name %></span></a></span>
+                <% } %>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+        <p class="consent-foot muted">
+          <% if (p.entry_id) { %>
+            <a href="/admin/entries/<%= p.entry_id %>"><%= p.project_name %></a>, <%= fmtDate(p.entry_date) %>
+          <% } else { %>Staff upload<% } %>
+        </p>
+      </div>
+    </li>
+  <% }) %>
+</ul>
+<%# With JavaScript the next batch loads as this link scrolls into view; without it, it is an ordinary link to the next page. %>
+<% if (hasMore) { %>
+  <a class="load-more" href="/admin/stories/consent<%= qs(Object.assign({}, params, { page: ctx.page + 1 })) %>" data-load-more="#consent-list">Load more photos</a>
+<% } %>
+<%- include('../partials/bottom') %>
