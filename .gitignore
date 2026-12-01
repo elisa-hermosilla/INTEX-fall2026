@@ -17,7 +17,7 @@ Thumbs.db
 .vscode/
 
 # Local file storage (disk mode)
-storage/
+/storage/
 
 # Test output
 test-results/
