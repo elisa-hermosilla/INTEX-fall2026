@@ -1,0 +1,12 @@
+<%# The inquiry form on its own page (/get-involved/form?type=donor). Validation errors are shown here with the values kept. %>
+<%- include('../partials/head', { title: (Object.keys(errors).length ? 'Error: ' : '') + title, description: description, noindex: locals.noindex, styles: ['/css/public.css'] }) %>
+<%- include('../partials/public-header', { active: 'get-involved' }) %>
+<main id="main">
+  <section class="band band-intro">
+    <div class="container">
+      <p class="breadcrumb"><a href="/get-involved">Get involved</a> / Inquiry form</p>
+      <%- include('partials/inquiry-form', { options: options, values: values, errors: errors, sourcePage: sourcePage, headingTag: 'h1' }) %>
+    </div>
+  </section>
+</main>
+<%- include('../partials/public-footer') %>

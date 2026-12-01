@@ -40,8 +40,12 @@ function xLabels(data, centers) {
   return data
     .map((d, i) => {
       if (!everyLabel && i !== 0 && i !== data.length - 1) return '';
-      const anchor = everyLabel ? 'middle' : i === 0 ? 'start' : 'end';
-      const x = everyLabel ? centers[i] : i === 0 ? PAD.left : WIDTH - PAD.right;
+      // A centred label too close to an edge would be cut off, so the first
+      // and last labels hug the edge instead.
+      const nearLeft = !everyLabel ? i === 0 : centers[i] < 44;
+      const nearRight = !everyLabel ? i !== 0 : centers[i] > WIDTH - 44;
+      const anchor = nearLeft ? 'start' : nearRight ? 'end' : 'middle';
+      const x = nearLeft ? PAD.left : nearRight ? WIDTH - PAD.right : centers[i];
       return `<text class="chart-label" x="${x.toFixed(1)}" y="${HEIGHT - 10}" text-anchor="${anchor}">${escapeHtml(d.label)}</text>`;
     })
     .join('');

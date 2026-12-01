@@ -1,0 +1,12 @@
+<%# The three pillar cards, used on Home and About. Locals: pillars, level (heading tag, default h3). %>
+<% const tag = locals.level || 'h3'; %>
+<div class="grid grid-3">
+  <% pillars.forEach(function (p) { %>
+    <article class="card">
+      <span class="icon-tile"><%- icon(p.icon || 'check', { size: 24 }) %></span>
+      <<%= tag %> class="card-title"><%= p.name %></<%= tag %>>
+      <p><%= p.intro %></p>
+      <p><a href="/pillars/<%= p.slug %>">See projects and results<span class="visually-hidden"> for <%= p.name %></span></a></p>
+    </article>
+  <% }) %>
+</div>

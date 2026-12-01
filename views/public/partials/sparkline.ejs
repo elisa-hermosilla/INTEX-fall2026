@@ -1,0 +1,23 @@
+<%#
+  A small monthly revenue trend line for a business card (inline SVG, no
+  library). The full chart with its data table is on the business profile.
+  Locals: rows ([{ month, monthly_revenue }], oldest first).
+%>
+<%
+  const pts = rows.filter((r) => r.monthly_revenue !== null).map((r) => ({ label: new Date(r.month).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }), value: Number(r.monthly_revenue) }));
+%>
+<% if (pts.length >= 2) {
+     const W = 200, H = 48, P = 5;
+     const max = Math.max(...pts.map((p) => p.value));
+     const min = Math.min(...pts.map((p) => p.value));
+     const span = max - min || 1;
+     const coords = pts.map((p, i) => [(P + (i * (W - 2 * P)) / (pts.length - 1)).toFixed(1), (H - P - ((p.value - min) / span) * (H - 2 * P)).toFixed(1)]);
+     const first = pts[0], last = pts[pts.length - 1];
+     const label = `Monthly revenue trend: SBD ${fmtNumber(first.value)} in ${first.label} to SBD ${fmtNumber(last.value)} in ${last.label}`; %>
+  <svg class="sparkline" viewBox="0 0 <%= W %> <%= H %>" width="<%= W %>" height="<%= H %>" role="img" aria-label="<%= label %>">
+    <polyline class="chart-line" points="<%= coords.map((c) => c.join(',')).join(' ') %>"/>
+    <circle class="chart-dot" cx="<%= coords[coords.length - 1][0] %>" cy="<%= coords[coords.length - 1][1] %>" r="4"/>
+  </svg>
+<% } else { %>
+  <p class="small muted">Revenue trend appears after two approved monthly reports.</p>
+<% } %>

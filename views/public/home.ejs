@@ -1,7 +1,101 @@
-<%- include('../partials/head', { title: title, styles: ['/css/public.css'] }) %>
+<%# Home: mission, headline results (calculated from approved field entries), pillars, a story, partners. %>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
 <%- include('../partials/public-header', { active: 'home' }) %>
-<main id="main" class="container section">
-  <h1>Helping Solomon Islanders learn, live well and earn.</h1>
-  <p class="lead">The public site is being built.</p>
+<main id="main">
+  <section class="hero">
+    <div class="container split">
+      <div>
+        <h1><%= home.hero_headline.text %></h1>
+        <p><%= home.hero_intro.text %></p>
+        <div class="button-row">
+          <a class="button button-cta" href="/get-involved?type=donor#inquiry-form">Donate</a>
+          <a class="button" href="/about#mission">Our mission</a>
+          <a class="button button-outline" href="/get-involved">Get involved</a>
+        </div>
+      </div>
+      <%# The largest image above the fold loads straight away; everything below is lazy. %>
+      <%- include('partials/photo', { photo: home.hero_photo.photo, placeholder: 'Leading photo: community project', eager: true, sizes: '(min-width: 860px) 50vw, 100vw' }) %>
+    </div>
+  </section>
+
+  <section class="band band-teal" id="results" aria-labelledby="results-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="results-title">Results so far</h2>
+        <p class="small muted">
+          Calculated from approved field entries
+          <% if (results.as_of) { %>&middot; as of <%= fmtDate(results.as_of) %><% } %>
+        </p>
+      </div>
+      <dl class="results">
+        <div class="result"><dt>People served</dt><dd class="metric"><%= fmtNumber(results.people_served) %></dd></div>
+        <div class="result"><dt>Active projects</dt><dd class="metric"><%= fmtNumber(results.active_projects) %></dd></div>
+        <div class="result"><dt>SRCA businesses</dt><dd class="metric"><%= fmtNumber(results.active_businesses) %></dd></div>
+        <div class="result"><dt>People employed</dt><dd class="metric"><%= fmtNumber(results.people_employed) %></dd></div>
+      </dl>
+      <p><a href="/info#key-results"><strong>See key results and the impact map</strong></a></p>
+    </div>
+  </section>
+
+  <section class="band" id="what-guides-us" aria-labelledby="guides-title">
+    <div class="container">
+      <h2 id="guides-title">What guides us</h2>
+      <div class="grid grid-3">
+        <article class="card card-flat">
+          <h3 class="eyebrow">Mission</h3>
+          <div class="prose"><%- md(about.mission.text) %></div>
+        </article>
+        <article class="card card-flat">
+          <h3 class="eyebrow">Vision</h3>
+          <div class="prose"><%- md(about.vision.text) %></div>
+        </article>
+        <article class="card card-flat">
+          <h3 class="eyebrow">Values</h3>
+          <div class="prose"><%- md(about.values.text) %></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-flush" id="pillars" aria-labelledby="pillars-title">
+    <div class="container">
+      <h2 id="pillars-title">Three pillars of focus</h2>
+      <%- include('partials/pillar-cards', { pillars: pillars }) %>
+    </div>
+  </section>
+
+  <% if (story) { %>
+    <section class="band band-surface" id="story" aria-labelledby="story-title">
+      <div class="container split">
+        <%- include('partials/photo', { photo: story.photo, placeholder: 'Story photo', sizes: '(min-width: 860px) 50vw, 100vw' }) %>
+        <div>
+          <p class="eyebrow">Success story</p>
+          <h2 id="story-title"><%= story.title %></h2>
+          <p><%= excerpt(story.body, 260) %></p>
+          <p><a href="/stories/<%= story.slug %>"><strong>Read this story</strong></a> &middot; <a href="/info#stories">Read more stories</a></p>
+        </div>
+      </div>
+    </section>
+  <% } %>
+
+  <section class="band" id="partners" aria-labelledby="partners-title">
+    <div class="container">
+      <h2 class="h2-small" id="partners-title">Current partners</h2>
+      <%- include('partials/partners', { partners: partners }) %>
+    </div>
+  </section>
+
+  <section class="band band-tint" aria-labelledby="cta-title">
+    <div class="container cta">
+      <div>
+        <h2 class="h2-small" id="cta-title"><%= home.cta_heading.text %></h2>
+        <p><%= home.cta_text.text %></p>
+      </div>
+      <div class="button-row">
+        <a class="button button-cta" href="/get-involved?type=donor#inquiry-form">Donate</a>
+        <a class="button button-outline" href="/get-involved?type=business#inquiry-form">Become a partner</a>
+      </div>
+    </div>
+  </section>
 </main>
 <%- include('../partials/public-footer') %>

@@ -53,3 +53,29 @@
     });
   });
 })();
+
+// Inquiry form: show only the fields that fit the chosen inquiry type.
+// Without this script every field stays visible with its helper text, and
+// the server ignores values that do not apply.
+(function () {
+  'use strict';
+
+  var form = document.querySelector('[data-inquiry-form]');
+  if (!form) return;
+  var type = form.querySelector('#inquiry_type');
+  var conditional = form.querySelectorAll('[data-show-for]');
+
+  function refresh() {
+    conditional.forEach(function (field) {
+      var types = field.getAttribute('data-show-for').split(' ');
+      // With no type chosen yet, keep everything visible.
+      field.hidden = type.value !== '' && types.indexOf(type.value) === -1;
+    });
+  }
+  type.addEventListener('change', refresh);
+  refresh();
+
+  // After a failed submit, move focus to the list of problems.
+  var summary = document.getElementById('error-summary');
+  if (summary) summary.focus();
+})();

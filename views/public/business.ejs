@@ -1,0 +1,65 @@
+<%#
+  One SRCA business. People employed and the revenue trend come from approved
+  monthly field entries. There is deliberately no hand-typed "progress toward
+  self-sustaining" bar (team decision: nothing public is typed in by hand).
+%>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
+<%- include('../partials/public-header', { active: 'info' }) %>
+<main id="main">
+  <section class="band band-intro">
+    <div class="container">
+      <p class="breadcrumb"><a href="/info">Info</a> / <a href="/info#our-businesses">Our businesses</a> / <%= business.name %></p>
+      <div class="split">
+        <div>
+          <p class="eyebrow">SRCA business</p>
+          <h1 class="page-title"><%= business.name %></h1>
+          <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= business.village %>, <%= business.province %></p>
+          <div class="prose lead"><%- md(business.description) %></div>
+        </div>
+        <%- include('partials/photo', { photo: business.photo, placeholder: 'Business photo', eager: true, sizes: '(min-width: 860px) 50vw, 100vw' }) %>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-surface" aria-labelledby="numbers-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 class="h2-small" id="numbers-title">The numbers</h2>
+        <p class="small muted">From approved field entries<% if (business.metrics_date) { %> &middot; as of <%= fmtDate(business.metrics_date) %><% } %></p>
+      </div>
+      <dl class="grid grid-3 stat-list">
+        <div class="card card-flat stat-card">
+          <dt>People employed</dt>
+          <dd class="metric"><%= business.employees === null ? 'Not yet reported' : fmtNumber(business.employees) %></dd>
+        </div>
+        <div class="card card-flat stat-card">
+          <dt>Started</dt>
+          <dd class="metric metric-text"><%= business.start_date ? fmtDate(business.start_date) : 'Date to come' %></dd>
+        </div>
+        <div class="card card-flat stat-card">
+          <dt>Latest monthly revenue</dt>
+          <dd class="metric metric-text"><%= business.monthly_revenue === null ? 'Not yet reported' : fmtMoney(business.monthly_revenue, 'SBD') %></dd>
+          <% if (revenueUsd !== null) { %>
+            <dd class="small muted">About <%= fmtMoney(revenueUsd) %> USD at the rate of <%= fmtDate(rate.date) %><% if (rate.stale) { %> (the most recent rate we could get)<% } %></dd>
+          <% } %>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="trend-title">
+    <div class="container split split-wide">
+      <div class="card card-flat">
+        <h2 class="visually-hidden" id="trend-title">Revenue trend</h2>
+        <%- chartHtml %>
+      </div>
+      <div>
+        <h2 class="h2-small">How SRCA businesses work</h2>
+        <p>SRCA starts small businesses and hires community members, so people learn to hold a job before running a business of their own. The goal for each business is to pay its own way.</p>
+        <p>Field staff record employees, hours and revenue each month. A reviewer checks every report before it appears here.</p>
+        <p><a class="button button-outline" href="/get-involved?type=business#inquiry-form">Offer mentoring or expertise</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+<%- include('../partials/public-footer') %>
