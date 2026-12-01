@@ -232,6 +232,14 @@ main:focus,
   color: var(--accent-text);
 }
 
+/* The two main actions, Record an Entry and Save Entry, are orange (team
+   decision, v0.2). Dark text on orange meets WCAG AA (see tokens.css). */
+.btn-cta {
+  background: var(--cta);
+  border-color: var(--cta);
+  color: var(--cta-text);
+}
+
 .btn-big {
   display: flex;
   width: 100%;
@@ -680,16 +688,82 @@ input[type='radio'] {
   font-weight: 800;
 }
 
-.install summary {
-  min-height: 44px;
-  display: flex;
+/* The plus symbol sits in a visible border so it reads as a button. */
+.plus-box {
+  display: inline-flex;
   align-items: center;
-  font-weight: 700;
-  cursor: pointer;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
 }
 
-.install ol {
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.project-row .row-link {
+  flex: 1;
+  min-width: 0;
+}
+
+.plus-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--accent-dark);
+}
+
+/* "Put the app on your phone": glows softly until the app is installed.
+   This is the only animation in the field app; the reduced-motion rule at
+   the end of this file switches it off and leaves a steady outline. */
+.install-open {
+  box-shadow: 0 0 0 3px var(--accent-tint);
+  animation: install-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes install-glow {
+  50% {
+    box-shadow: 0 0 0 7px var(--accent-tint), 0 0 18px 4px var(--accent-tint);
+  }
+}
+
+/* Pop-up for the install steps. */
+.sheet {
+  width: min(28rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-5));
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-dialog);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-overlay);
+  overflow-y: auto;
+}
+
+.sheet::backdrop {
+  background: rgba(14, 48, 56, 0.45);
+}
+
+.sheet h2 {
+  margin-top: 0;
+}
+
+.sheet ol {
   padding-left: 1.3rem;
+}
+
+.sheet .btn-big:last-child {
+  margin-bottom: 0;
 }
 
 .link-box {

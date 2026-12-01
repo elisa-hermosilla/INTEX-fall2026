@@ -31,9 +31,10 @@
 
   <nav class="field-nav" id="tabs" hidden>
     <a href="#/home" data-tab="home"><%- icon('home', { size: 24 }) %><span data-t="nav.home"></span></a>
-    <a href="#/new" data-tab="new"><%- icon('plus', { size: 24 }) %><span data-t="nav.record"></span></a>
+    <a href="#/new" data-tab="new"><span class="plus-box"><%- icon('plus', { size: 20 }) %></span><span data-t="nav.record"></span></a>
     <a href="#/entries" data-tab="entries"><%- icon('upload', { size: 24 }) %><span data-t="nav.entries"></span><span class="badge" id="tab-badge" hidden></span></a>
-    <a href="#/settings" data-tab="settings"><%- icon('settings', { size: 24 }) %><span data-t="nav.settings"></span></a>
+    <a href="#/settings" data-tab="settings"><%# A gear, drawn here because the shared "settings" icon reads as a sun at this size. %>
+      <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-t="nav.settings"></span></a>
   </nav>
 
   <noscript><p class="noscript">This app needs JavaScript to save your work without signal. Turn JavaScript on in your browser settings.</p></noscript>
@@ -65,21 +66,29 @@
   </template>
 
   <template id="tpl-install">
-    <details class="card install">
-      <summary data-t="install.heading"></summary>
-      <%# The install guide is always shown in both languages. %>
-      <ol>
-        <li>Open this page in Chrome or Samsung Internet.</li>
-        <li>Tap the menu (three dots), then tap &ldquo;Add to Home screen&rdquo; or &ldquo;Install app&rdquo;.</li>
-        <li>Open SR&amp;C from your home screen. It works with no signal.</li>
-      </ol>
-      <ol lang="pis">
-        <li>Openem pej ia long Chrome o Samsung Internet.</li>
-        <li>Presim menu (trifala dot), den presim &ldquo;Add to Home screen&rdquo; o &ldquo;Install app&rdquo;.</li>
-        <li>Openem SR&amp;C long hom skrin blong iu. Hem waka nomata no eni netwok.</li>
-      </ol>
-      <button type="button" class="btn btn-primary" data-slot="installButton" hidden data-t="install.button"></button>
-    </details>
+    <%#
+      "Put the app on your phone": a button that opens the steps in a pop-up.
+      It glows softly until the app is installed, then app.js stops showing it.
+    %>
+    <div class="install">
+      <button type="button" class="btn btn-outline btn-big install-open" data-slot="open"><%- icon('download', { size: 22 }) %> <span data-t="install.heading"></span></button>
+      <dialog class="sheet" data-slot="dialog" aria-labelledby="install-title">
+        <h2 id="install-title" data-t="install.heading"></h2>
+        <%# The install guide is always shown in both languages. %>
+        <ol>
+          <li>Open this page in Chrome or Samsung Internet.</li>
+          <li>Tap the menu (three dots), then tap &ldquo;Add to Home screen&rdquo; or &ldquo;Install app&rdquo;.</li>
+          <li>Open SR&amp;C from your home screen. It works with no signal.</li>
+        </ol>
+        <ol lang="pis">
+          <li>Openem pej ia long Chrome o Samsung Internet.</li>
+          <li>Presim menu (trifala dot), den presim &ldquo;Add to Home screen&rdquo; o &ldquo;Install app&rdquo;.</li>
+          <li>Openem SR&amp;C long hom skrin blong iu. Hem waka nomata no eni netwok.</li>
+        </ol>
+        <button type="button" class="btn btn-primary btn-big" data-slot="installButton" hidden data-t="install.button"></button>
+        <button type="button" class="btn btn-outline btn-big" data-slot="close" data-t="install.close"></button>
+      </dialog>
+    </div>
   </template>
 
   <%# ---------------------------------------------------------------- home %>
@@ -87,21 +96,16 @@
     <section class="screen">
       <h1 tabindex="-1" data-slot="hello"></h1>
       <div data-slot="banners"></div>
-      <a class="btn btn-primary btn-big" href="#/new"><%- icon('plus', { size: 24 }) %> <span data-t="home.record"></span></a>
-      <div class="tiles">
-        <div class="tile"><b data-slot="today">0</b><span data-t="home.today"></span></div>
-        <div class="tile"><b data-slot="waiting">0</b><span data-t="home.waiting"></span></div>
-      </div>
-      <section class="card">
-        <div class="card-head"><h2 data-t="home.recent"></h2><a href="#/entries" data-t="home.seeAll"></a></div>
-        <ul class="rows" data-slot="recent"></ul>
-        <p class="hint" data-slot="recentEmpty" data-t="home.noEntries" hidden></p>
-      </section>
+      <a class="btn btn-cta btn-big" href="#/new"><%- icon('plus', { size: 24 }) %> <span data-t="home.record"></span></a>
       <section class="card">
         <h2 data-t="home.projects"></h2>
         <ul class="rows" data-slot="projects"></ul>
         <p class="hint" data-slot="projectsEmpty" data-t="home.noProjects" hidden></p>
       </section>
+      <div class="tiles">
+        <div class="tile"><b data-slot="today">0</b><span data-t="home.today"></span></div>
+        <div class="tile"><b data-slot="waiting">0</b><span data-t="home.waiting"></span></div>
+      </div>
       <p class="foot"><%- icon('clock', { size: 18 }) %> <span data-slot="lastSync"></span></p>
       <div data-slot="install"></div>
     </section>
@@ -117,12 +121,33 @@
   </template>
 
   <template id="tpl-project-row">
-    <li>
+    <li class="project-row">
       <a class="row-link" data-slot="link">
         <span class="row-main"><strong data-slot="title"></strong><span class="row-meta" data-slot="meta"></span></span>
-        <%- icon('plus', { size: 22 }) %>
+        <%- icon('chevron-right', { size: 20 }) %>
       </a>
+      <a class="plus-btn" data-slot="record"><%- icon('plus', { size: 22 }) %></a>
     </li>
+  </template>
+
+  <%# ---------------------------------------------------------------- project info %>
+  <template id="tpl-project">
+    <section class="screen">
+      <a class="back" href="#/home"><%- icon('chevron-left') %> <span data-t="project.back"></span></a>
+      <h1 tabindex="-1" data-slot="name"></h1>
+      <p class="row-meta" data-slot="place"></p>
+      <a class="btn btn-cta btn-big" data-slot="record"><%- icon('plus', { size: 24 }) %> <span data-t="project.record"></span></a>
+      <p data-slot="about" hidden></p>
+      <dl class="facts card">
+        <div><dt data-t="project.kind"></dt><dd data-slot="kind"></dd></div>
+        <div><dt data-t="form.pillar"></dt><dd data-slot="pillar"></dd></div>
+      </dl>
+      <section class="card">
+        <h2 data-t="project.myEntries"></h2>
+        <ul class="rows" data-slot="entries"></ul>
+        <p class="hint" data-slot="entriesEmpty" data-t="project.noEntries" hidden></p>
+      </section>
+    </section>
   </template>
 
   <template id="tpl-banner">
@@ -212,7 +237,7 @@
           <p class="hint" data-t="form.photoHint"></p>
         </section>
 
-        <button type="submit" class="btn btn-primary btn-big" data-slot="save"><%- icon('check', { size: 24 }) %> <span data-slot="saveText"></span></button>
+        <button type="submit" class="btn btn-cta btn-big" data-slot="save"><%- icon('check', { size: 24 }) %> <span data-slot="saveText"></span></button>
         <p class="hint center" data-slot="saveHint" data-t="form.saveHint"></p>
       </form>
     </section>
