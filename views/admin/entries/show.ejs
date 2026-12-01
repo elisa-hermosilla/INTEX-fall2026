@@ -1,0 +1,12 @@
+<%- include('../partials/top') %>
+<p class="crumbs"><a href="/admin/entries">Field entries</a> / <%= entry.project_name %></p>
+<div class="page-head">
+  <div>
+    <h1><%= entry.entry_type_label %></h1>
+    <p><%= entry.project_name %> &middot; <%= fmtDate(entry.entry_date) %></p>
+  </div>
+</div>
+<div class="stack">
+  <%- include('_detail', { entry: entry, returnTo: '/admin/entries/' + entry.id }) %>
+</div>
+<%- include('../partials/bottom') %>

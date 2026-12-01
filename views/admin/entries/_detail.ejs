@@ -1,0 +1,161 @@
+<%#
+  The review screen for one entry. Used inside the queue (index.ejs) and on
+  its own page (show.ejs). Locals: entry, returnTo (where forms come back to).
+%>
+<%
+  const canReview = user.can.can_review_entries;
+  const hidden = (name, value) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+  const formStart = `${hidden('_csrf', csrfToken)}${hidden('return_to', returnTo)}`;
+  const unpublished = entry.photos.filter((p) => !p.publishable);
+  const published = entry.photos.filter((p) => p.publishable);
+  const hasConflict = entry.openRequests.some((r) => r.status === 'conflict');
+%>
+<section class="card">
+  <div class="row row-between">
+    <h2><%= entry.project_name %></h2>
+    <span class="pill <%= pillClass(entry.status) %>"><%= entry.status_label %></span>
+  </div>
+  <dl class="kv-grid">
+    <div><dt>Entry type</dt><dd><%= entry.entry_type_label %></dd></div>
+    <div><dt>Pillar</dt><dd><%= entry.pillar_name %></dd></div>
+    <div><dt>Date</dt><dd><%= fmtDate(entry.entry_date) %></dd></div>
+    <div><dt>Recorded by</dt><dd><%= entry.recorded_by_name %></dd></div>
+    <% if (entry.people_served !== null) { %><div><dt>People served</dt><dd><%= fmtNumber(entry.people_served) %></dd></div><% } %>
+    <% if (entry.employees !== null) { %><div><dt>Employees</dt><dd><%= fmtNumber(entry.employees) %></dd></div><% } %>
+    <% if (entry.hours !== null) { %><div><dt>Hours worked</dt><dd><%= fmtNumber(entry.hours, 1) %></dd></div><% } %>
+    <% if (entry.monthly_revenue !== null) { %><div><dt>Monthly revenue</dt><dd><%= fmtMoney(entry.monthly_revenue, 'SBD') %></dd></div><% } %>
+    <div>
+      <dt>GPS</dt>
+      <dd>
+        <% if (entry.latitude !== null) { %><%= Number(entry.latitude).toFixed(4) %>, <%= Number(entry.longitude).toFixed(4) %>
+        <% } else { %><span class="pill pill-pending">No GPS</span><% } %>
+      </dd>
+    </div>
+    <div><dt>Synced</dt><dd><%= fmtDateTime(entry.synced_at) %></dd></div>
+  </dl>
+  <% if (entry.note) { %>
+    <div class="note"><header><%= entry.entry_type === 'story' ? 'Story from the field' : 'Note from field staff' %></header><%= entry.note %></div>
+  <% } %>
+  <% if (!entry.assigned) { %>
+    <p class="alert alert-info"><%- icon('alert') %> <span>Not assigned to this project. <%= entry.recorded_by_name %> recorded it for a project outside their list, which is allowed.</span></p>
+  <% } %>
+  <% if (entry.reviewed_at) { %>
+    <p class="small muted"><%= entry.status === 'rejected' ? 'Rejected' : 'Reviewed' %> by <%= entry.reviewed_by_name %> on <%= fmtDateTime(entry.reviewed_at) %>.<% if (entry.review_note) { %> Note to worker: &ldquo;<%= entry.review_note %>&rdquo;<% } %></p>
+  <% } %>
+  <% entry.openRequests.forEach(function (r) { %>
+    <p class="alert alert-<%= r.status === 'conflict' ? 'error' : 'warning' %>"><%- icon('flag') %> <span>The worker asked to change this entry<%= r.status === 'conflict' ? ', and it conflicts with a later edit' : '' %>. <a href="/admin/edit-requests/<%= r.id %>">Open the change request</a></span></p>
+  <% }) %>
+</section>
+
+<% if (entry.duplicate) { %>
+  <section class="card">
+    <h2>Possible duplicate</h2>
+    <p>Another entry has the same project, date and type. Compare them, then reject this one as a duplicate or keep both.</p>
+    <div class="table-wrap" role="region" aria-label="Duplicate comparison" tabindex="0">
+      <table>
+        <thead><tr><th></th><th>This entry</th><th>Earlier entry</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Recorded by</th><td><%= entry.recorded_by_name %></td><td><%= entry.duplicate.recorded_by_name %></td></tr>
+          <tr><th scope="row">Date</th><td><%= fmtDate(entry.entry_date) %></td><td><%= fmtDate(entry.duplicate.entry_date) %></td></tr>
+          <tr><th scope="row">People served</th><td><%= entry.people_served === null ? '' : fmtNumber(entry.people_served) %></td><td><%= entry.duplicate.people_served === null ? '' : fmtNumber(entry.duplicate.people_served) %></td></tr>
+          <tr><th scope="row">Note</th><td><%= entry.note || '' %></td><td><%= entry.duplicate.note || '' %></td></tr>
+          <tr><th scope="row">Status</th><td><%= entry.status_label %></td><td><%= entry.duplicate.status_label %> &middot; <a href="/admin/entries/<%= entry.duplicate.id %>">Open</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <% if (canReview) { %>
+      <form class="button-row" method="post" action="/admin/entries/<%= entry.id %>/duplicate" style="margin-top: var(--space-4)">
+        <%- formStart %>
+        <button class="button button-danger" type="submit" name="decision" value="reject">Reject as duplicate</button>
+        <button class="button button-outline" type="submit" name="decision" value="keep">Not a duplicate</button>
+      </form>
+    <% } %>
+  </section>
+<% } %>
+
+<section class="card">
+  <h2>Photos and consent</h2>
+  <% if (entry.expected_photos > 0 && entry.photosReceived < entry.expected_photos) { %>
+    <p class="alert alert-warning"><%- icon('upload') %> <span><%= entry.photosReceived %> of <%= entry.expected_photos %> photos received. The rest are still uploading from the phone.</span></p>
+  <% } %>
+  <% if (entry.photos.length === 0) { %>
+    <p class="muted">No photos with this entry.</p>
+  <% } else { %>
+    <div class="photo-grid">
+      <% entry.photos.forEach(function (photo, i) { %>
+        <figure class="<%= photo.is_hidden ? 'is-hidden-photo' : '' %>">
+          <img class="photo" src="/media/<%= photo.id %>/400" alt="<%= photo.alt_text || `Photo ${i + 1} from this entry` %>" width="400" height="300" loading="lazy">
+          <figcaption>
+            <strong>Photo <%= i + 1 %></strong>
+            <% if (photo.is_hidden) { %><span class="pill pill-closed">Hidden</span><% } %><br>
+            <% if (photo.people.length === 0) { %>
+              <span class="ok"><%- icon('check', { size: 16 }) %> No identifiable people</span>
+            <% } %>
+            <% photo.people.forEach(function (p) { %>
+              <span class="<%= p.consent.ok ? 'ok' : 'bad' %>"><%- icon(p.consent.ok ? 'check' : 'x', { size: 16 }) %> <%= p.full_name %>: <%= p.consent.label %></span><br>
+            <% }) %>
+            <% if (canReview) { %>
+              <form method="post" action="/admin/photos/<%= photo.id %>/hidden">
+                <%- formStart %>
+                <input type="hidden" name="hidden" value="<%= photo.is_hidden ? '0' : '1' %>">
+                <button class="button button-outline button-small" type="submit"><%- icon(photo.is_hidden ? 'eye' : 'eye-off', { size: 16 }) %> <%= photo.is_hidden ? 'Show' : 'Hide' %> photo <%= i + 1 %></button>
+              </form>
+            <% } %>
+          </figcaption>
+        </figure>
+      <% }) %>
+    </div>
+    <% if (unpublished.length) { %>
+      <p class="alert alert-error" style="margin-top: var(--space-4)"><%- icon('shield') %>
+        <span>
+          <%= unpublished.length === 1 ? '1 photo' : `${unpublished.length} photos` %> will not be published (hidden, or someone shown has no consent).
+          Approving this entry publishes <%= published.length === 0 ? 'no photos' : published.length === 1 ? '1 photo' : `${published.length} photos` %>.
+        </span>
+      </p>
+    <% } %>
+  <% } %>
+
+  <% if (entry.people.length) { %>
+    <h3 style="margin-top: var(--space-5)">People recorded with this entry</h3>
+    <ul class="item-list">
+      <% entry.people.forEach(function (p) { %>
+        <li class="row row-between" style="padding: var(--space-3) 0">
+          <div>
+            <strong><%= p.full_name %></strong><% if (p.is_child) { %> <span class="pill pill-pending">Child</span><% } %><br>
+            <span class="small <%= p.consent.ok ? 'ok' : 'bad' %>"><%= p.consent.label %><% if (p.consent_given_at && !p.withdrawn_at) { %>, <%= fmtDate(p.consent_given_at) %><% } %><% if (p.withdrawn_at) { %> on <%= fmtDate(p.withdrawn_at) %><% } %></span>
+          </div>
+          <% if (canReview && !p.withdrawn_at && p.consent_given_at) { %>
+            <form method="post" action="/admin/people/<%= p.id %>/withdraw" data-confirm="Withdraw consent for <%= p.full_name %>? Every photo and story showing them leaves the public site immediately. This cannot be undone here.">
+              <%- formStart %>
+              <label class="visually-hidden" for="reason-<%= p.id %>">Reason for withdrawing consent for <%= p.full_name %> (optional)</label>
+              <input type="text" id="reason-<%= p.id %>" name="reason" placeholder="Reason (optional)" maxlength="500" style="margin-bottom: var(--space-2)">
+              <button class="button button-danger button-small" type="submit">Withdraw consent</button>
+            </form>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+
+<% if (canReview) { %>
+  <section class="card">
+    <h2>Decision</h2>
+    <% if (hasConflict) { %>
+      <p class="alert alert-error"><%- icon('flag') %> <span>Resolve the conflicting change request before approving.</span></p>
+    <% } %>
+    <form method="post" action="/admin/entries/<%= entry.id %>/approve" data-once>
+      <%- formStart %>
+      <div class="field">
+        <label for="review_note">Note to field staff <span class="opt">(optional when approving, required when rejecting)</span></label>
+        <input type="text" id="review_note" name="review_note" maxlength="2000" value="<%= entry.status === 'pending' ? '' : entry.review_note || '' %>">
+      </div>
+      <div class="button-row">
+        <button class="button" type="submit" <%= hasConflict ? 'disabled' : '' %>><%- icon('check') %> Approve and publish</button>
+        <button class="button button-danger" type="submit" formaction="/admin/entries/<%= entry.id %>/reject"><%- icon('x') %> Reject</button>
+        <a class="button button-outline" href="/admin/entries/<%= entry.id %>/edit"><%- icon('pencil') %> Edit entry</a>
+      </div>
+      <p class="hint">Approved entries feed the public results, pillar pages and impact map.</p>
+    </form>
+  </section>
+<% } %>

@@ -603,3 +603,23 @@ dialog::backdrop {
 .button-block {
   width: 100%;
 }
+
+/* ---------------------------------------------------------------- map picker */
+.map-picker {
+  height: 320px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  margin-bottom: var(--space-4);
+  z-index: 0; /* keep Leaflet's layers under dialogs and menus */
+}
+
+.map-pin {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(14, 48, 56, 0.4);
+}

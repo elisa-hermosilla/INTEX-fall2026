@@ -1,4 +1,62 @@
 <%- include('partials/top') %>
-<div class="page-head"><h1>Dashboard</h1></div>
-<p>Signed in as <%= user.name %>.</p>
+<%
+  const row = (i) => `
+    <li>
+      <a class="item" href="/admin/inquiries/${i.id}">
+        <span class="item-title"><span>${escapeHtml(i.first_name)} ${escapeHtml(i.last_name)}</span><span class="small muted">${escapeHtml(fmtDate(i.submitted_at, { year: false }))}</span></span>
+        <span class="small muted">${escapeHtml(i.type_label)}</span>
+        ${i.business_days_waiting ? `<span class="overdue">${icon('flag', { size: 16 })} Overdue: ${i.business_days_waiting} business days, no reply</span>` : ''}
+      </a>
+    </li>`;
+%>
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Hello, <%= user.first_name %>. Here is what needs attention today.</p>
+  </div>
+</div>
+
+<div class="stat-grid">
+  <a class="stat" href="/admin/inquiries">
+    <b>Open inquiries</b>
+    <span class="figure"><%= fmtNumber(metrics.open) %></span>
+    <small>Still being worked</small>
+  </a>
+  <a class="stat" href="/admin/inquiries?overdue=1">
+    <b>Overdue inquiries</b>
+    <span class="figure <%= metrics.overdue ? 'figure-danger' : '' %>"><%= fmtNumber(metrics.overdue) %></span>
+    <small>No reply after 5 business days</small>
+  </a>
+  <a class="stat" href="/admin/entries">
+    <b>Field entries waiting for review</b>
+    <span class="figure"><%= fmtNumber(metrics.waiting) %></span>
+    <small><%= metrics.requests %> change <%= metrics.requests === 1 ? 'request' : 'requests' %> waiting</small>
+  </a>
+  <div class="stat">
+    <b>People served this quarter</b>
+    <span class="figure"><%= fmtNumber(metrics.served) %></span>
+    <small>From approved entries</small>
+  </div>
+</div>
+
+<div class="cols cols-2">
+  <section class="card" style="padding: 0">
+    <h2 style="padding: var(--space-4) var(--space-4) 0">Assigned to me</h2>
+    <% if (assignedToMe.length === 0) { %>
+      <p class="muted" style="padding: 0 var(--space-4) var(--space-4)">No inquiries are waiting for your reply.</p>
+    <% } %>
+    <ul class="item-list"><%- assignedToMe.map(row).join('') %></ul>
+  </section>
+  <section class="card" style="padding: 0">
+    <h2 style="padding: var(--space-4) var(--space-4) 0">Unassigned</h2>
+    <% if (unassigned.length === 0) { %>
+      <p class="muted" style="padding: 0 var(--space-4) var(--space-4)">Every inquiry has an owner.</p>
+    <% } %>
+    <ul class="item-list"><%- unassigned.map(row).join('') %></ul>
+  </section>
+</div>
+
+<section class="card" style="margin-top: var(--space-5); max-width: 40rem">
+  <%- chart %>
+</section>
 <%- include('partials/bottom') %>

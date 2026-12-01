@@ -1022,11 +1022,31 @@
     });
   }
 
+  // If the server could not take something (busy, or a brief error), try again
+  // by ourselves a little later, waiting longer each time up to five minutes.
+  var retryTimer = null;
+  var retryDelay = 15000;
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(function () {
+      retryDelay = Math.min(retryDelay * 2, 5 * 60 * 1000);
+      runSync();
+    }, retryDelay);
+  }
+
   function runSync() {
     if (!navigator.onLine || !state.user) return Promise.resolve(null);
     return sync.run().then(
-      function (result) { return loadState().then(function () { return result; }); },
-      function () { return null; }
+      function (result) {
+        return Promise.all([loadState(), sync.waiting()]).then(function (r) {
+          var w = r[1];
+          // Items still waiting that are not blocked and do not need a sign-in.
+          if (result && !result.busy && !result.needSignIn && w.total - w.blocked > 0) scheduleRetry();
+          else { clearTimeout(retryTimer); retryDelay = 15000; }
+          return result;
+        });
+      },
+      function () { scheduleRetry(); return null; }
     );
   }
 
