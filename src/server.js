@@ -20,7 +20,7 @@ const server = app.listen(config.port, '0.0.0.0', () => {
   console.log(`SR&C app is running (${config.nodeEnv})`);
   console.log(`  On this computer:   http://localhost:${config.port}`);
   for (const address of networkAddresses()) {
-    console.log(`  On the same Wi-Fi:  http://${address}:${config.port}`);
+    console.log(`  On your network:    http://${address}:${config.port}`);
   }
 });
 

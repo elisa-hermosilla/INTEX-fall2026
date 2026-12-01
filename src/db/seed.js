@@ -1,9 +1,20 @@
-// Demo data: rebuilds the same realistic demo every time it runs.
+// Demo data: rebuilds the same demo every time it runs.
 //
 // WARNING: this clears projects, field entries, photos, contacts, inquiries,
 // stories, university board data and donor updates, then inserts the demo
 // set. Staff accounts, lookups, page text structure, the audit log and the
 // AI call log are kept. Tell the team before running it on a shared database.
+//
+// What is real and what is invented (v0.2):
+//   REAL      mission, vision, values, tagline, history, founder bios, legal
+//             status and contact details (from SR&C's company profile and
+//             founders bio), and the photos SR&C gave the team.
+//   INVENTED  projects, businesses, field entries, numbers, stories,
+//             inquiries, and anything marked TODO(team).
+//
+// Photos: run `npm run photos:import` first. It copies SR&C's photos into
+// file storage and writes a manifest this script reads. Without it the seed
+// still works but uses plain placeholder pictures.
 //
 // Usage: npm run db:seed
 
@@ -15,9 +26,11 @@ const storage = require('../storage');
 const images = require('../services/images');
 const accounts = require('../services/accounts');
 const INQUIRIES = require('./seed-data/inquiries');
+const REAL_PHOTOS = require('./seed-data/photos');
 
 const DEMO_PASSWORD = 'SrcaDemo-2026';
 const DAY = 24 * 60 * 60 * 1000;
+const PHOTO_MANIFEST_KEY = 'photos/srandc/manifest.json'; // written by scripts/import-photos.js
 
 // ---------------------------------------------------------------- helpers
 // The same name always gives the same UUID, so a rerun recreates identical
@@ -37,14 +50,16 @@ const daysAgo = (n, hour = 15) => {
 };
 const dateOnly = (d) => d.toISOString().slice(0, 10);
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const photoId = (slug) => uid(`real-${slug}`);
 
 async function lookup(table, key = 'code') {
   const rows = await knex(table).select('id', key);
   return Object.fromEntries(rows.map((r) => [r[key], r.id]));
 }
 
-// A simple placeholder picture with a caption, so demo pages have real image
-// files to resize, serve and check consent on.
+// A simple placeholder picture with a caption. Used for the entries that are
+// still waiting for review (so the consent examples never involve a real
+// person's photo), and for everything when the real photos were not imported.
 async function demoImage(caption, hue) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200">
     <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
@@ -59,7 +74,7 @@ async function demoImage(caption, hue) {
   return sharp(Buffer.from(svg)).jpeg({ quality: 80 }).toBuffer();
 }
 
-// The smallest valid one-page PDF, for the accountability documents.
+// The smallest valid one-page PDF, for the public documents.
 function demoPdf(title) {
   const text = title.replace(/[()\\]/g, '');
   const stream = `BT /F1 20 Tf 72 720 Td (${text}) Tj 0 -32 Td /F1 12 Tf (Demo placeholder document. Replace with the real file.) Tj ET`;
@@ -94,50 +109,67 @@ const USERS = [
   { key: 'field2', first: 'Ruth', last: 'Manu', email: 'field2.demo@example.org', roles: ['field_staff'], lang: 'pis' },
 ];
 
-// Real Solomon Islands places; the projects themselves are invented.
+// Real Solomon Islands places and SR&C's real program areas (school fees and
+// uniforms, water tanks, WASH stations and sinks, home repair, small business
+// classes). The projects, businesses and their numbers are invented.
+// "photo" is the primary photo: a name from seed-data/photos.js.
 const PROJECTS = [
-  { key: 'school', name: 'Tuvaruhu Community School Support', type: 'project', pillar: 'education', village: 'Tuvaruhu', province: 'Honiara (Capital Territory)', lat: -9.4456, lng: 159.9729, start: '2025-03-10', served: [42, 55, 61, 68], desc: 'School supplies, desks and after-school reading help for primary students.' },
-  { key: 'literacy', name: 'Auki Adult Literacy Classes', type: 'project', pillar: 'education', village: 'Auki', province: 'Malaita', lat: -8.7676, lng: 160.7034, start: '2025-06-02', served: [18, 24, 27, 31], desc: 'Evening reading and writing classes for adults, taught in Pijin and English.' },
-  { key: 'skills', name: 'Gizo Youth Skills Training', type: 'project', pillar: 'education', village: 'Gizo', province: 'Western', lat: -8.103, lng: 156.8419, start: '2025-09-15', served: [12, 16, 19, 22], desc: 'Carpentry, small-engine repair and computer basics for school leavers.' },
-  { key: 'wells', name: 'Visale Clean Water Wells', type: 'project', pillar: 'basic_needs', village: 'Visale', province: 'Guadalcanal', lat: -9.253, lng: 159.7, start: '2025-04-20', served: [85, 120, 140, 165], desc: 'Hand-pump wells that bring clean water within a short walk of every household.' },
-  { key: 'tanks', name: 'Buala Rainwater Tanks', type: 'project', pillar: 'basic_needs', village: 'Buala', province: 'Isabel', lat: -8.145, lng: 159.592, start: '2025-08-01', served: [36, 48, 60, 72], desc: 'Rainwater tanks and guttering for homes and the village clinic.' },
-  { key: 'shelter', name: 'Kirakira Shelter Repairs for Widows', type: 'project', pillar: 'basic_needs', village: 'Kirakira', province: 'Makira-Ulawa', lat: -10.4544, lng: 161.9205, start: '2025-10-12', served: [6, 9, 11, 14], desc: 'Roof and wall repairs so widows and their children have a dry, safe home.' },
-  { key: 'mothers', name: 'Lata Mothers’ Supplies', type: 'project', pillar: 'basic_needs', village: 'Lata', province: 'Temotu', lat: -10.725, lng: 165.797, start: '2026-01-18', served: [20, 26, 30, 34], desc: 'Food staples, soap and baby supplies for mothers of young children.' },
-  { key: 'bakery', name: 'Honiara Bakery', type: 'business', pillar: 'job_creation', village: 'Honiara', province: 'Honiara (Capital Territory)', lat: -9.4333, lng: 159.95, start: '2025-05-05', employees: [8, 9, 10, 12, 13, 14], revenue: [42000, 45500, 49000, 53000, 57500, 61000], desc: 'Bakes bread and buns each morning for shops and schools, and trains bakers on the job.' },
-  { key: 'coconut', name: 'Munda Coconut Oil Press', type: 'business', pillar: 'job_creation', village: 'Munda', province: 'Western', lat: -8.327, lng: 157.263, start: '2025-07-21', employees: [5, 5, 6, 7, 8, 9], revenue: [18000, 19500, 22000, 24500, 27000, 30000], desc: 'Presses virgin coconut oil from coconuts bought from local growers.' },
-  { key: 'sewing', name: 'Auki Sewing Workshop', type: 'business', pillar: 'job_creation', village: 'Auki', province: 'Malaita', lat: -8.77, lng: 160.7, start: '2025-11-03', employees: [6, 7, 8, 9, 10, 11], revenue: [15000, 16500, 18500, 21000, 23500, 26000], desc: 'Sews school uniforms and church clothing, employing women from nearby villages.' },
+  { key: 'fees', name: 'Honiara School Fees and Uniforms', type: 'project', pillar: 'education', village: 'Honiara', province: 'Honiara (Capital Territory)', lat: -9.4456, lng: 159.9729, start: '2025-03-10', served: [42, 55, 61, 68], photo: 'education-2', desc: 'Tuition fees, uniforms and books for children from nursery to Form 7 whose families have no steady income.' },
+  { key: 'mentoring', name: 'Auki School Supplies and Mentoring', type: 'project', pillar: 'education', village: 'Auki', province: 'Malaita', lat: -8.7676, lng: 160.7034, start: '2025-06-02', served: [18, 24, 27, 31], photo: 'education-1', desc: 'School essentials for families in genuine need, and mentors who encourage students to stay in school and do well.' },
+  { key: 'tanks', name: 'Visale Water Tanks', type: 'project', pillar: 'basic_needs', village: 'Visale', province: 'Guadalcanal', lat: -9.253, lng: 159.7, start: '2025-04-20', served: [85, 120, 140, 165], photo: 'water-tank-1', desc: 'Rainwater tanks on block stands beside family homes, so safe drinking water is a few steps from the door.' },
+  { key: 'wash', name: 'Buala WASH Stations and Sinks', type: 'project', pillar: 'basic_needs', village: 'Buala', province: 'Isabel', lat: -8.145, lng: 159.592, start: '2025-08-01', served: [36, 48, 60, 72], photo: 'wash-station', desc: 'Concrete wash stations, washing sinks and bathrooms that help families stay clean and prevent disease.' },
+  { key: 'homes', name: 'Kirakira Home Repair and Construction', type: 'project', pillar: 'basic_needs', village: 'Kirakira', province: 'Makira-Ulawa', lat: -10.4544, lng: 161.9205, start: '2025-10-12', served: [6, 9, 11, 14], photo: 'home-repair-after', desc: 'Structural repairs and new small homes for widows, the elderly and single parents, built to stand up to storms.' },
+  { key: 'relief', name: 'Lata Humanitarian Aid for Families', type: 'project', pillar: 'basic_needs', village: 'Lata', province: 'Temotu', lat: -10.725, lng: 165.797, start: '2026-01-18', served: [20, 26, 30, 34], photo: 'att-ljwb4zstzg9itphhuqe4dti8oryu1wrvufcnx-loty8', desc: 'Help for widows, the elderly and families with disabilities, and aid during emergencies and disasters.' },
+  { key: 'classes', name: 'Honiara Small Business Classes', type: 'project', pillar: 'job_creation', village: 'Honiara', province: 'Honiara (Capital Territory)', lat: -9.4333, lng: 159.95, start: '2025-09-15', served: [12, 16, 19, 22], photo: 'small-business-classes', desc: 'Classes on pricing, saving and simple record keeping for people starting or running a small business.' },
+  { key: 'crew', name: 'Honiara Building Crew', type: 'business', pillar: 'job_creation', village: 'Honiara', province: 'Honiara (Capital Territory)', lat: -9.4312, lng: 159.9556, start: '2025-05-05', employees: [8, 9, 10, 12, 13, 14], revenue: [42000, 45500, 49000, 53000, 57500, 61000], photo: 'img-8953', desc: 'Builds tank stands, wash stations and bathrooms for SR&C projects and for paying customers, and trains new workers on the job.' },
+  { key: 'blocks', name: 'Kukum Concrete Block Yard', type: 'business', pillar: 'job_creation', village: 'Kukum', province: 'Honiara (Capital Territory)', lat: -9.4375, lng: 159.9731, start: '2025-07-21', employees: [5, 5, 6, 7, 8, 9], revenue: [18000, 19500, 22000, 24500, 27000, 30000], photo: 'img-8968', desc: 'Makes concrete blocks for tank stands, sinks and house foundations, and sells them to local builders.' },
+  { key: 'carpentry', name: 'Auki Carpentry Workshop', type: 'business', pillar: 'job_creation', village: 'Auki', province: 'Malaita', lat: -8.77, lng: 160.7, start: '2025-11-03', employees: [6, 7, 8, 9, 10, 11], revenue: [15000, 16500, 18500, 21000, 23500, 26000], photo: 'home-construction', desc: 'Cuts and assembles timber house frames, doors and school desks, employing young people from nearby villages.' },
 ];
 
+// Pillar goals, drawn from the program areas in SR&C's company profile.
+// (Job creation is not in the profile; its goals come from the project brief.)
 const GOALS = {
-  education: ['Every child in a partner school has the books and desk they need.', 'Adults who missed school can read, write and keep simple records.', 'School leavers gain a skill that leads to paid work.'],
-  basic_needs: ['Clean water within a ten-minute walk of every partner household.', 'Widows and mothers have a dry, safe home.', 'Communities can maintain their own wells and tanks.'],
-  job_creation: ['Start small businesses that hire from the community.', 'Help each employee learn to hold a steady job.', 'Bring each business to the point where it pays its own way.'],
+  education: ['Pay tuition fees for children and youth from nursery to Form 7.', 'Supply uniforms, books and other school essentials to families in genuine need.', 'Mentor students and support access to higher education and vocational training.'],
+  basic_needs: ['Repair and strengthen homes for widows, the elderly and single parents.', 'Supply water tanks, washing sinks and sanitation so every family has safe drinking water.', 'Extend aid during emergencies and disasters.'],
+  job_creation: ['Teach small business skills so families can earn a steady income.', 'Start small businesses that hire from the community.', 'Bring each business to the point where it pays its own way.'],
 };
 
+// Board and leadership. Corey and Janis Lindley are real, and their bios are
+// taken from the founders bio SR&C provided. The other three are placeholders.
 const BOARD = [
-  ['Elder Thomas Hale', 'Board chair', 'Co-founded SR&C in 2025 while serving in Honiara. Thirty years in school administration.'],
-  ['Sister Margaret Hale', 'Executive director', 'Co-founder. Leads day-to-day work and partnerships in the United States.'],
-  ['Nelson Kaoni', 'Country director', 'Born in Malaita. Oversees all projects and businesses in the Solomon Islands.'],
-  ['Dr. Lydia Fonoti', 'Board member', 'Public health physician focused on water and sanitation in the Pacific.'],
-  ['Robert Jensen', 'Board member', 'Retired accountant. Chairs the finance and audit committee.'],
+  { name: 'Corey Lindley', title: 'Co-founder', photo: 'corey-and-janis-1',
+    bio: 'Corey built his career scaling multiple billion-dollar businesses in the wellness industry, including Nu Skin Enterprises (NYSE: NUS) where he was CFO and doTERRA International where he served as both CFO and CEO.\n\nCorey and Janis have 8 children and 31 grandchildren, and they enjoy running, horse riding, golf, and spending time with their family.' },
+  { name: 'Janis Lindley', title: 'Co-founder', photo: 'corey-and-janis-2',
+    bio: 'Janis previously founded and supports several charities including Bridle Up Hope Mapleton, an equine therapy non-profit focused entity that blends the healing power of connecting with horses with the proven principles of The 7 Habits® to create life-changing experiences for girls and women.\n\nCorey and Janis have 8 children and 31 grandchildren, and they enjoy running, horse riding, golf, and spending time with their family.' },
+  // TODO(team): Devin Lindley is a real board member, but this title and bio are invented. Replace with his real ones.
+  { name: 'Devin Lindley', title: 'Board member, partnerships', bio: 'Devin serves on the board of Solomon Rise & Care Association and helps connect the association with partners in the United States.' },
+  // TODO(team): invented board member. Replace with a real one.
+  { name: 'Nelson Kaoni', title: 'Country director', bio: 'Born in Malaita. Oversees projects and field staff in the Solomon Islands.' },
+  // TODO(team): invented board member. Replace with a real one.
+  { name: 'Lydia Fonoti', title: 'Board member', bio: 'Public health nurse focused on clean water and sanitation in the Pacific.' },
 ];
 
+// Current partners (Home page). The first two are real and named in SR&C's
+// company profile; no logos yet. TODO(team): the last three are invented.
+const PARTNERS = ['The Church of Jesus Christ of Latter-day Saints', 'The Lindley Family', 'Pacific Water Alliance', 'Harbor Rotary Club', 'South Seas Shipping'];
+
+// Invented stories that fit the real photos. Nobody is named.
 const STORIES = [
-  { key: 'story-wells', project: 'wells', days: 40, person: 'Anna Vouza', title: 'Clean water five minutes from home', hue: 190,
-    note: 'Anna used to walk 40 minutes each way to the river with her daughters. Now the pump is close to her house. She says the girls get to school on time and nobody has been sick from the water since the well opened.',
-    body: 'For years, fetching water shaped every morning in Visale. Mothers and daughters walked forty minutes to the river and forty minutes back before the day could start.\n\nThe new hand-pump well changed that. **Water is now five minutes from home.** One mother told our field staff that her girls arrive at school on time, and that no one in the family has been sick from the water since the well opened.\n\nThe village has chosen two people to look after the pump, and SR&C is training them to keep it working.' },
-  { key: 'story-bakery', project: 'bakery', days: 75, person: 'Joseph Tara', title: 'From first job to head baker', hue: 30,
-    note: 'Joseph had never had a paid job before the bakery. He started on cleaning, learned the ovens, and now runs the early shift and trains two new workers.',
-    body: 'When the Honiara Bakery opened, one of its first hires had never held a paid job. He began by cleaning trays.\n\nEighteen months later he runs the early shift. He learned the ovens, learned to plan a day’s orders, and now trains the newest workers himself.\n\nThat is the idea behind every SR&C business: *learn to hold a job first, then learn to run one.*' },
-  { key: 'story-literacy', project: 'literacy', days: 110, person: 'Mary Kwaimani', title: 'Reading her own letters', hue: 280,
-    note: 'Mary is 52 and joined the evening class in June. Last week she read a letter from her son in Honiara by herself for the first time.',
-    body: 'At fifty-two, one student in the Auki evening class had always asked a neighbor to read her letters.\n\nShe joined the class in June. Last month she read a letter from her son in Honiara **by herself, for the first time**.\n\nShe now helps newer students with their letters before class begins.' },
+  { key: 'story-tanks', project: 'tanks', days: 40, title: 'Clean water at the doorstep', photo: 'water-tank-3',
+    note: 'The family used to carry water up from the stream every morning. The tank filled in the first week of rain. The mother says the girls get to school on time and nobody has been sick from the water since.',
+    body: 'For years, fetching water shaped every morning in Visale. Mothers and daughters carried buckets up from the stream before the day could start.\n\nA rainwater tank and a washing sink beside the house changed that. **Safe water is now a few steps from the door.** One mother told our field staff that her girls arrive at school on time, and that no one in the family has been sick from the water since the tank filled.\n\nTwo neighbors have learned to clean the gutters and check the tap, so the tank keeps working.' },
+  { key: 'story-homes', project: 'homes', days: 75, title: 'A safe, dry home before the rains', photo: 'att-o73ogpbnkwalml7cxyirgrehmrw4ha92c1igotfdaq8',
+    note: 'Her old house leaned and the roof leaked on the children’s beds. The crew put up the new frame in a week. She stood in it and said she could already see where the door would go.',
+    body: 'A widow in Kirakira had lived for years in a shelter of rusted iron sheets that leaned a little more after every storm.\n\nThe building crew raised a new timber frame on posts in a week, and neighbors helped carry the roofing. **Before the rains came, the family moved into a dry home with a door that locks.**\n\nShe told our field staff that for the first time she sleeps through a storm.' },
+  { key: 'story-fees', project: 'fees', days: 110, title: 'Back in class with fees paid', photo: '6bf1319f1b35ef26910892b068e6ba71',
+    note: 'Three children from one family had been sent home because the fees were not paid. With fees and uniforms covered they have not missed a day this term.',
+    body: 'Three children from one Honiara family were sent home from school when the fees went unpaid. Their mother has no steady income.\n\nWith tuition and uniforms covered, **all three are back in class and have not missed a day this term.**\n\nA mentor now checks in with the family each month, and the oldest says she wants to be a teacher.' },
 ];
 
 // ---------------------------------------------------------------- steps
 async function clearDemoData() {
   // Order matters: children before the rows they point at.
-  await knex('page_block').update({ photo_id: null });
+  await knex('page_block').update({ photo_id: null, alt_text: null });
   await knex('inquiry_type').update({ default_owner_user_id: null });
   const tables = [
     'update_figure_entry', 'update_figure', 'donor_update',
@@ -232,7 +264,7 @@ async function seedEntries(look, users, projects) {
     );
     // ... and two visits.
     [170, 55].forEach((days, n) =>
-      add(`${p.key}-visit-${n}`, p, 'visit', days + i * 2, { people_served: n === 1 ? Math.round(p.served[2] / 3) : null, note: n === 0 ? 'Checked supplies and spoke with the community leader. No problems reported.' : 'Follow-up visit. Work is on schedule.' }, 'approved', by)
+      add(`${p.key}-visit-${n}`, p, 'visit', days + i * 2, { people_served: n === 1 ? Math.round(p.served[2] / 3) : null, note: n === 0 ? 'Checked the work and spoke with the community leader. No problems reported.' : 'Follow-up visit. Work is on schedule.' }, 'approved', by)
     );
   });
 
@@ -240,55 +272,117 @@ async function seedEntries(look, users, projects) {
     const by = i === 0 ? 'field' : 'field2';
     // One business-metrics report a month for six months; the newest is still waiting for review.
     [155, 125, 95, 65, 35, 5].forEach((days, n) =>
-      add(`${p.key}-metrics-${n}`, p, 'business_metrics', days + i, { employees: p.employees[n], hours: p.employees[n] * 152, monthly_revenue: p.revenue[n], note: n === 5 ? 'Sales up after two new shop orders.' : null }, n === 5 ? 'pending' : 'approved', by)
+      add(`${p.key}-metrics-${n}`, p, 'business_metrics', days + i, { employees: p.employees[n], hours: p.employees[n] * 152, monthly_revenue: p.revenue[n], note: n === 5 ? 'Sales up after two new orders.' : null }, n === 5 ? 'pending' : 'approved', by)
     );
   });
 
   const P = Object.fromEntries(PROJECTS.map((p) => [p.key, p]));
   // Story entries: the raw story from the field is in "note".
-  STORIES.forEach((s) => add(s.key, P[s.project], 'story', s.days, { note: s.note }, 'approved', s.project === 'bakery' ? 'field' : 'field2'));
-  add('story-pending', P.skills, 'story', 3, { note: 'Three of the first carpentry students have started making school desks to sell. One has already been asked to repair the church roof.' }, 'pending', 'field');
+  STORIES.forEach((s) => add(s.key, P[s.project], 'story', s.days, { note: s.note }, 'approved', s.project === 'fees' ? 'field' : 'field2'));
+  add('story-pending', P.classes, 'story', 3, { note: 'Three women from the first small business class have started selling cooked food at the market. One has already saved enough to buy a second pot.' }, 'pending', 'field');
+
+  // The founders' visits, which carry the photos of Corey and Janis Lindley.
+  add('founders-visit-tanks', P.tanks, 'visit', 120, { note: 'Corey and Janis Lindley visited the families who received tanks this year.' }, 'approved', 'field');
+  add('founders-visit-relief', P.relief, 'visit', 118, { note: 'Corey and Janis Lindley met families in the village.' }, 'approved', 'field2');
 
   // Waiting for review, including the three-photo entry used to demo consent.
-  add('pending-school', P.school, 'people_served', 1, { people_served: 24, note: 'Reading club on Saturday. More children came than last month.', expected_photos: 3 }, 'pending', 'field');
-  add('pending-wells', P.wells, 'visit', 2, { note: 'Pump handle at well 2 is stiff. Asked the caretakers to grease it.' }, 'pending', 'field2');
-  add('pending-tanks', P.tanks, 'people_served', 4, { people_served: 18 }, 'pending', 'field2');
-  add('pending-mothers', P.mothers, 'people_served', 2, { people_served: 12, note: 'Second delivery this month.' }, 'pending', 'field');
+  add('pending-school', P.fees, 'people_served', 1, { people_served: 24, note: 'Uniforms handed out on Saturday. More children came than last month.', expected_photos: 3 }, 'pending', 'field');
+  add('pending-tanks', P.tanks, 'visit', 2, { note: 'Tap on the second tank is dripping. Asked the family to keep a bucket under it until the crew comes.' }, 'pending', 'field2');
+  add('pending-wash', P.wash, 'people_served', 4, { people_served: 18 }, 'pending', 'field2');
+  add('pending-relief', P.relief, 'people_served', 2, { people_served: 12, note: 'Second delivery this month.' }, 'pending', 'field');
   // No GPS fix on this one: it still saves and syncs.
-  const noGps = add('pending-shelter', P.shelter, 'visit', 6, { note: 'Roof finished on the third house.' }, 'pending', 'field2');
+  const noGps = add('pending-homes', P.homes, 'visit', 6, { note: 'Roof finished on the third house.' }, 'pending', 'field2');
   noGps.latitude = null;
   noGps.longitude = null;
 
   // A possible duplicate: same project, date and type from two workers.
-  const dupA = add('dup-a', P.literacy, 'people_served', 8, { people_served: 29 }, 'pending', 'field');
-  const dupB = add('dup-b', P.literacy, 'people_served', 8, { people_served: 31, note: 'Counted at the end of class.' }, 'pending', 'field2');
+  const dupA = add('dup-a', P.mentoring, 'people_served', 8, { people_served: 29 }, 'pending', 'field');
+  const dupB = add('dup-b', P.mentoring, 'people_served', 8, { people_served: 31, note: 'Counted at the end of the mentoring session.' }, 'pending', 'field2');
   dupB.possible_duplicate_of_id = dupA.id;
 
   // Rejected, with the reviewer's note.
-  add('rejected-1', P.skills, 'people_served', 45, { people_served: 400, review_note: 'This number looks too high for one class. Please check and send a change request.' }, 'rejected', 'field');
-  add('rejected-2', P.tanks, 'visit', 60, { note: 'test', review_note: 'Test entry, not a real visit.' }, 'rejected', 'field2');
-  add('rejected-3', P.bakery, 'business_metrics', 20, { employees: 14, hours: 20, monthly_revenue: 61000, review_note: 'Duplicate of the monthly report already approved.' }, 'rejected', 'field');
+  add('rejected-1', P.classes, 'people_served', 45, { people_served: 400, review_note: 'This number looks too high for one class. Please check and send a change request.' }, 'rejected', 'field');
+  add('rejected-2', P.wash, 'visit', 60, { note: 'test', review_note: 'Test entry, not a real visit.' }, 'rejected', 'field2');
+  add('rejected-3', P.crew, 'business_metrics', 20, { employees: 14, hours: 20, monthly_revenue: 61000, review_note: 'Duplicate of the monthly report already approved.' }, 'rejected', 'field');
 
   // Entries used by the edit-request examples.
-  add('edit-pending', P.wells, 'people_served', 15, { people_served: 150 }, 'approved', 'field');
-  const conflict = add('edit-conflict', P.school, 'visit', 18, { people_served: 18, note: 'Delivered exercise books.', version: 2 }, 'conflict', 'field');
+  add('edit-pending', P.tanks, 'people_served', 15, { people_served: 150 }, 'approved', 'field');
+  const conflict = add('edit-conflict', P.fees, 'visit', 18, { people_served: 18, note: 'Delivered exercise books.', version: 2 }, 'conflict', 'field');
   conflict.reviewed_by = null;
   conflict.reviewed_at = null;
-  add('edit-merged', P.tanks, 'people_served', 100, { people_served: 44, version: 2 }, 'approved', 'field2');
+  add('edit-merged', P.wash, 'people_served', 100, { people_served: 44, version: 2 }, 'approved', 'field2');
 
   await knex.batchInsert('field_entry', entries, 30);
 
   const pending = look.editStatus.pending;
   await knex('entry_edit_request').insert([
-    { id: uid('req-pending'), entry_id: uid('edit-pending'), base_version: 1, people_served: 165, reason: 'I counted again. Fifteen more people use the second pump.', requested_by: users.field, requested_at: daysAgo(3), status_id: pending },
+    { id: uid('req-pending'), entry_id: uid('edit-pending'), base_version: 1, people_served: 165, reason: 'I counted again. Fifteen more people use the second tank.', requested_by: users.field, requested_at: daysAgo(3), status_id: pending },
     { id: uid('req-conflict'), entry_id: uid('edit-conflict'), base_version: 1, people_served: 21, note: 'Delivered exercise books and pencils.', reason: 'Three more students arrived after I saved.', requested_by: users.field, requested_at: daysAgo(2), status_id: look.editStatus.conflict },
     { id: uid('req-merged'), entry_id: uid('edit-merged'), base_version: 1, people_served: 44, reason: 'Typed 40 by mistake.', requested_by: users.field2, requested_at: daysAgo(98), status_id: look.editStatus.merged, resolved_by: users.editor, resolved_at: daysAgo(97) },
-    { id: uid('req-rejected'), entry_id: uid('school-served-2'), base_version: 1, people_served: 610, reason: 'More students', requested_by: users.field, requested_at: daysAgo(70), status_id: look.editStatus.rejected, resolved_by: users.editor, resolved_at: daysAgo(69), resolution_note: 'The school only has 90 students. Please check the number.' },
+    { id: uid('req-rejected'), entry_id: uid('fees-served-2'), base_version: 1, people_served: 610, reason: 'More students', requested_by: users.field, requested_at: daysAgo(70), status_id: look.editStatus.rejected, resolved_by: users.editor, resolved_at: daysAgo(69), resolution_note: 'The school only has 90 students. Please check the number.' },
   ]);
   return entries.length;
 }
 
-async function seedPeopleAndPhotos(users) {
+// The photos SR&C gave the team (see seed-data/photos.js), each attached to
+// an approved demo entry so it appears with its project.
+//
+// Consent: the team assumes SR&C cleared these photos. To keep the app's
+// consent rules honest, every photo that shows people still gets consent
+// records: one for the adults and one for the children (with guardian
+// consent), marked "consent on file, provided by SR&C". Nobody is given an
+// invented name; only Corey and Janis Lindley are named.
+async function seedRealPhotos(users) {
+  const raw = await storage.get(PHOTO_MANIFEST_KEY);
+  if (!raw) return null;
+  const manifest = new Map(JSON.parse(raw.toString('utf8')).map((m) => [m.slug, m]));
+  const consentDate = daysAgo(125, 2);
+  const NOTE = 'consent on file, provided by SR&C';
+
+  let count = 0;
+  for (const p of REAL_PHOTOS) {
+    const file = manifest.get(p.slug);
+    if (!file) {
+      console.warn(`  Photo "${p.slug}" is not in storage; run npm run photos:import again.`);
+      continue;
+    }
+    const entryId = p.entry ? uid(p.entry) : null;
+    await knex('photo').insert({
+      id: photoId(p.slug),
+      entry_id: entryId,
+      source: entryId ? 'field' : 'staff',
+      file_key: file.file_key,
+      mime_type: 'image/jpeg',
+      size_bytes: file.size_bytes,
+      width: file.width,
+      height: file.height,
+      alt_text: p.alt,
+      upload_status: 'uploaded',
+      uploaded_by: users.editor,
+      uploaded_at: consentDate,
+    });
+    count += 1;
+    if (!entryId) continue; // staff photos (the office team) have no field entry to hold consent records
+
+    const people = [];
+    for (const name of p.named || []) {
+      people.push({ id: uid(`p-${p.slug}-${name}`), entry_id: entryId, full_name: name, is_child: false, guardian_name: null, consent_given_at: consentDate });
+    }
+    if (p.adults) people.push({ id: uid(`p-${p.slug}-adults`), entry_id: entryId, full_name: `Adults in "${p.label}" (${NOTE})`.slice(0, 100), is_child: false, guardian_name: null, consent_given_at: consentDate });
+    if (p.children) people.push({ id: uid(`p-${p.slug}-children`), entry_id: entryId, full_name: `Children in "${p.label}"`.slice(0, 100), is_child: true, guardian_name: `Parents or guardians (${NOTE})`, consent_given_at: consentDate });
+    if (people.length) {
+      await knex('entry_person').insert(people);
+      await knex('photo_person').insert(people.map((person) => ({ photo_id: photoId(p.slug), person_id: person.id })));
+    }
+  }
+  return count;
+}
+
+// Placeholder pictures and invented people for the entries that are still
+// waiting for review. These drive the consent examples in the admin site
+// (one adult with consent, one child with guardian consent, one person with
+// no consent recorded), so they deliberately do not use real photos.
+async function seedPendingPhotos(users, haveRealPhotos) {
   const person = (key, entryKey, name, opts = {}) => ({
     id: uid(key),
     entry_id: uid(entryKey),
@@ -299,29 +393,24 @@ async function seedPeopleAndPhotos(users) {
   });
 
   await knex('entry_person').insert([
-    ...STORIES.map((s) => person(`p-${s.key}`, s.key, s.person, { days: s.days })),
     person('p-school-1', 'pending-school', 'Selina Bako', { days: 1 }),
     person('p-school-2', 'pending-school', 'Tome Bako', { child: true, guardian: 'Selina Bako', days: 1 }),
     person('p-school-3', 'pending-school', 'David Luma', { noConsent: true }),
-    person('p-wells-1', 'wells-served-3', 'Chief Samuel Kari', { days: 30 }),
-    person('p-skills-1', 'story-pending', 'Henry Polo', { days: 3 }),
+    person('p-classes-1', 'story-pending', 'Hellen Polo', { days: 3 }),
   ]);
 
   // [photo key, entry key, caption, uploader, hue, people shown]
   const photos = [
-    ...STORIES.map((s) => [`ph-${s.key}`, s.key, s.title, s.project === 'bakery' ? 'field' : 'field2', s.hue, [`p-${s.key}`]]),
-    ['ph-school-1', 'pending-school', 'Reading club, Tuvaruhu', 'field', 200, ['p-school-1']],
-    ['ph-school-2', 'pending-school', 'Student with new books', 'field', 215, ['p-school-2']],
-    ['ph-school-3', 'pending-school', 'Volunteer teacher', 'field', 230, ['p-school-3']],
-    ['ph-wells-1', 'wells-served-3', 'Hand pump at Visale', 'field', 185, ['p-wells-1']],
-    ['ph-wells-2', 'wells-visit-1', 'Well 2 after repairs', 'field', 170, []],
-    ['ph-tanks-1', 'tanks-served-3', 'New tank at the Buala clinic', 'field2', 150, []],
-    ['ph-skills-1', 'skills-served-3', 'Carpentry class, Gizo', 'field', 20, []],
-    ['ph-bakery-1', 'bakery-metrics-4', 'Morning bake, Honiara Bakery', 'field', 35, []],
-    ['ph-coconut-1', 'coconut-metrics-4', 'Pressing coconut oil in Munda', 'field2', 90, []],
-    ['ph-sewing-1', 'sewing-metrics-4', 'School uniforms at the sewing workshop', 'field2', 320, []],
-    ['ph-shelter-1', 'shelter-served-3', 'Repaired roof in Kirakira', 'field2', 10, []],
+    ['ph-school-1', 'pending-school', 'Uniform day, Honiara', 'field', 200, ['p-school-1']],
+    ['ph-school-2', 'pending-school', 'Student with a new uniform', 'field', 215, ['p-school-2']],
+    ['ph-school-3', 'pending-school', 'Volunteer mentor', 'field', 230, ['p-school-3']],
+    ['ph-classes-1', 'story-pending', 'Selling at the market', 'field', 20, ['p-classes-1']],
   ];
+  // Without the imported photos, give every project and story a placeholder so pages are not empty.
+  if (!haveRealPhotos) {
+    PROJECTS.forEach((p, i) => photos.push([`real-${p.photo}`, p.type === 'business' ? `${p.key}-metrics-4` : `${p.key}-served-3`, p.name, 'field', (i * 36) % 360, []]));
+    STORIES.forEach((s, i) => photos.push([`real-${s.photo}`, s.key, s.title, 'field2', 180 + i * 50, []]));
+  }
   for (const [key, entryKey, caption, by, hue, people] of photos) {
     await images.storePhoto({ buffer: await demoImage(caption, hue), id: uid(key), entryId: uid(entryKey), source: 'field', uploadedBy: users[by], altText: caption });
     if (people.length) await knex('photo_person').insert(people.map((p) => ({ photo_id: uid(key), person_id: uid(p) })));
@@ -329,15 +418,24 @@ async function seedPeopleAndPhotos(users) {
   return photos.length;
 }
 
+// Sets a photo column only when that photo row exists (it may not, when the
+// real photos were not imported).
+async function existingPhoto(slug) {
+  if (!slug) return null;
+  const row = await knex('photo').where({ id: photoId(slug) }).first('id', 'alt_text');
+  return row || null;
+}
+
 async function seedStories(users) {
   let first = true;
   for (const s of STORIES) {
+    const photo = await existingPhoto(s.photo);
     await knex('story').insert({
       title: s.title,
       slug: slugify(s.title),
       body: s.body,
       source_entry_id: uid(s.key),
-      photo_id: uid(`ph-${s.key}`),
+      photo_id: photo ? photo.id : null,
       is_featured: first,
       published_at: daysAgo(s.days - 4),
       created_by: users.editor,
@@ -346,11 +444,23 @@ async function seedStories(users) {
   }
 }
 
-async function seedSiteContent(look, users) {
+async function seedSiteContent(look, users, projects) {
   for (const [pillar, goals] of Object.entries(GOALS)) {
     await knex('pillar_goal').insert(goals.map((goal_text, i) => ({ pillar_id: look.pillar[pillar], goal_text, sort_order: i + 1 })));
   }
-  await knex('board_member').insert(BOARD.map(([full_name, title, bio], i) => ({ full_name, title, bio, sort_order: i + 1 })));
+
+  let order = 1;
+  for (const member of BOARD) {
+    const photo = await existingPhoto(member.photo);
+    await knex('board_member').insert({ full_name: member.name, title: member.title, bio: member.bio, photo_id: photo ? photo.id : null, sort_order: order });
+    order += 1;
+  }
+
+  // One primary photo per project and business.
+  for (const p of PROJECTS) {
+    const photo = await existingPhoto(p.photo);
+    if (photo) await knex('project').where({ id: projects[p.key] }).update({ photo_id: photo.id });
+  }
 
   const docs = [
     ['Annual report 2025', 'annual_report', 2025],
@@ -364,19 +474,51 @@ async function seedSiteContent(look, users) {
     await knex('document').insert({ title, document_type_id: look.documentType[type], year, file_key: fileKey, published_at: daysAgo(90), uploaded_by: users.admin });
   }
 
-  // Replace the bracketed placeholders in the baseline page text with demo
-  // copy, so the public site reads properly. Staff edit all of this in
-  // Site management. TODO(team): replace with SR&C's real wording.
+  // Page text. Mission, vision, core values and the tagline are word for word
+  // from SR&C's company profile (spelling changed to American English, for
+  // example "centered"); the history is from the founders bio. Staff can edit
+  // all of it in Site Management.
   const blocks = {
-    home: { hero_intro: 'We work alongside communities in Honiara and the provinces through education, basic human needs and job creation.' },
-    about: {
-      mission: 'To help Solomon Islanders learn, live well and earn, so families can stand on their own.',
-      vision: 'Communities across the Solomon Islands where every child learns, every home has clean water, and anyone willing to work can find a job.',
-      values: '- **Work alongside**, never over\n- **Self-reliance** before aid\n- **Honest numbers**, openly shared\n- **Respect** for every person and place',
-      history: 'Solomon Rise & Care Association began in 2025, when a couple serving a mission in Honiara saw how far a little organized help could go. A school without desks, a village an hour from clean water, and young people with no first job were problems neighbors wanted to solve together.\n\nThe first school project opened that March and the first business, a bakery, in May. Today about 115 people work with SR&C across seven projects and three businesses.',
-      legal_status: 'SR&C is a registered charitable association in the Solomon Islands, established in 2025. [TBD: registration number, US fiscal sponsor or 501(c)(3) status, and tax-deductibility details.]',
+    home: {
+      tagline: 'Rising Together, Caring Forever',
+      hero_headline: 'Uplifting families in the Solomon Islands.',
+      hero_intro: 'Solomon Rise & Care Association serves vulnerable families and communities through education, basic human needs and job creation.',
     },
-    contact: { contact_name: 'Mele Tavake', contact_role: 'Partnerships coordinator, Solomon Rise & Care Association', contact_email: 'hello@example.org' },
+    about: {
+      intro: 'Rising Together, Caring Forever. Solomon Rise & Care Association serves vulnerable families and communities in the Solomon Islands.',
+      mission:
+        'Solomon Rise and Care exists to serve vulnerable families and communities through:\n\n' +
+        '- Educational support from nursery to Form 7, ensuring every child has the chance to learn and grow.\n' +
+        '- Housing repair and improvement, transforming shelters into safe and dignified homes.\n' +
+        '- Clean water initiatives, providing tanks, sinks, and sanitation facilities for healthier living.\n' +
+        '- Humanitarian aid, extending assistance in partnership with The Church of Jesus Christ of Latter-day Saints and charitable donors.\n\n' +
+        'Our mission is guided by gospel principles, humility, and a commitment to sustainable change, one family at a time.',
+      vision: 'To uplift families in the Solomon Islands by bridging the gap between need and opportunity, empowering lives of dignity, faith, and self-reliance.',
+      values:
+        '- **Faith in Action:** Every effort is rooted in gospel-centered service.\n' +
+        '- **Compassion:** We listen with empathy and act with respect.\n' +
+        '- **Integrity:** Honesty and accountability guide all decisions.\n' +
+        '- **Self-Reliance:** We build capacity for families to sustain their own progress.\n' +
+        '- **Family-Centered Support:** Strong families are the foundation of strong communities.',
+      history:
+        'Corey and Janis Lindley have spent decades helping families around the world build lives of dignity and self-reliance. Together, and with support of local Solomon Islander citizens, they founded and continue to fund Solomon Rise & Care Association (SR&C) to solve the complex set of humanitarian issues they observed while living in the Solomon Islands on an 18-month mission for the Church of Jesus Christ of Latter-day Saints.\n\n' +
+        'They love the people in the Solomon Islands and know that God loves them too. They feel a deep sense of stewardship over the resources that God has blessed them with and are committed to using a portion of those resources to help uplift communities in the Solomon Islands.',
+      // TODO(team): US tax-deductibility status is unknown, so the page says nothing about it. Add it here once SR&C confirms.
+      legal_status: 'Registered under the Charitable Trusts Act, Solomon Islands (CT 134 of 2026).\n\nPO Box 739, Honiara, Solomon Islands.',
+    },
+    'focus-education': { intro: 'Tuition fees, uniforms, books and mentoring for children and youth from nursery to Form 7.' },
+    'focus-basic-needs': { intro: 'Housing repair, clean water and sanitation, and humanitarian aid for vulnerable families.' },
+    'focus-job-creation': { intro: 'Small business classes, and small businesses that hire community members so they learn to hold a job before running their own.' },
+    // TODO(team): no named contact person yet. The page shows the office details.
+    contact: {
+      intro: 'Email is the best way to reach us. Someone from the SR&C office reads every message.',
+      contact_name: 'SR&C Office',
+      contact_role: 'Solomon Rise & Care Association',
+      contact_email: 'solomonriseandcare@gmail.com',
+      contact_phone_1: '+677 715 0132',
+      contact_phone_2: '+677 756 6868',
+      contact_address: 'PO Box 739, Honiara, Solomon Islands',
+    },
   };
   for (const [slug, values] of Object.entries(blocks)) {
     const page = await knex('page').where({ slug }).first('id');
@@ -384,11 +526,30 @@ async function seedSiteContent(look, users) {
       await knex('page_block').where({ page_id: page.id, block_key }).update({ text_value });
     }
   }
+
+  // Page photos: [page, block, photo].
+  const pagePhotos = [
+    ['home', 'hero_photo', 'corey-and-janis-2'],
+    ['about', 'history_photo', 'corey-and-janis-1'],
+    ['focus-education', 'pillar_photo', 'education-1'],
+    ['focus-basic-needs', 'pillar_photo', 'water-tank-2'],
+    ['focus-job-creation', 'pillar_photo', 'small-business-classes'],
+  ];
+  for (const [slug, block_key, photoSlug] of pagePhotos) {
+    const photo = await existingPhoto(photoSlug);
+    if (!photo) continue;
+    const page = await knex('page').where({ slug }).first('id');
+    await knex('page_block').where({ page_id: page.id, block_key }).update({ photo_id: photo.id, alt_text: photo.alt_text });
+  }
 }
 
 async function seedCrm(look, users) {
   const orgIds = {};
-  const partners = ['Pacific Water Alliance', 'Summit Solar', 'Wasatch State University', 'Harbor Rotary Club', 'South Seas Shipping'];
+  // Partners first, in the order they appear on the Home page.
+  for (const [i, name] of PARTNERS.entries()) {
+    const [org] = await knex('organization').insert({ name, is_public_partner: true, partner_sort_order: i + 1 }).returning('id');
+    orgIds[name] = org.id;
+  }
   const regions = await knex('region').select('*');
   const regionId = (i) => {
     const row = i.region ? regions.find((r) => r.state_province === i.region) : regions.find((r) => r.country === (i.country || 'Other') && !r.state_province);
@@ -398,8 +559,7 @@ async function seedCrm(look, users) {
   let count = 0;
   for (const i of INQUIRIES) {
     if (i.org && !orgIds[i.org]) {
-      const order = partners.indexOf(i.org);
-      const [org] = await knex('organization').insert({ name: i.org, is_public_partner: order >= 0, partner_sort_order: order >= 0 ? order + 1 : null }).returning('id');
+      const [org] = await knex('organization').insert({ name: i.org }).returning('id');
       orgIds[i.org] = org.id;
     }
     const submitted = daysAgo(i.days, 16);
@@ -428,15 +588,15 @@ async function seedCrm(look, users) {
           giving_range_id: i.giving ? look.givingRange[i.giving] : null,
           academic_program: i.program || null,
           message,
-          source_page: i.type === 'university' ? '/get-involved?type=university' : i.type === 'donor' ? '/get-involved?type=donor' : '/get-involved',
+          source_page: i.type === 'question' ? '/contact' : i.type === 'university' ? '/get-involved?type=university' : i.type === 'donor' ? '/get-involved?type=donor' : '/get-involved',
           contact_consent_at: when,
           submitted_at: when,
           is_spam: Boolean(i.spam),
           first_response_at: firstResponse,
         })
         .returning('id');
-      await knex('inquiry_pillar').insert(i.pillars.map((p) => ({ inquiry_id: inq.id, pillar_id: look.pillar[p] })));
-      await knex('inquiry_support_type').insert(i.support.map((s) => ({ inquiry_id: inq.id, support_type_id: look.supportType[s] })));
+      if (i.pillars.length) await knex('inquiry_pillar').insert(i.pillars.map((p) => ({ inquiry_id: inq.id, pillar_id: look.pillar[p] })));
+      if (i.support.length) await knex('inquiry_support_type').insert(i.support.map((s) => ({ inquiry_id: inq.id, support_type_id: look.supportType[s] })));
       count += 1;
       return inq.id;
     };
@@ -450,13 +610,13 @@ async function seedCrm(look, users) {
     }
     // A repeat submitter: the same email becomes one contact with several inquiries.
     if (i.email.startsWith('grace.iro')) {
-      await addInquiry(daysAgo(120), 'Do you have work for people who can sew? I have a machine at home.', daysAgo(119));
-      await addInquiry(daysAgo(64), 'Thank you for your reply. When does the workshop in Auki open to visitors?', daysAgo(62));
+      await addInquiry(daysAgo(120), 'Do you have classes for people who want to start a small shop? I already sell a little from home.', daysAgo(119));
+      await addInquiry(daysAgo(64), 'Thank you for your reply. When does the next small business class in Honiara start?', daysAgo(62));
     }
   }
 
   // Usual owners per inquiry type (the fallback when AI triage suggests nobody).
-  await knex('inquiry_type').whereIn('code', ['donor', 'university', 'volunteer_mentor']).update({ default_owner_user_id: users.editor });
+  await knex('inquiry_type').whereIn('code', ['donor', 'university', 'volunteer_mentor', 'question']).update({ default_owner_user_id: users.editor });
   await knex('inquiry_type').whereIn('code', ['funder', 'business']).update({ default_owner_user_id: users.admin });
   return count;
 }
@@ -464,9 +624,9 @@ async function seedCrm(look, users) {
 async function seedUniversity(look, users) {
   const problems = await knex('open_problem')
     .insert([
-      { title: 'Phone-friendly bookkeeping for the Honiara Bakery', pillar_id: look.pillar.job_creation, description: 'The bakery records sales and costs in a paper notebook. We need a simple way to record daily sales, costs and stock on a low-cost Android phone that works without signal, and a monthly summary the manager can understand at a glance.', skills_needed: 'Information systems, accounting', total_funding: 3000, problem_status_id: look.problemStatus.open, posted_at: daysAgo(40), created_by: users.editor },
-      { title: 'Pijin reading materials for adult learners', pillar_id: look.pillar.education, description: 'Adult literacy classes in Malaita use children’s books. We need twenty short, respectful readers for adults in Solomon Islands Pijin and English on everyday topics such as health, money and letters.', skills_needed: 'Education, linguistics, graphic design', total_funding: 1500, problem_status_id: look.problemStatus.open, posted_at: daysAgo(25), created_by: users.editor },
-      { title: 'Low-cost well maintenance guide', pillar_id: look.pillar.basic_needs, description: 'Village caretakers need a picture-based guide for checking and repairing hand pumps, printable in one color.', skills_needed: 'Engineering, technical writing', total_funding: 1000, problem_status_id: look.problemStatus.draft, posted_at: null, created_by: users.editor },
+      { title: 'Phone-friendly bookkeeping for the Honiara Building Crew', pillar_id: look.pillar.job_creation, description: 'The building crew records jobs, materials and wages in a paper notebook. We need a simple way to record daily costs and payments on a low-cost Android phone that works without signal, and a monthly summary the manager can understand at a glance.', skills_needed: 'Information systems, accounting', total_funding: 3000, problem_status_id: look.problemStatus.open, posted_at: daysAgo(40), created_by: users.editor },
+      { title: 'Pijin reading materials for primary students', pillar_id: look.pillar.education, description: 'Students we mentor in Malaita have few books at home. We need twenty short readers in Solomon Islands Pijin and English on everyday topics such as health, money and family, printable in black and white.', skills_needed: 'Education, linguistics, graphic design', total_funding: 1500, problem_status_id: look.problemStatus.open, posted_at: daysAgo(25), created_by: users.editor },
+      { title: 'Water tank and tap maintenance guide', pillar_id: look.pillar.basic_needs, description: 'Families need a picture-based guide for cleaning gutters, checking taps and repairing small leaks on rainwater tanks, printable in one color.', skills_needed: 'Engineering, technical writing', total_funding: 1000, problem_status_id: look.problemStatus.draft, posted_at: null, created_by: users.editor },
     ])
     .returning('id');
 
@@ -474,8 +634,8 @@ async function seedUniversity(look, users) {
   const james = await knex('contact').whereRaw("email like 'jfaasavalu%'").first('id');
   const apps = await knex('application')
     .insert([
-      { problem_id: problems[0].id, contact_id: ortiz.id, team_name: 'Wasatch Ledger Team', university: 'Wasatch State University', program: 'MIS capstone', team_size: 4, proposal: 'We will build an offline-first web app for daily sales and costs, test it with the bakery manager over video in weeks 4 and 8, and hand over a printed guide. Two of us have built offline apps before.', submitted_at: daysAgo(30), application_status_id: look.applicationStatus.approved, report_token_hash: accounts.hash('demo-progress-report-token') },
-      { problem_id: problems[1].id, contact_id: james.id, team_name: 'Pacific Readers', university: 'Brigham Pacific College', program: 'Pacific Studies', team_size: 6, proposal: 'Six students, two of whom speak Pijin, will write and illustrate twenty readers and test them with the Auki class by video.', submitted_at: daysAgo(10), application_status_id: look.applicationStatus.under_review },
+      { problem_id: problems[0].id, contact_id: ortiz.id, team_name: 'Wasatch Ledger Team', university: 'Wasatch State University', program: 'MIS capstone', team_size: 4, proposal: 'We will build an offline-first web app for daily costs and payments, test it with the crew manager over video in weeks 4 and 8, and hand over a printed guide. Two of us have built offline apps before.', submitted_at: daysAgo(30), application_status_id: look.applicationStatus.approved, report_token_hash: accounts.hash('demo-progress-report-token') },
+      { problem_id: problems[1].id, contact_id: james.id, team_name: 'Pacific Readers', university: 'Brigham Pacific College', program: 'Pacific Studies', team_size: 6, proposal: 'Six students, two of whom speak Pijin, will write and illustrate twenty readers and test them with students in Auki by video.', submitted_at: daysAgo(10), application_status_id: look.applicationStatus.under_review },
     ])
     .returning('id');
 
@@ -489,14 +649,14 @@ async function seedUniversity(look, users) {
 
   const milestones = await knex('milestone')
     .insert([
-      { application_id: apps[0].id, title: 'Requirements agreed with the bakery manager', due_date: dateOnly(daysAgo(10)), amount: 500, released_at: daysAgo(6), released_by: users.admin },
+      { application_id: apps[0].id, title: 'Requirements agreed with the crew manager', due_date: dateOnly(daysAgo(10)), amount: 500, released_at: daysAgo(6), released_by: users.admin },
       { application_id: apps[0].id, title: 'Working prototype tested on a phone', due_date: dateOnly(daysAgo(-30)), amount: 1500 },
       { application_id: apps[0].id, title: 'Final hand-over and training guide', due_date: dateOnly(daysAgo(-90)), amount: 1000 },
     ])
     .returning('id');
   await knex('progress_report').insert([
     { milestone_id: milestones[0].id, summary: 'Two video calls held with the manager. Agreed on five screens and the monthly summary layout. Requirements document attached.', submitted_at: daysAgo(9), accepted_by: users.editor, accepted_at: daysAgo(7) },
-    { milestone_id: milestones[1].id, summary: 'Prototype records sales and costs offline and syncs when signal returns. Tested on a low-cost Android phone. Stock tracking still to do.', submitted_at: daysAgo(1) },
+    { milestone_id: milestones[1].id, summary: 'Prototype records costs and payments offline and syncs when signal returns. Tested on a low-cost Android phone. Materials tracking still to do.', submitted_at: daysAgo(1) },
   ]);
 }
 
@@ -526,17 +686,19 @@ async function main() {
   const users = await seedUsers(look.role);
   const projects = await seedProjects(look);
   await knex('user_assignment').insert([
-    ...['school', 'wells', 'bakery'].map((k) => ({ user_id: users.field, project_id: projects[k] })),
-    ...['literacy', 'coconut', 'sewing', 'tanks'].map((k) => ({ user_id: users.field2, project_id: projects[k] })),
+    ...['fees', 'tanks', 'crew', 'classes'].map((k) => ({ user_id: users.field, project_id: projects[k] })),
+    ...['mentoring', 'wash', 'homes', 'blocks', 'carpentry'].map((k) => ({ user_id: users.field2, project_id: projects[k] })),
   ]);
   const entryCount = await seedEntries(look, users, projects);
-  const photoCount = await seedPeopleAndPhotos(users);
+  const realCount = await seedRealPhotos(users);
+  if (realCount === null) console.warn('  SR&C photos are not in storage, so placeholder pictures were used. Run "npm run photos:import", then seed again.');
+  const pendingCount = await seedPendingPhotos(users, realCount !== null);
   await seedStories(users);
-  await seedSiteContent(look, users);
+  await seedSiteContent(look, users, projects);
   const inquiryCount = await seedCrm(look, users);
   await seedUniversity(look, users);
 
-  console.log(`Done: ${PROJECTS.length} projects, ${entryCount} field entries, ${photoCount} photos, ${STORIES.length} stories, ${inquiryCount} inquiries.`);
+  console.log(`Done: ${PROJECTS.length} projects, ${entryCount} field entries, ${(realCount || 0) + pendingCount} photos (${realCount || 0} from SR&C), ${STORIES.length} stories, ${inquiryCount} inquiries.`);
   console.log(`Test accounts (password ${DEMO_PASSWORD}):`);
   USERS.forEach((u) => console.log(`  ${u.roles.join(', ').padEnd(12)} ${u.email}`));
 }

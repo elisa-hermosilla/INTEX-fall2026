@@ -66,6 +66,7 @@ The baseline SQL script also creates `admin@example.org` with the temporary pass
 | `npm run migrate` | Applies Knex migrations in `src/db/migrations/` |
 | `npm run migrate:make -- name` | Creates a new migration file |
 | `npm run db:seed` | **Clears demo data and rebuilds it** (projects, entries, photos, contacts, inquiries, stories, university board). Keeps staff accounts, lookups, the audit log |
+| `npm run photos:import` | Copies the photos SR&C gave the team from `project-instructions/` into file storage (three sizes each, HEIC converted to JPEG). Run it once per computer, before `db:seed`; photos are never committed to Git. With `STORAGE_MODE=s3` it uploads them to the bucket |
 | `npm run db:setup` | **Wipes and rebuilds the whole database** from `db/srandc_database.sql`. Run `npm run migrate` and `npm run db:seed` afterwards |
 | `npm run test:field-sync` | Acceptance test: 10 entries with photos recorded offline, then synced (needs Chrome) |
 | `node tests/edit-conflict.test.js` | Acceptance test: a change request that conflicts with a reviewer's edit |
