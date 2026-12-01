@@ -8,7 +8,8 @@
 const { startApp, launch, knex } = require('./helpers');
 
 const BUDGET = 1024 * 1024;
-const DEFAULT_PATHS = ['/app/', '/', '/info', '/about', '/get-involved', '/pillars/education'];
+// The story and business addresses are filled in from the demo data at run time.
+const DEFAULT_PATHS = ['/app/', '/', '/about', '/get-involved', '/contact', '/impact', '/stories', '/projects', '/documents', '/university-projects', '/pillars/education', '/pillars/basic-human-needs', 'STORY', 'BUSINESS'];
 
 async function measure(browser, url) {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
@@ -36,7 +37,11 @@ async function measure(browser, url) {
 }
 
 async function main() {
-  const paths = process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT_PATHS;
+  let paths = process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT_PATHS;
+  // One real story page and one real business page, whatever the seed called them.
+  const story = await knex('v_public_story').orderBy('published_at', 'desc').first('slug');
+  const business = await knex('project as p').join('project_type as t', 't.id', 'p.project_type_id').where({ 't.code': 'business', 'p.is_active': true }).orderBy('p.name').first('p.slug');
+  paths = paths.map((p) => (p === 'STORY' ? story && `/stories/${story.slug}` : p === 'BUSINESS' ? business && `/businesses/${business.slug}` : p)).filter(Boolean);
   const { base, close } = await startApp(Number(process.env.SHOT_PORT) || 3112);
   const browser = await launch();
   let over = 0;

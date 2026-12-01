@@ -1,5 +1,5 @@
-// Public pages: five hub pages (each one page with linkable sections) and
-// the detail pages their cards lead to. Every page is rendered on the server
+// Public pages: Home, About, Get Involved, Contact and the detail pages
+// their cards lead to (the pages under Info are in info.js). Every page is rendered on the server
 // from published content and the report views, so it is readable on the
 // first request with no JavaScript.
 
@@ -11,6 +11,7 @@ const charts = require('../../services/charts');
 const markdown = require('../../services/markdown');
 const exchangeRate = require('../../services/exchange-rate');
 const inquiries = require('../../services/inquiries');
+const siteContact = require('../../services/site-contact');
 const { fmtMoney } = require('../../view-helpers');
 
 const router = express.Router();
@@ -22,6 +23,9 @@ router.use((req, res, next) => {
   res.locals.excerpt = markdown.excerpt;
   next();
 });
+
+// The office contact details for the footer of every public page.
+router.use(siteContact.locals);
 
 // Values for the inquiry form partial. "type" pre-selects the inquiry type,
 // which is how the Donate and path buttons work without JavaScript.
@@ -35,87 +39,68 @@ const notFound = (res) =>
 
 // ---------------------------------------------------------------- hub pages
 router.get('/', async (req, res) => {
-  const [home, about, results, pillars, stories, partners] = await Promise.all([q.pageBlocks('home'), q.pageBlocks('about'), q.headline(), q.pillars(), q.stories({ limit: 1 }), q.partners()]);
+  // The three pillars are no longer on Home (v0.2: they live on About only).
+  const [home, about, results, stories, partners] = await Promise.all([q.pageBlocks('home'), q.pageBlocks('about'), q.headline(), q.stories({ limit: 1 }), q.partners()]);
   res.render('public/home', {
     title: 'Solomon Rise & Care Association',
     description: home.hero_intro.text,
-    home, about, results, pillars, story: stories[0] || null, partners,
+    home, about, results, story: stories[0] || null, partners,
   });
 });
 
 router.get('/about', async (req, res) => {
-  const [about, pillars, board, partners] = await Promise.all([q.pageBlocks('about'), q.pillars(), q.boardMembers(), q.partners()]);
+  // "What guides us" and the partners strip are on Home only (v0.2).
+  const [about, pillars, board] = await Promise.all([q.pageBlocks('about'), q.pillars(), q.boardMembers()]);
   res.render('public/about', {
     title: 'About us',
-    description: 'The mission, history, focus areas, board and partners of Solomon Rise & Care Association.',
-    about, pillars, board, partners,
+    description: 'The history, focus areas, board and legal status of Solomon Rise & Care Association.',
+    about, pillars, board,
   });
 });
 
-router.get('/info', async (req, res) => {
-  const search = String(req.query.q || '').trim().slice(0, 100);
-  const [info, pillars, projects, key, stories, businesses, businessIntro, documents, rate, monthly] = await Promise.all([
-    q.pageBlocks('info'), q.pillars(), q.projects(), q.keyResults(), q.stories({ q: search, limit: 12 }), q.businesses(), q.pageBlocks('business-profiles'), q.documents(), exchangeRate.sbdToUsd(), q.allBusinessMonthly(),
-  ]);
-  const mapPillar = pillars.find((p) => p.code === req.query.pillar) || null;
+// The pages that used to be sections of /info (impact map, stories, projects,
+// documents, university projects) are in routes/public/info.js.
 
-  // Charts are small inline SVG drawn here on the server (no chart library),
-  // so they cost almost nothing on first load.
-  const note = 'From approved field entries.';
-  const chartHtml = [
-    charts.barChart({ title: 'People served by quarter', data: key.quarters.map((r) => ({ label: charts.quarterLabel(r.quarter_start), value: r.people_served })), asOf: key.asOf, note, categoryLabel: 'Quarter', valueLabel: 'People served' }),
-    charts.barChart({ title: 'People employed by SR&C businesses', data: key.employed.map((r) => ({ label: charts.monthLabel(r.month), value: r.employees })), asOf: key.asOf, note, variant: 'alt', categoryLabel: 'Month', valueLabel: 'People employed' }),
-    charts.barChart({ title: 'Entries by pillar', data: key.byPillar.map((r) => ({ label: r.pillar_name, value: r.entries })), asOf: key.asOf, note, variant: 'warm', categoryLabel: 'Pillar', valueLabel: 'Approved entries' }),
-  ];
-
-  res.render('public/info', {
-    title: 'Info: impact map, results and stories',
-    description: info.intro.text,
-    info, pillars, mapPillar, projects: mapPillar ? projects.filter((p) => p.pillar_code === mapPillar.code) : projects,
-    chartHtml, stories, search, businessIntro, documents, rate,
-    // Each business card gets its month-by-month revenue for a small trend line.
-    businesses: businesses.map((b) => ({ ...b, monthly: monthly[b.id] || [], revenueUsd: exchangeRate.toUsd(b.monthly_revenue, rate) })),
-  });
-});
-
+// Where each button's inquiry form lives as a full page. The same address is
+// the link's href, so the buttons work with JavaScript off; with it on,
+// site.js opens the form in a pop-up instead (see data-inquiry-open).
 router.get('/get-involved', async (req, res) => {
-  const [page, options, problems] = await Promise.all([q.pageBlocks('get-involved'), inquiries.formOptions(), q.openProblems()]);
-  res.render('public/get-involved', {
-    title: 'Get Involved',
-    description: page.intro.text,
-    page, options, problems,
-    values: blankInquiry(String(req.query.type || ''), options),
-    errors: {},
-    sourcePage: req.originalUrl.slice(0, 255),
-  });
+  // Old links such as /get-involved?type=donor used to pre-fill a form on
+  // this page. The form now has its own address.
+  if (req.query.type) return res.redirect(`/get-involved/form?type=${encodeURIComponent(String(req.query.type).slice(0, 30))}`);
+  const page = await q.pageBlocks('get-involved');
+  return res.render('public/get-involved', { title: 'Get Involved', description: page.intro.text, page });
 });
 
-// The same inquiry form on its own page. Validation errors are shown here.
+// The inquiry form on its own page: the no-JavaScript fallback, the target
+// of direct links, and where validation errors are shown without JavaScript.
+// With ?fragment=1 only the form is returned, for the pop-up.
 router.get('/get-involved/form', async (req, res) => {
   const options = await inquiries.formOptions();
-  res.render('public/inquiry-form-page', {
+  const fragment = req.query.fragment === '1';
+  const locals = {
     title: 'Tell us how you would like to help',
-    description: 'Send Solomon Rise & Care Association an inquiry about giving, partnering or a university project.',
+    description: 'Send Solomon Rise & Care Association an inquiry about giving, partnering, a university project or a question.',
     options,
     values: blankInquiry(String(req.query.type || ''), options),
     errors: {},
-    sourcePage: req.originalUrl.slice(0, 255),
-  });
+    // In the pop-up, record the page the visitor was on, not the fragment address.
+    sourcePage: (fragment && String(req.query.from || '').startsWith('/') && !String(req.query.from).startsWith('//') ? String(req.query.from) : req.originalUrl).slice(0, 255),
+  };
+  if (fragment) return res.render('public/partials/inquiry-form', { ...locals, headingTag: 'h2', inDialog: true });
+  return res.render('public/inquiry-form-page', locals);
 });
 
+const INQUIRY_STEPS = ['You will get an email confirming we received it.', 'Someone from the SR&C office reads every inquiry.', 'We reply within 5 business days.'];
+
 router.get('/get-involved/thanks', (req, res) => {
-  res.render('public/thanks', {
-    title: 'Thank you',
-    heading: 'Thank you. We have your inquiry.',
-    steps: ['You will get an email confirming we received it.', 'A named member of the SR&C team reads every inquiry.', 'We reply within 5 business days.'],
-    noindex: true,
-  });
+  res.render('public/thanks', { title: 'Thank you', heading: 'Thank you. We have your inquiry.', steps: INQUIRY_STEPS, noindex: true });
 });
 
 router.get('/contact', async (req, res) => {
   res.render('public/contact', {
     title: 'Contact',
-    description: 'Email Solomon Rise & Care Association or send a quick message. A named person reads every message.',
+    description: 'Email or call Solomon Rise & Care Association, or send a quick message. Someone from the office reads every message.',
     page: await q.pageBlocks('contact'),
     values: { name: '', email: '', message: '', consent: '' },
     errors: {},
@@ -133,7 +118,7 @@ router.get('/contact/thanks', (req, res) => {
 
 // "Donate" has no payment page (a deliberate team decision): it leads to the
 // donor inquiry form.
-router.get('/donate', (req, res) => res.redirect('/get-involved?type=donor#inquiry-form'));
+router.get('/donate', (req, res) => res.redirect('/get-involved/form?type=donor'));
 
 // ---------------------------------------------------------------- detail pages
 router.get('/pillars/:slug', async (req, res) => {

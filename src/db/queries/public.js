@@ -159,7 +159,12 @@ function openProblems() {
     .where('s.code', 'open')
     .whereNull('o.archived_at')
     .orderBy('o.posted_at', 'desc')
-    .select('o.id', 'o.title', 'o.skills_needed', 'o.total_funding', 'pl.name as pillar_name');
+    .select('o.id', 'o.title', 'o.skills_needed', 'o.total_funding', 'o.posted_at', 'o.description', 'pl.name as pillar_name', 'pl.slug as pillar_slug');
+}
+
+/** The rubric reviewers score applications against (shown on the University Projects page). */
+function rubricCriteria() {
+  return knex('rubric_criterion').where({ is_active: true }).orderBy('sort_order').select('name', 'description', 'max_points');
 }
 
 /** Numbers behind the three Key results charts, plus the latest approval date. */
@@ -176,5 +181,5 @@ async function keyResults() {
 
 module.exports = {
   pageBlocks, headline, pillars, pillarResults, pillarGoals, projects, businesses, businessBySlug, businessMonthly, allBusinessMonthly,
-  stories, story, boardMembers, partners, documents, openProblems, keyResults,
+  stories, story, boardMembers, partners, documents, openProblems, rubricCriteria, keyResults,
 };

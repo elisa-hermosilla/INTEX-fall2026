@@ -14,7 +14,9 @@ async function triage(input) {
 
   const isSpam = has(text, ['seo', 'backlink', 'crypto', 'casino', 'buy now', 'click here', 'guaranteed ranking', 'loan offer', 'viagra']);
 
-  let type = input.formType || 'other';
+  // Start from what the sender chose on the form (a lookup code such as
+  // "donor" or "question"), then let clear keywords override it.
+  let type = input.formTypeCode || 'other';
   if (has(text, ['student', 'capstone', 'semester', 'professor', 'university', 'class project'])) type = 'university';
   else if (has(text, ['foundation', 'grant', 'proposal', 'rfp', 'funding cycle'])) type = 'funder';
   else if (has(text, ['volunteer', 'mentor', 'my time'])) type = 'volunteer_mentor';
@@ -78,7 +80,8 @@ async function donorUpdate(input) {
 
   const parts = [
     `## What your support made possible: ${input.periodLabel}`,
-    'Thank you for standing with communities in the Solomon Islands. Here is what field staff recorded, and a reviewer approved, during this period.',
+    // Refers to the chosen date range, never "this quarter" (team decision, v0.2).
+    `Thank you for standing with communities in the Solomon Islands. Here is what field staff recorded, and a reviewer approved, for ${input.periodLabel}.`,
     people ? `Together we served ${people} people across our education, basic human needs and job creation work.` : null,
     visits ? `Our team made ${visits} field visits to check on projects and listen to the people they serve.` : null,
     businesses && employed ? `SR&C's ${businesses} businesses now employ ${employed} community members, who are learning to hold a job before running a business of their own.` : null,

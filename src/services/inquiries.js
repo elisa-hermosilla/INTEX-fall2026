@@ -26,7 +26,11 @@ const asArray = (v) => (v === undefined || v === null || v === '' ? [] : Array.i
 const clean = (v, max) => String(v === undefined || v === null ? '' : v).trim().slice(0, max);
 // Types that are asked for a giving range, and for an organization.
 const GIVING_TYPES = ['donor', 'funder'];
-const INDIVIDUAL_TYPES = ['donor', 'volunteer_mentor', 'other'];
+const INDIVIDUAL_TYPES = ['donor', 'volunteer_mentor', 'question', 'other'];
+// "Ask a question" (v0.2) is a short form: only name, email, message and
+// consent are required, and pillars, support type, giving range and the
+// university field do not apply.
+const SHORT_TYPE = 'question';
 
 /** Lookup lists for the forms (active values only). */
 async function formOptions() {
@@ -42,13 +46,16 @@ async function formOptions() {
 
 /**
  * Checks a submitted form. "quick" is the Contact page's short message form
- * (name, email, message, consent only).
+ * (name, email, message, consent only), which is saved as an "Ask a
+ * question" inquiry. Choosing that type on the full form applies the same
+ * short rules.
  * Returns { values, errors } where errors is { field: message }.
  */
 async function validate(body, { quick = false } = {}) {
   const options = await formOptions();
   const errors = {};
-  const type = options.types.find((t) => t.code === body.inquiry_type) || (quick ? options.types.find((t) => t.code === 'other') : null);
+  const type = options.types.find((t) => t.code === body.inquiry_type) || (quick ? options.types.find((t) => t.code === SHORT_TYPE) || options.types.find((t) => t.code === 'other') : null);
+  const short = quick || (type && type.code === SHORT_TYPE);
 
   const fullName = clean(body.name, 200);
   const [firstName, ...rest] = fullName.split(/\s+/);
@@ -80,14 +87,17 @@ async function validate(body, { quick = false } = {}) {
   if (!values.message) errors.message = 'Enter a message.';
   if (!values.consent) errors.consent = 'Tick the box to agree to be contacted about this inquiry.';
 
-  if (!quick) {
+  if (!short) {
     if (!values.regionId || !options.regions.some((r) => r.id === values.regionId)) errors.region = 'Choose your country or state.';
     if (values.pillarIds.length === 0) errors.pillars = 'Choose at least one pillar of interest.';
     if (values.supportTypeIds.length === 0) errors.support = 'Choose at least one type of support.';
     if (type && !INDIVIDUAL_TYPES.includes(type.code) && !values.organization) errors.organization = 'Enter your organization.';
     if (type && type.code === 'university' && !values.academicProgram) errors.academic_program = 'Enter your university program.';
   } else {
-    values.regionId = null;
+    // Optional on the short form; anything that is not a real choice is dropped.
+    if (quick || !options.regions.some((r) => r.id === values.regionId)) values.regionId = null;
+    values.pillarIds = [];
+    values.supportTypeIds = [];
   }
   // Fields that do not apply to the chosen type are dropped, not saved.
   if (!type || !GIVING_TYPES.includes(type.code) || !options.givingRanges.some((g) => g.id === values.givingRangeId)) values.givingRangeId = null;
@@ -215,6 +225,7 @@ async function runTriage(inquiryId, triggeredBy = null) {
     {
       message: inquiry.message,
       formType: inquiry.type_label,
+      formTypeCode: inquiry.type_code,
       organization: inquiry.organization,
       academicProgram: inquiry.academic_program,
       givingRange: inquiry.giving_range,

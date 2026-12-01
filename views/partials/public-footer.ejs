@@ -1,36 +1,51 @@
-<%# Public site footer (from the mock-ups) and the closing tags. Locals: scripts (array of extra deferred scripts), legalStatus. %>
+<%#
+  Public site footer and the closing tags. Locals: scripts (array of extra
+  deferred scripts).
+
+  The contact details come from the Contact page's content (res.locals.siteContact,
+  set for every public page); the fallback keeps the footer filled in on
+  error pages. "Staff login" is the only visible way into the admin site.
+
+  The inquiry pop-up lives here so it exists once on every public page. It
+  starts empty: site.js fetches the form into it when a button is pressed.
+%>
+<%
+  const contact = locals.siteContact || { email: 'solomonriseandcare@gmail.com', phones: ['+677 715 0132', '+677 756 6868'], address: 'PO Box 739, Honiara, Solomon Islands' };
+  const tel = (phone) => 'tel:' + String(phone).replace(/[^\d+]/g, '');
+%>
 <footer class="site-footer">
   <div class="container footer-grid">
     <div>
       <p class="brand brand-footer"><%- include('logo', { onDark: true, name: 'Solomon Rise & Care Association' }) %></p>
-      <p class="small">A non-profit charitable association in the Solomon Islands, established 2025.</p>
+      <p class="footer-tagline">Rising Together, Caring Forever</p>
     </div>
-    <nav aria-label="About">
+    <div>
+      <h2>Contact</h2>
+      <address class="footer-contact">
+        <p><%- icon('mail', { size: 18 }) %> <a href="mailto:<%= contact.email %>"><%= contact.email %></a></p>
+        <% contact.phones.forEach(function (phone) { %>
+          <p><%- icon('phone', { size: 18 }) %> <a href="<%= tel(phone) %>"><%= phone %></a></p>
+        <% }) %>
+        <p><%- icon('map-pin', { size: 18 }) %> <span><%= contact.address %></span></p>
+      </address>
+    </div>
+    <nav aria-label="About and Get Involved">
       <h2>About</h2>
       <ul>
-        <li><a href="/about#mission">Our mission</a></li>
-        <li><a href="/about#focus-areas">Focus areas</a></li>
+        <li><a href="/about">About us</a></li>
         <li><a href="/about#board">Board and leadership</a></li>
-        <li><a href="/about#partners">Partners</a></li>
+        <li><a href="/get-involved">Get Involved</a></li>
+        <li><a href="/contact">Contact</a></li>
       </ul>
     </nav>
     <nav aria-label="Info">
       <h2>Info</h2>
       <ul>
-        <li><a href="/info#impact-map">Impact map</a></li>
-        <li><a href="/info#key-results">Key results</a></li>
-        <li><a href="/info#stories">Stories</a></li>
-        <li><a href="/info#our-businesses">Our businesses</a></li>
-        <li><a href="/info#accountability">Accountability</a></li>
-      </ul>
-    </nav>
-    <nav aria-label="Get Involved">
-      <h2>Get Involved</h2>
-      <ul>
-        <li><a href="/get-involved?type=donor#inquiry-form">Donations</a></li>
-        <li><a href="/get-involved?type=business#inquiry-form">Partners</a></li>
-        <li><a href="/get-involved#university-projects">University projects</a></li>
-        <li><a href="/contact">Contact</a></li>
+        <li><a href="/impact">Impact &amp; Results</a></li>
+        <li><a href="/stories">Stories</a></li>
+        <li><a href="/projects">Projects &amp; Businesses</a></li>
+        <li><a href="/documents">Documents</a></li>
+        <li><a href="/university-projects">University Projects</a></li>
       </ul>
     </nav>
   </div>
@@ -39,6 +54,12 @@
     <p><a href="/privacy">Privacy policy</a> &middot; <a href="/sign-in">Staff login</a></p>
   </div>
 </footer>
+
+<dialog class="inquiry-dialog" id="inquiry-dialog" aria-labelledby="dlg-inquiry-form-title">
+  <button class="dialog-close" type="button" data-inquiry-close aria-label="Close"><%- icon('x', { size: 22 }) %></button>
+  <div data-inquiry-body aria-live="polite"></div>
+</dialog>
+
 <script src="/js/site.js" defer></script>
 <% (locals.scripts || []).forEach(function (src) { %><script src="<%= src %>" defer></script>
 <% }) %>

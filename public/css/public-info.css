@@ -1,0 +1,155 @@
+/* Styles for the pages under "Info" (Impact & Results, Stories, Projects &
+   Businesses, Documents, University Projects) and the detail pages they lead
+   to. Shared pieces such as .pill-link, .card and the scroll-in fade live in
+   public.css; this file only adds what these pages need. Colors and spacing
+   come from tokens.css. */
+
+/* A shorter intro band, so the map and the cards start higher on the page. */
+.band-compact {
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-5);
+}
+
+.band-compact .lead {
+  max-width: 46rem;
+  margin-bottom: 0;
+}
+
+.section-intro {
+  max-width: 46rem;
+  color: var(--ink-muted);
+}
+
+.page-note {
+  margin-top: var(--space-5);
+}
+
+/* Rows of pill links: wrap neatly and never touch each other. */
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: var(--space-4) 0 0;
+}
+
+/* Cards in a row line up: the pill or button at the bottom of each card is
+   pushed down so they sit level whatever the length of the text above. */
+.project-card,
+.story-card,
+.problem-card,
+.project-list > li {
+  display: flex;
+  flex-direction: column;
+}
+
+.card-foot {
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+.project-card .photo,
+.project-card .photo-placeholder,
+.story-card .photo,
+.story-card .photo-placeholder {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  margin-bottom: var(--space-3);
+}
+
+.project-card .card-title,
+.story-card .card-title,
+.problem-card .card-title {
+  margin-top: 0;
+}
+
+/* ---------------------------------------------------------------- impact map
+   The team asked for a much taller map: most of the screen, but never so
+   tall that the heading and the "view as a list" link fall off a phone. */
+.band-map {
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+
+.container-wide {
+  max-width: 96rem;
+}
+
+.map-frame.map-tall {
+  height: 78vh;
+  min-height: 360px;
+  max-height: 900px;
+}
+
+.band-map .section-head {
+  align-items: center;
+}
+
+.band-map .map-legend {
+  margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- documents */
+.doc-list {
+  list-style: none;
+  padding: 0;
+}
+
+.doc-title {
+  display: block;
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- university projects */
+.problem-facts {
+  margin: 0 0 var(--space-3);
+}
+
+.problem-facts div {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--border);
+}
+
+.problem-facts dt {
+  flex: 0 0 7rem;
+  color: var(--ink-muted);
+}
+
+.problem-facts dd {
+  margin: 0;
+}
+
+.steps {
+  padding-left: 1.3rem;
+}
+
+.steps li {
+  margin-bottom: var(--space-3);
+}
+
+.rubric th[scope='row'] {
+  font-weight: 400;
+  text-align: left;
+}
+
+.rubric th[scope='row'] span {
+  display: block;
+}
+
+/* ---------------------------------------------------------------- detail pages */
+.back-row {
+  margin: 0 0 var(--space-4);
+}
+
+/* Motion here is limited to what public.css already provides; anything this
+   file adds is switched off for people who ask for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .project-card,
+  .story-card,
+  .problem-card {
+    transition: none;
+  }
+}

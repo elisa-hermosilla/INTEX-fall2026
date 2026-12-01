@@ -1,4 +1,4 @@
-<%# About: one page with linkable sections (mission, history, focus areas, board, legal status, partners). %>
+<%# About (v0.2): history, the three pillars of focus, board and leadership, legal status. %>
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
 <%- include('../partials/public-header', { active: 'about' }) %>
 <main id="main">
@@ -9,32 +9,8 @@
     </div>
   </section>
 
-  <nav class="section-links" aria-label="Sections on this page">
-    <div class="container">
-      <ul>
-        <li><a href="#mission">Mission</a></li>
-        <li><a href="#history">History</a></li>
-        <li><a href="#focus-areas">Focus areas</a></li>
-        <li><a href="#board">Board and leadership</a></li>
-        <li><a href="#legal-status">Legal status</a></li>
-        <li><a href="#partners">Partners</a></li>
-      </ul>
-    </div>
-  </nav>
-
-  <section class="band" id="mission" aria-labeledby="mission-title">
-    <div class="container">
-      <h2 id="mission-title">What guides us</h2>
-      <div class="grid grid-3">
-        <article class="card card-flat"><h3 class="eyebrow">Mission</h3><div class="prose"><%- md(about.mission.text) %></div></article>
-        <article class="card card-flat"><h3 class="eyebrow">Vision</h3><div class="prose"><%- md(about.vision.text) %></div></article>
-        <article class="card card-flat"><h3 class="eyebrow">Values</h3><div class="prose"><%- md(about.values.text) %></div></article>
-      </div>
-    </div>
-  </section>
-
-  <section class="band band-surface" id="history" aria-labeledby="history-title">
-    <div class="container split">
+  <section class="band band-surface" id="history" aria-labelledby="history-title">
+    <div class="container split" data-reveal>
       <div>
         <h2 id="history-title">Our history</h2>
         <div class="prose"><%- md(about.history.text) %></div>
@@ -43,11 +19,11 @@
     </div>
   </section>
 
-  <section class="band" id="focus-areas" aria-labeledby="focus-title">
+  <section class="band" id="focus-areas" aria-labelledby="focus-title">
     <div class="container">
       <div class="section-head">
         <div>
-          <h2 id="focus-title">Focus areas</h2>
+          <h2 id="focus-title">Three pillars of focus</h2>
           <p>Everything we do sits under one of three pillars. Each has its own page with goals, projects, stories and results.</p>
         </div>
       </div>
@@ -55,12 +31,13 @@
     </div>
   </section>
 
-  <section class="band band-surface" id="board" aria-labeledby="board-title">
+  <section class="band band-surface" id="board" aria-labelledby="board-title">
     <div class="container">
       <h2 id="board-title">Board and leadership</h2>
       <% if (board.length === 0) { %><p class="muted">Board members will be listed here.</p><% } %>
       <ul class="grid grid-5 people">
         <% board.forEach(function (m) { %>
+          <%# "Read bio" is pushed to the bottom of every card so the row lines up whatever the title length. %>
           <li class="card card-flat person-card">
             <%- include('partials/photo', { photo: m.photo, cls: 'avatar', sizes: '88px' }) %>
             <h3><%= m.full_name %></h3>
@@ -77,20 +54,13 @@
     </div>
   </section>
 
-  <section class="band" id="legal-status" aria-labeledby="legal-title">
+  <section class="band" id="legal-status" aria-labelledby="legal-title">
     <div class="container">
-      <div class="card">
+      <div class="card card-static">
         <h2 class="h2-small" id="legal-title"><%- icon('shield', { size: 24 }) %> Legal status</h2>
         <div class="prose"><%- md(about.legal_status.text) %></div>
-        <p><a href="/info#accountability">See annual reports and governance documents</a></p>
+        <p><a class="pill-link" href="/documents">See annual reports and governance documents</a></p>
       </div>
-    </div>
-  </section>
-
-  <section class="band band-flush" id="partners" aria-labeledby="partners-title">
-    <div class="container">
-      <h2 class="h2-small" id="partners-title">Current partners</h2>
-      <%- include('partials/partners', { partners: partners }) %>
     </div>
   </section>
 </main>

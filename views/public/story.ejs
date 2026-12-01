@@ -1,10 +1,10 @@
 <%# A full story. Only published stories whose people have all given consent can reach this page (report.v_public_story). %>
-<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
 <%- include('../partials/public-header', { active: 'info' }) %>
 <main id="main">
   <article class="band band-intro">
     <div class="container story">
-      <p class="breadcrumb"><a href="/info">Info</a> / <a href="/info#stories">Stories</a></p>
+      <p class="back-row"><a class="pill-link" href="/stories">&larr; All stories</a></p>
       <p class="eyebrow">Success story &middot; <%= story.pillar_name %></p>
       <h1 class="page-title"><%= story.title %></h1>
       <p class="muted"><%= story.project_name %> &middot; <%= fmtDate(story.published_at) %></p>
@@ -18,12 +18,13 @@
     <section class="band band-surface" aria-labeledby="more-title">
       <div class="container">
         <h2 class="h2-small" id="more-title">More stories</h2>
-        <div class="grid grid-3">
+        <div class="grid grid-3" data-reveal-group>
           <% more.forEach(function (s) { %>
-            <article class="card card-flat">
+            <article class="card story-card">
               <%- include('partials/photo', { photo: s.photo, placeholder: 'Story photo' }) %>
-              <h3><a href="/stories/<%= s.slug %>"><%= s.title %></a></h3>
-              <p class="small muted"><%= s.pillar_name %> &middot; <%= fmtDate(s.published_at) %></p>
+              <p class="eyebrow"><%= s.pillar_name %> &middot; <%= fmtDate(s.published_at) %></p>
+              <h3 class="card-title"><%= s.title %></h3>
+              <p class="pill-row card-foot"><a class="pill-link" href="/stories/<%= s.slug %>">Read this story<span class="visually-hidden">: <%= s.title %></span></a></p>
             </article>
           <% }) %>
         </div>
@@ -38,8 +39,8 @@
         <p>Give, partner with us, or bring a university team.</p>
       </div>
       <div class="button-row">
-        <a class="button button-cta" href="/get-involved?type=donor#inquiry-form">Donate</a>
-        <a class="button button-outline" href="/get-involved">Get Involved</a>
+        <a class="button button-cta" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a>
+        <a class="button" href="/get-involved">Get Involved</a>
       </div>
     </div>
   </section>

@@ -80,10 +80,12 @@ async function triage(input) {
         .join('\n')
     : '(no staff available)';
 
-  const system = `You triage inquiries sent to Solomon Rise & Care Association (SR&C), a small non-profit in the Solomon Islands that works in education, basic human needs (clean water, shelter) and job creation (it starts small businesses and hires community members). Staff review every suggestion you make, so give your honest best classification.
+  const system = `You triage inquiries sent to Solomon Rise & Care Association (SR&C), a small non-profit in the Solomon Islands that works in education, basic human needs (home repair, clean water and sanitation, humanitarian aid) and job creation (it starts small businesses and hires community members). Staff review every suggestion you make, so give your honest best classification.
 
 Inquiry types:
 ${list(options.types)}
+
+Use "question" when the sender only asks for information and offers nothing (for example how a family asks for help, or where to find a report). If a message sent as a question actually offers funding, a partnership, a student project or the sender's time, pick the type that fits the offer instead.
 
 Pillars (pick the one the inquiry relates to most):
 ${list(options.pillars)}
@@ -136,18 +138,18 @@ ${input.message}`;
 }
 
 async function donorUpdate(input) {
-  const system = `You write donor updates for Solomon Rise & Care Association (SR&C), a small non-profit in the Solomon Islands working in education, basic human needs and job creation. A staff member edits and approves everything you write before it is sent.
+  const system = `You write the donor newsletter for Solomon Rise & Care Association (SR&C), a small non-profit in the Solomon Islands working in education, basic human needs and job creation. A staff member edits and approves everything you write before it is sent.
 
 You are given figures as labeled placeholders such as F1, F2. The single most important rule: never write any figure as a number. Wherever a figure belongs, write its placeholder in double braces, for example {{F1}}. Our software replaces each placeholder with the verified number. Do not write any other statistics, counts, amounts or percentages, and do not do arithmetic with the figures.
 
-Write 200 to 320 words in Markdown: a short opening, two or three short paragraphs that use the most meaningful figures in context, one paragraph drawing on a story if any are provided, and a brief thank-you. Use only the figures and stories given. Do not name any person from the community; refer to people generally. Plain, warm language, no headings above level 2, no bullet list of every figure.`;
+Write 200 to 320 words in Markdown: a short opening, two or three short paragraphs that use the most meaningful figures in context, one paragraph drawing on a story if any are provided, and a brief thank-you. Use only the figures and stories given. Every figure you are given is greater than zero; never mention a result that is not in the list, and never say that something was zero or did not happen. Refer to the time covered by the exact date range given as "Period" (for example "between September 1 and November 30, 2026"); do not call it "this quarter", "this month" or "this year". Do not name any person from the community; refer to people generally. Plain, warm language, no headings above level 2, no bullet list of every figure.`;
 
   const figures = input.figures.map((f) => `${f.key} = ${f.label}${f.unit ? ` (${f.unit})` : ''}`).join('\n');
   const stories = input.stories.length
     ? input.stories.map((s, i) => `Story ${i + 1}: ${s.title}\n${s.body}`).join('\n\n')
     : '(no stories for this period)';
 
-  const user = `Period: ${input.periodLabel}
+  const user = `Period (the date range to refer to): ${input.periodLabel}
 
 Figures available (use the placeholder, never a number):
 ${figures}

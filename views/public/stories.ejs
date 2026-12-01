@@ -1,0 +1,44 @@
+<%# Stories: every published story whose people have all given consent (report.v_public_story), with search. %>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
+<%- include('../partials/public-header', { active: 'info' }) %>
+<main id="main">
+  <section class="band band-intro band-compact">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title">Stories</h1>
+          <p class="lead"><%= page.intro.text %></p>
+        </div>
+        <%# An ordinary GET form, so a search can be bookmarked and works without JavaScript. %>
+        <form class="search" method="get" action="/stories" role="search">
+          <label class="visually-hidden" for="story-search">Search stories</label>
+          <input id="story-search" type="search" name="q" value="<%= search %>" placeholder="Search stories">
+          <button class="button button-outline button-small" type="submit"><%- icon('search', { size: 18 }) %><span class="visually-hidden">Search</span></button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-label="All stories">
+    <div class="container">
+      <% if (search) { %>
+        <p role="status"><%= stories.length %> <%= stories.length === 1 ? 'story matches' : 'stories match' %> &ldquo;<%= search %>&rdquo;. <a class="pill-link" href="/stories">Show all stories</a></p>
+      <% } else if (stories.length === 0) { %>
+        <p class="muted">Stories appear here after a field entry is reviewed and everyone in it has given consent.</p>
+      <% } %>
+      <div class="grid grid-3" data-reveal-group>
+        <% stories.forEach(function (s) { %>
+          <article class="card story-card">
+            <%- include('partials/photo', { photo: s.photo, placeholder: 'Story photo', sizes: '(min-width: 860px) 33vw, (min-width: 640px) 50vw, 100vw' }) %>
+            <p class="eyebrow"><%= s.pillar_name %> &middot; <%= fmtDate(s.published_at) %></p>
+            <h2 class="card-title"><%= s.title %></h2>
+            <p><%= excerpt(s.body, 150) %></p>
+            <p class="pill-row card-foot"><a class="pill-link" href="/stories/<%= s.slug %>">Read this story<span class="visually-hidden">: <%= s.title %></span></a></p>
+          </article>
+        <% }) %>
+      </div>
+      <p class="small muted page-note">Stories come from field staff and are published only after review, with the consent of everyone named or shown.</p>
+    </div>
+  </section>
+</main>
+<%- include('../partials/public-footer') %>

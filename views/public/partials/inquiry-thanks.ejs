@@ -1,0 +1,16 @@
+<%#
+  Thank-you message shown inside the inquiry pop-up after the form is sent
+  (the full-page form redirects to /get-involved/thanks instead).
+  Locals: steps (what happens next).
+%>
+<div class="dialog-form" data-inquiry-done>
+  <h2 class="form-title" id="dlg-inquiry-form-title" tabindex="-1">Thank you. We have your inquiry.</h2>
+  <h3>What happens next</h3>
+  <ol class="next-steps">
+    <% steps.forEach(function (s) { %><li><%= s %></li><% }) %>
+  </ol>
+  <p class="muted">If the confirmation email does not arrive within an hour, check your spam folder.</p>
+  <div class="button-row">
+    <button class="button" type="button" data-inquiry-close>Close</button>
+  </div>
+</div>

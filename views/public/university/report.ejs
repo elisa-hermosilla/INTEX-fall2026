@@ -3,8 +3,8 @@
   Locals: application, milestones, next (milestone a report can be sent for),
   values, errors, sent, token.
 %>
-<%- include('../../partials/head', { title: title, noindex: true, styles: ['/css/public.css', '/css/university.css'] }) %>
-<%- include('../../partials/public-header', { active: 'get-involved' }) %>
+<%- include('../../partials/head', { title: title, noindex: true, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
+<%- include('../../partials/public-header', { active: 'info' }) %>
 <%
   const errorKeys = Object.keys(errors);
   const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : '';
@@ -31,7 +31,7 @@
       <tbody>
         <% milestones.forEach(function (m) { %>
           <tr>
-            <td><strong><%= m.title %></strong></td>
+            <td><%= m.title %></td>
             <td class="nowrap"><%= m.due_date ? fmtDate(m.due_date) : 'To be agreed' %></td>
             <td class="num"><%= fmtMoney(m.amount) %></td>
             <td>

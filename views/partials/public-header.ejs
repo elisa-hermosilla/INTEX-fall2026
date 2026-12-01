@@ -1,41 +1,44 @@
 <%#
-  Public site header. Locals: active ('home' | 'about' | 'get-involved' | 'info').
-  The dropdowns open on hover and keyboard focus with CSS alone; site.js adds
-  the toggle buttons' click, Enter/Space and Escape behavior. Clicking a top
-  label goes to that page.
+  Public site top bar (v0.2): teal like the footer, fixed to the top of the
+  window while scrolling, with the navigation pushed to the right.
+  Locals: active ('home' | 'about' | 'get-involved' | 'info' | 'contact').
+
+  The Info dropdown opens on hover and keyboard focus with CSS alone; site.js
+  adds the toggle button's click, Enter/Space and Escape behavior. Clicking
+  the "Info" label goes to the first page under it.
+
+  Donate is an ordinary link to the donor inquiry form, so it works without
+  JavaScript. With JavaScript, site.js opens that form in a pop-up instead
+  (any link with data-inquiry-open does this).
 %>
 <% const active = locals.active || ''; %>
+<%# Tiny and loaded before the content on purpose: it decides whether the
+    scroll-in animations run, and must do so before anything is painted. %>
+<script src="/js/reveal.js"></script>
 <a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header">
   <div class="container header-row">
     <a class="brand" href="/" aria-label="Solomon Rise &amp; Care Association, home">
-      <%- include('logo', { sub: 'Association' }) %>
+      <%- include('logo', { sub: 'Association', onDark: true }) %>
     </a>
     <nav class="main-nav" aria-label="Main">
       <ul>
         <li><a href="/" <% if (active === 'home') { %>aria-current="page"<% } %>>Home</a></li>
         <li><a href="/about" <% if (active === 'about') { %>aria-current="page"<% } %>>About</a></li>
+        <li><a href="/get-involved" <% if (active === 'get-involved') { %>aria-current="page"<% } %>>Get Involved</a></li>
         <li class="has-menu">
-          <a href="/get-involved" <% if (active === 'get-involved') { %>aria-current="page"<% } %>>Get Involved</a>
-          <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="menu-get-involved" aria-label="Get Involved menu"><%- icon('chevron-down', { size: 16 }) %></button>
-          <ul class="submenu" id="menu-get-involved">
-            <li><a href="/get-involved?type=donor#inquiry-form">Donations</a></li>
-            <li><a href="/get-involved?type=business#inquiry-form">Partners</a></li>
-            <li><a href="/get-involved#university-projects">University projects</a></li>
-          </ul>
-        </li>
-        <li class="has-menu">
-          <a href="/info" <% if (active === 'info') { %>aria-current="page"<% } %>>Info</a>
+          <a href="/impact" <% if (active === 'info') { %>aria-current="true"<% } %>>Info</a>
           <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="menu-info" aria-label="Info menu"><%- icon('chevron-down', { size: 16 }) %></button>
           <ul class="submenu" id="menu-info">
-            <li><a href="/info#impact-map">Impact map</a></li>
-            <li><a href="/info#key-results">Key results</a></li>
-            <li><a href="/info#stories">Stories</a></li>
-            <li><a href="/info#our-businesses">Our businesses</a></li>
-            <li><a href="/info#accountability">Accountability</a></li>
+            <li><a href="/impact">Impact &amp; Results</a></li>
+            <li><a href="/stories">Stories</a></li>
+            <li><a href="/projects">Projects &amp; Businesses</a></li>
+            <li><a href="/documents">Documents</a></li>
+            <li><a href="/university-projects">University Projects</a></li>
           </ul>
         </li>
-        <li><a class="button button-cta" href="/get-involved?type=donor#inquiry-form">Donate</a></li>
+        <li><a href="/contact" <% if (active === 'contact') { %>aria-current="page"<% } %>>Contact</a></li>
+        <li><a class="button button-cta" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a></li>
       </ul>
     </nav>
   </div>
