@@ -74,7 +74,7 @@
           <p class="eyebrow">Success story</p>
           <h2 id="story-title"><%= story.title %></h2>
           <p><%= excerpt(story.body, 260) %></p>
-          <p class="pill-row"><a class="pill-link" href="<%= storyPath(story) %>">Read this story</a> <a class="pill-link" href="/stories">More stories</a></p>
+          <p class="pill-row"><a class="button button-small" href="<%= storyPath(story) %>">Continue Reading<span class="visually-hidden">: <%= story.title %></span></a> <a class="pill-link" href="/stories">More stories</a></p>
         </div>
       </div>
     </section>

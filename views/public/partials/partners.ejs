@@ -24,9 +24,15 @@
       + `<span class="partner-name">${escapeHtml(o.name)}</span></li>`;
     const row = partners.map(item).join('');
   %>
-  <%# A visible pause button (WCAG 2.2.2). It is hidden here and shown by site.js, which is
-      what controls the animation; without the script the strip stops on hover and focus. %>
-  <div class="container partner-controls"><button type="button" class="button button-outline button-small" data-partner-pause aria-pressed="false" hidden>Pause Scrolling</button></div>
+  <%# A visible pause button (WCAG 2.2.2). v0.5: a small pause icon instead of the words. It is still a real button with
+      a name ("Pause scrolling" / "Resume scrolling", set on aria-label and title by site.js), aria-pressed and a
+      tooltip (title). It is hidden here and shown by site.js, which is what controls the animation; without the
+      script the strip stops on hover and focus. The two icons are drawn inline (no image request); CSS shows the
+      one that matches aria-pressed. %>
+  <div class="container partner-controls"><button type="button" class="icon-button" data-partner-pause aria-pressed="false" aria-label="Pause scrolling" title="Pause scrolling" hidden>
+    <svg class="icon icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+    <svg class="icon icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5.500v13a1 1 0 0 0 1.500.9l10-6.500a1 1 0 0 0 0-1.800l-10-6.500A1 1 0 0 0 8 5.500z"/></svg>
+  </button></div>
   <%# tabindex makes the strip focusable so keyboard users can pause it too. %>
   <div class="partner-strip" tabindex="0" role="group" aria-label="Current partners. A scrolling list; focus or hover to pause it." data-partner-strip>
     <div class="partner-track">

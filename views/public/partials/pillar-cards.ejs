@@ -1,4 +1,10 @@
-<%# The three pillar cards (About only, v0.2). They fade in one at a time on scroll, and the pill sits at the bottom right of every card so the three line up. Locals: pillars, level (heading tag, default h3). %>
+<%#
+  The three pillar cards (About only, v0.2). They fade in one at a time on scroll, and the pill sits at the bottom right of every card so the three line up.
+  v0.5: the WHOLE card is the link. There is exactly one real link per card, the card title, stretched over the whole card with CSS
+  (.card-link::after), so a screen reader hears one link and keyboard focus outlines the whole card. The pill at the bottom stays as a visual cue
+  only (a span, hidden from screen readers, because the title link already says where it goes).
+  Locals: pillars, level (heading tag, default h3).
+%>
 <%
   const tag = locals.level || 'h3';
   // Each card's link says where it goes (v0.3), instead of three identical
@@ -9,11 +15,11 @@
 %>
 <div class="grid grid-3" data-reveal-group>
   <% pillars.forEach(function (p) { %>
-    <article class="card card-pinned">
+    <article class="card card-pinned card-linked">
       <span class="icon-tile"><%- icon(p.icon || 'check', { size: 24 }) %></span>
-      <<%= tag %> class="card-title"><%= p.name %></<%= tag %>>
+      <<%= tag %> class="card-title"><a class="card-link" href="/pillars/<%= p.slug %>"><%= p.name %></a></<%= tag %>>
       <div class="prose card-intro"><%- md(p.intro) %></div>
-      <p class="card-foot"><a class="pill-link" href="/pillars/<%= p.slug %>"><%= linkText(p) %></a></p>
+      <p class="card-foot" aria-hidden="true"><span class="pill-link"><%= linkText(p) %></span></p>
     </article>
   <% }) %>
 </div>

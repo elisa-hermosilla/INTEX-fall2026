@@ -56,8 +56,11 @@
 </footer>
 
 <dialog class="inquiry-dialog" id="inquiry-dialog" aria-labelledby="dlg-inquiry-form-title">
-  <button class="dialog-close" type="button" data-inquiry-close aria-label="Close"><%- icon('x', { size: 22 }) %></button>
-  <div data-inquiry-body aria-live="polite"></div>
+  <%# v0.5: the scrolling is on .dialog-scroll inside the rounded box, so the scrollbar never cuts off the corners. %>
+  <div class="dialog-scroll">
+    <button class="dialog-close" type="button" data-inquiry-close aria-label="Close"><%- icon('x', { size: 22 }) %></button>
+    <div data-inquiry-body aria-live="polite"></div>
+  </div>
 </dialog>
 
 <% const A = typeof asset === 'function' ? asset : function (href) { return href; }; %>

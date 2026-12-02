@@ -103,7 +103,7 @@ t.run(async ({ client, sql, knex, base }) => {
   const impact = await web.get('/impact?pillar=education');
   t.check('the Impact page has no "needs JavaScript" line', !/needs JavaScript/i.test(impact.text));
   t.check('...lists the places for a visitor without JavaScript', /<noscript>[\s\S]*class="map-list"[\s\S]*<\/noscript>/.test(impact.text));
-  t.check('...and its list link keeps the pillar filter', impact.text.includes('href="/projects?pillar=education">View as a list instead'));
+  t.check('...and its list link keeps the pillar filter', impact.text.includes('href="/projects?pillar=education">View Project List'));
   const filtered = await web.get('/projects?pillar=education');
   const allProjects = await web.get('/projects');
   const cards = (h) => (h.match(/class="card project-card/g) || []).length;

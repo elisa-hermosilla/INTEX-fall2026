@@ -177,7 +177,7 @@
     }
     var target = body.querySelector('[data-error-summary]') || body.querySelector('[data-inquiry-done] [tabindex]') || body.querySelector('select, input:not([type=hidden]):not([tabindex="-1"])');
     if (target) target.focus();
-    dialog.scrollTop = 0;
+    dialog.querySelector('.dialog-scroll').scrollTop = 0;
   }
 
   // Says why a send failed, in words that are true for that case (PUB-02).
@@ -350,7 +350,11 @@
     pauseButton.addEventListener('click', function () {
       paused = !paused;
       pauseButton.setAttribute('aria-pressed', paused ? 'true' : 'false');
-      pauseButton.textContent = paused ? 'Resume scrolling' : 'Pause scrolling';
+      // The button shows an icon only, so its name and tooltip carry the words
+      // (v0.5). CSS swaps the pause and play icons from aria-pressed.
+      var label = paused ? 'Resume scrolling' : 'Pause scrolling';
+      pauseButton.setAttribute('aria-label', label);
+      pauseButton.setAttribute('title', label);
       update();
     });
   }
@@ -379,4 +383,51 @@
     if (!event.persisted) return;
     document.querySelectorAll('form[data-once] button[type=submit]').forEach(function (button) { button.disabled = false; });
   });
+})();
+
+// ---------------------------------------------------------------- Donate breathing
+// The home header's Donate button breathes three times on load (that part is
+// plain CSS, so it also works without this file). Here it is repeated three more
+// times each time the button scrolls back into view, and when the mouse pointer
+// rests on it (v0.5). A run is never started while one is still going, and
+// nothing runs for people who ask their device for reduced motion.
+(function () {
+  'use strict';
+
+  var button = document.querySelector('[data-breathe]');
+  if (!button) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  var running = true; // the CSS run that starts on load
+  button.addEventListener('animationstart', function () { running = true; });
+  button.addEventListener('animationend', function () { running = false; });
+  button.addEventListener('animationcancel', function () { running = false; });
+
+  // Takes the animation off and puts it back, which starts it again from the first breath.
+  function breatheAgain() {
+    if (running) return;
+    running = true;
+    button.style.animation = 'none';
+    void button.offsetWidth; // forces the browser to notice the change
+    button.style.animation = '';
+  }
+
+  // Scrolled back into view: not on the first report (the load run covers it
+  // when the button is in view at once), only when it comes in again.
+  if ('IntersectionObserver' in window) {
+    var seen = null;
+    new IntersectionObserver(function (entries) {
+      var visible = entries[entries.length - 1].isIntersecting;
+      if (visible && seen === false) breatheAgain();
+      seen = visible;
+    }, { threshold: 0.6 }).observe(button);
+  }
+
+  // The pointer "rests": a real mouse stays over the button for a moment.
+  var rest = null;
+  button.addEventListener('pointerenter', function (event) {
+    if (event.pointerType !== 'mouse') return;
+    rest = setTimeout(breatheAgain, 350);
+  });
+  button.addEventListener('pointerleave', function () { clearTimeout(rest); });
 })();

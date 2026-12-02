@@ -115,20 +115,19 @@ t.run(async ({ launch, base, sql }) => {
   const pause = page.locator('[data-partner-pause]');
   t.check('the pause button is shown when scripts run', await pause.isVisible());
   await pause.click();
-  t.check('pressing it pauses (pressed, and offers to resume)', (await pause.getAttribute('aria-pressed')) === 'true' && /Resume/.test(await pause.textContent()));
+  t.check('pressing it pauses (pressed, and offers to resume)', (await pause.getAttribute('aria-pressed')) === 'true' && /Resume/.test(await pause.getAttribute('aria-label')));
   await pause.click();
-  t.check('pressing it again resumes', (await pause.getAttribute('aria-pressed')) === 'false' && /Pause/.test(await pause.textContent()));
+  t.check('pressing it again resumes', (await pause.getAttribute('aria-pressed')) === 'false' && /Pause/.test(await pause.getAttribute('aria-label')) && /Pause/.test(await pause.getAttribute('title')));
 
-  // --- Escape closes a map pin's pop-up and returns focus to the pin
+  // --- Escape closes a map pin's modal (v0.5: it replaced the small map pop-up) and returns focus to the pin
   const project = (await sql("select p.id from core.project p where p.is_active and p.latitude is not null limit 1"))[0];
   const map = await context.newPage();
   await map.goto(`${base}/impact?project=${project.id}`, { waitUntil: 'domcontentloaded' });
-  await map.waitForSelector('.leaflet-popup', { timeout: 15000 });
-  await map.locator('.leaflet-marker-icon').first().focus();
+  await map.waitForSelector('#pin-dialog[open]', { timeout: 15000 });
   await map.keyboard.press('Escape');
   await map.waitForTimeout(300);
-  const after = await map.evaluate(() => ({ popups: document.querySelectorAll('.leaflet-popup').length, focus: document.activeElement.className }));
-  t.check('Escape closes the pin\'s pop-up', after.popups === 0, JSON.stringify(after));
+  const after = await map.evaluate(() => ({ open: document.querySelectorAll('#pin-dialog[open]').length, focus: document.activeElement.className }));
+  t.check('Escape closes the pin modal', after.open === 0, JSON.stringify(after));
   t.check('...and focus is back on the pin', /leaflet-marker-icon/.test(after.focus), after.focus);
   const pin = await map.locator('.leaflet-marker-icon').first().boundingBox();
   t.check('map pins are at least 24 by 24 pixels', pin.width >= 24 && pin.height >= 24, `${pin.width}x${pin.height}`);

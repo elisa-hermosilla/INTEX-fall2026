@@ -50,20 +50,22 @@
           <% if (placeList.length === 0) { %><p>No places to show.</p><% } %>
           <ul class="map-list">
             <% placeList.forEach(function (p) { %>
-              <li><strong><%= p.name %></strong> <span class="muted">(<%= p.kind %>)</span><br><span class="small"><%= p.place %><% if (p.numbers) { %> &middot; <%= p.numbers %><% } %></span></li>
+              <%# A business links to its own page, so a pin's business is reachable without JavaScript. %>
+              <li><strong><% if (p.url) { %><a href="<%= p.url %>"><%= p.name %></a><% } else { %><%= p.name %><% } %></strong> <span class="muted">(<%= p.kind %>)</span><br><span class="small"><%= p.place %><% if (p.numbers) { %> &middot; <%= p.numbers %><% } %></span></li>
             <% }) %>
           </ul>
         </noscript>
       </div>
       <%# How to zoom: said in words, because the map does not zoom on a plain scroll (so the page can be scrolled past it). %>
-      <p class="small muted map-help" id="map-help" data-map-help hidden>Click the map, then scroll to zoom. On a touch screen, use two fingers to move it. The + and &minus; buttons and the arrow keys work too.</p>
+      <p class="small muted map-help" id="map-help" data-map-help hidden>Click the map, then scroll to zoom. On a touch screen, use two fingers to move it.</p>
       <p class="small muted" role="status"><%= pointCount %> <%= pointCount === 1 ? 'place' : 'places' %> on the map.</p>
       <%# The pins show only active projects, which have a place on the map. Completed projects keep their
           people in the totals, so this line makes the pins and the headline add up (PUB-04). %>
       <% if (completedPeople > 0) { %>
         <p class="small muted">Includes <%= fmtNumber(completedPeople) %> people served by completed projects.</p>
       <% } %>
-      <p class="pill-row"><a class="pill-link" href="<%= projectsLink %>">View as a list instead</a> <a class="pill-link" href="#key-results">Key results</a></p>
+      <%# The accessible alternative to the map (v0.5: renamed, and the "Key results" button is gone). %>
+      <p class="pill-row"><a class="pill-link" href="<%= projectsLink %>">View Project List</a></p>
       <%# Data for the pins. type="application/json" means the browser never runs it. %>
       <script type="application/json" data-map-points><%- mapData %></script>
     </div>
@@ -83,4 +85,11 @@
     </div>
   </section>
 </main>
+<%# The pop-up a pin opens (v0.5): the same native <dialog> shell as the inquiry form. map.js fills it from /impact/pin/:id. %>
+<dialog class="inquiry-dialog pin-dialog" id="pin-dialog">
+  <div class="dialog-scroll">
+    <button class="dialog-close" type="button" data-pin-close aria-label="Close"><%- icon('x', { size: 22 }) %></button>
+    <div data-pin-body aria-live="polite"></div>
+  </div>
+</dialog>
 <%- include('../partials/public-footer', { scripts: ['/js/map.js'] }) %>
