@@ -1,6 +1,6 @@
 {
   "name": "srca-intex",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Solomon Rise & Care Association: public site, admin site and field app (BYU INTEX Fall 2026)",
   "private": true,
   "main": "src/server.js",

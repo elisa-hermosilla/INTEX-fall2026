@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 1, 2026. Updated for version 0.3.
+December 2, 2026. Updated for version 0.4.
 
 Check against the finished build before publishing.
 
@@ -44,7 +44,8 @@ Things to know:
 
 - **Trust this device for 30 days.** Tick this on your own computer and you will not be asked for a code on that device for 30 days. Do not tick it on a shared computer.
 - **Resend code.** If the email does not arrive, you can send a new code after 60 seconds.
-- **Lockout.** After 5 wrong passwords the account locks for 15 minutes. Wait, or ask an admin.
+- **Lockout.** After 5 wrong passwords or wrong codes the account locks for 15 minutes. Wait, or ask an admin to select **Unlock** on your user page. Trying again while locked does not make the lock longer. A locked account, a wrong password and an unknown email all show the same message, so the page never tells anyone whether an account exists.
+- **Times.** Dates and times on the admin site, in emails and in the CSV are shown in US Mountain time. A developer can change this with the `DISPLAY_TIMEZONE` setting.
 - **Forgotten password.** Select **Forgot your password?** under the password box. See below. An admin can also send you a new set-password link from your user page.
 - **Time limit.** The admin site signs you out after 8 hours without activity.
 - Every sign-in attempt is recorded.
@@ -89,7 +90,7 @@ The first page after sign-in shows four numbers:
 - field entries waiting for review
 - people served this quarter
 
-Each inquiry number is the number of rows in the list its card opens. "Open" means a real inquiry (not spam) from a contact whose status is New, Contacted or In conversation. "Overdue" means no staff reply after 5 business days. Archived and erased contacts are never counted. Closing, archiving or erasing a contact changes every number at once, because they all come from the same rule.
+Each inquiry number is the number of rows in the list its card opens. "Open" means a real inquiry (not spam) from a contact whose status is New, Contacted or In conversation. "Overdue" means no staff reply after 5 business days. Archived and erased contacts are never counted. Closing, archiving or erasing a contact changes every number at once, because they all come from the same rule. The two badges in the sidebar (your open inquiries and entries waiting for review) are remembered for up to 30 seconds, and are refreshed at once after any change you make, so another person's change can take up to 30 seconds to show on your badge. The list the badge opens is always up to date.
 
 Beside the cards it lists the first 10 open inquiries assigned to you and the first 10 unassigned ones, in the same order as the inbox (overdue first, the longest-waiting at the top), and a chart of people served by quarter. When a list is longer than the 10 shown, it says "Showing 10 of 17" and links to the full list.
 
@@ -186,7 +187,7 @@ For each new inquiry the AI suggests a type, a pillar, a likely value, whether i
 ### Archiving and erasing
 
 - **Archive** hides a contact from lists. Nothing is lost. Use the Archived tab of the contacts list to find and restore them.
-- **Erase contact** (admins only) is for privacy requests. It replaces the name, email, phone and message text with "Erased". The rows stay so that counts remain correct. This cannot be undone.
+- **Erase contact** (admins only) is for privacy requests. You must type ERASE to confirm. It replaces the person's name, email, phone, job title, messages, staff notes, draft replies and stored email text with "Erased", and removes the link to their organization and region. The person's name is also removed from email subjects, system notes and the Audit Log. This is the one time the Audit Log is changed: earlier entries about the person are rewritten, and a new entry records how many. A university team's application stays with its scores, but its team name, university and proposal are replaced with "Erased". The organization itself stays. The contact is closed and read-only, and its inquiries stop counting as open or overdue. The rows stay so that counts remain correct. This cannot be undone. The erase finds the person by the name, email and phone on their record, so check by hand for other spellings.
 
 ### Export to CSV
 
@@ -427,7 +428,10 @@ Other tasks on a user's page:
 - **Send set-password link** for an expired invite, or for someone who cannot use **Forgot your password?** themselves.
 - **Deactivate account.** The person is signed out everywhere and cannot sign in. Their history is kept. You can restore the account later.
 
-**Active Sign-ins** shows who is signed in. **Sign out** ends a session remotely.
+- **Unlock.** An account that is locked after 5 wrong tries shows "Locked" with an **Unlock** button.
+- **Trusted devices.** The page lists the browsers that skip the emailed code (browser, added, last used). **Remove** takes one away. Deactivating the person, changing their roles, setting or resetting their password, or ending their session removes all of them.
+
+**Active Sign-ins** shows who is signed in. **Sign out** ends a session remotely and removes that person's trusted devices. If the session was in the SR&C app (a lost phone), the next time the phone has signal it clears the worker's history from the phone. Entries that had not uploaded are kept on the phone.
 
 ### Email templates
 
@@ -450,7 +454,7 @@ Manage Data covers records that have no screen of their own: organizations and p
 
 ## 14. Audit Log (admins)
 
-The Audit Log records who created, edited, archived, restored, published, erased or exported what, and when. Search it, or use **Filters** for user, table, action and period. The newest records show first, 50 at a time. More load as you scroll; without JavaScript, **Load more** shows the next 50 (older) records, and **Back to the newest records** returns to the top. Records that arrive while you scroll never repeat. Roles and projects are shown by name, and ending someone's session names whose it was. Entries cannot be edited or deleted.
+The Audit Log records who created, edited, archived, restored, published, erased or exported what, and when. Search it, or use **Filters** for user, table, action and period. The newest records show first, 50 at a time. More load as you scroll; without JavaScript, **Load more** shows the next 50 (older) records, and **Back to the newest records** returns to the top. Records that arrive while you scroll never repeat. Roles and projects are shown by name, and ending someone's session names whose it was. Entries cannot be edited or deleted by anyone, with one exception: erasing a contact rewrites the person's name in earlier entries about them (see **Archiving and erasing**). Sign-outs and failed sign-ins for unknown addresses are recorded too, never with the typed password.
 
 ## 15. Three common tasks, step by step
 

@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 1, 2026
+December 2, 2026. Updated for version 0.4.
 
 Check against the finished build before publishing.
 
@@ -21,14 +21,29 @@ Step-by-step instructions for common tasks. Commands are run from the project fo
 
 In development the sign-in code is printed in the terminal where the app is running. Every email is also saved as an HTML file in `storage/dev-emails/`; the terminal prints the path.
 
-If it does not start, see "If it doesn't start" in the README. To prove that the committed code runs on a clean computer, run `npm run check:clone`.
+If it does not start, see "If it doesn't start" in the README. Since version 0.4 the app checks every setting when it starts and stops with a message naming the setting if a value is not allowed (for example `NODE_ENV=prod`, or in production a missing or short `SESSION_SECRET`). To prove that the committed code runs on a clean computer, run `npm run check:clone`.
 
 ### Run migrations
 
 1. Tell anyone sharing the database.
-2. Run `npm run migrate`.
+2. Run `npm run migrate`. It keeps all data. Use this, never `npm run db:setup`, on any database that holds data you want to keep.
 3. Run `npm run db:check` to confirm the app still connects.
 
+Version 0.4 added these migrations in `src/db/migrations/`:
+
+| Migration | What it changes |
+| --- | --- |
+| `20261204000100_v04_foundation` | New table `core.form_submission`, so a form sent twice (double click, Back button) is acted on once |
+| `20261204000150_v04_photo_review` | `core.photo` gets `needs_review`, `reviewed_at` and `reviewed_by`. A photo added to an already approved entry is not public until a reviewer accepts it |
+| `20261204000200_v04_accounts` | `core.staff_user` gets `failed_sign_ins`, `failed_since` and `locked_until` (the lockout is now counted in one step); `core.trusted_device` gets `last_used_at` |
+| `20261204000300_v04_field_app` | An index on `core.sign_in (session_sid)`, so the field app can find why a session ended quickly |
+| `20261204000400_v04_entries_newsletter` | `core.photo.no_people` and the new consent rule in `report.v_publishable_photo` and `report.v_public_story`; "edited after approval" columns on `field.field_entry`; Donor Newsletter sending columns and `crm.email_message.donor_update_id`; table `cms.story_slug_history` |
+| `20261204000500_v04_crm` | A one-word name is stored with an empty last name; existing rows with "-" are repaired |
+| `20261204000600_v04_site` | `cms.content_version` gets `base_data`, `field_log` and `edit_no`; `uni.application_score.max_points`; `updated_at` on the tables Manage Data edits |
+| `20261204000700_v04_public` | Rebuilt report views behind the public numbers, new view `report.v_people_employed_by_month`, indexes for photos and stories, unique organization names (duplicates merged), one university application per team per problem, `crm.inquiry.submitted_name`, corrected Home mission text |
+| `20261204000800_v04_overdue_and_audit_protection` | A faster overdue-inquiry view, and a trigger that refuses UPDATE, DELETE and TRUNCATE on `core.audit_log` (the one exception is a contact erase) |
+
+The audit log trigger applies to every database role. If a developer must change the log by hand, that needs the trigger disabled by the database owner, and should be recorded.
 ### Reseed the demo data
 
 This clears projects, field entries, contacts, inquiries, stories and university data, then rebuilds the demo. Staff accounts and the audit log are kept.
@@ -59,7 +74,7 @@ If they cannot (for example the reset email does not arrive):
 2. Open the person's page.
 3. Select **Send set-password link**. The link lasts 72 hours and works once.
 
-If the only admin is locked out, wait 15 minutes for the lockout to end. If the only admin has forgotten their password, a developer must set a new bcrypt hash in `core.staff_user.password_hash`. `[TBD: decide who at SR&C may do this]`
+A locked account (5 wrong passwords or codes) can be unlocked by another admin with **Unlock** on the user's page. If the only admin is locked out, wait 15 minutes for the lockout to end. If the only admin has forgotten their password, a developer must set a new bcrypt hash in `core.staff_user.password_hash`. `[TBD: decide who at SR&C may do this]`
 
 ### Deactivate a user
 
@@ -67,6 +82,34 @@ If the only admin is locked out, wait 15 minutes for the lockout to end. If the 
 2. Open the person's page and select **Deactivate account**.
 
 They are signed out everywhere at once. Their entries, notes and history stay.
+
+### Test on your computer without the shared database
+
+Regression tests make junk rows and break things on purpose, so they never run against the shared database. They use a private PostgreSQL on this computer.
+
+1. Install PostgreSQL 15 or newer. Only the programs are used; no service has to run. The script looks in the `PG_BIN` folder if you set it, then on `PATH`, then in `C:\Program Files\PostgreSQL\<version>\bin` on Windows or the usual Homebrew and Linux folders. If it finds nothing it says so.
+2. Run `npm run test:regressions`. The first run creates the private server and builds a template database (baseline script, every migration, the demo seed), which takes a while. Each test then gets a fresh copy.
+3. To run only some tests, add words: `npm run test:regressions -- sec-01 csrf`.
+
+The private server listens only on 127.0.0.1, port 54331, and its files are in the temporary folder `srandc-testdb`. It never reads `DATABASE_URL`. Useful commands: `npm run testdb -- start`, `build`, `clone <name>`, `migrate <name>`, `url <name>`, `stop` and `destroy` (stops it and deletes its files). `node tests/run-local.js <name> <script>` runs any other test script against a fresh local copy.
+
+The other test commands (`test:field-sync`, `test:conflict`, `test:handoff`, `test:reset`, `test:roles`, `test:switch`, `test:weight`) use the database in `.env` and need Google Chrome. Run them through `tests/run-local.js` to keep them off the shared database.
+
+### Clean up old records
+
+`npm run cleanup` removes rows that have done their job:
+
+- sign-in codes more than 1 day old;
+- set-password and reset links used or expired more than 7 days ago;
+- trusted devices revoked or expired more than 30 days ago;
+- one-time form tokens more than 7 days old;
+- sessions past their expiry time;
+- failed sign-in rows more than 90 days old, and finished sign-ins more than 2 years old (the privacy policy says sign-in records are kept 2 years);
+- in development only, saved email files in `storage/dev-emails/` more than 7 days old.
+
+It never touches the audit log, contacts, entries, photos or the email log. Run `npm run cleanup -- --dry-run` first to see the counts without removing anything. It is safe to run at any time and as often as you like.
+
+**Schedule it.** Nothing else removes these rows, so the tables grow until it runs. The shortest age it uses is 1 day and the rows are small, so once a week is enough and once a month is acceptable. Run it with the production settings from one place only. `[TBD: how it is scheduled in production, and who owns it]`
 
 ### Check health
 
@@ -84,6 +127,12 @@ The load balancer uses the same address for its health check.
 - **In production:** `[TBD: Elastic Beanstalk log location or CloudWatch log group]`.
 
 The app logs errors with their details on the server and shows visitors a plain message.
+
+### Restarts and deploys
+
+When the host stops the app, it stops taking new requests and waits up to 20 seconds for inquiry follow-ups that are still running (triage, auto-reply, owner email), then closes the database connections. If a follow-up is cut off anyway, the app finds it after the next start: about 15 seconds after start, and then every 10 minutes, it runs the follow-up for any inquiry from the last 24 hours that never got one. It leaves inquiries younger than 2 minutes alone and does not retry an auto-reply that was tried and failed (the contact's notes say "Auto-reply failed"). The server log says "Ran the follow-up for N inquiries that had been missed" when it did something.
+
+The two sidebar badges in the admin site are remembered for 30 seconds in each app process, and forgotten at once after any change made through that process. With more than one copy of the app running, a badge can be up to 30 seconds behind. This is expected.
 
 ## Changing modes
 
@@ -119,6 +168,8 @@ SES checklist. Work in the AWS console, in the same region the app will use (`AW
 - A laptop: put `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for a user with only `ses:SendEmail` in `.env`. The app never contains credentials; the AWS SDK finds them itself.
 
 **5. Set the environment variables**
+
+(The settings for production in general are in the table under "Settings for production" below.)
 
 | Variable | Value |
 | --- | --- |
@@ -160,6 +211,24 @@ To turn AI off, set `AI_MODE=mock` and restart.
 4. Set `STORAGE_MODE=s3`, `S3_BUCKET` and `AWS_REGION`.
 5. Restart the app.
 6. Open a page with photos. Upload a test photo in the admin site.
+
+### Settings for production
+
+The app refuses to start on a bad value and names the setting. Leaving a setting empty uses its default.
+
+| Variable | What it does | Default | Allowed |
+| --- | --- | --- | --- |
+| `NODE_ENV` | `production` turns on secure cookies, the HTTPS redirect and HSTS | `development` | exactly `development`, `test` or `production` |
+| `SESSION_SECRET` | Signs sessions, form tokens and unsubscribe links | none in production | at least 32 characters, not the development value |
+| `APP_BASE_URL` | Public address. Used in emailed links and to build the HTTPS redirect | `http://localhost:<PORT>` | an address |
+| `TRUST_PROXY` | How many proxies sit in front of the app. The app believes the `X-Forwarded-For` and `X-Forwarded-Proto` headers of exactly that many hops. Too low: every visitor looks like the load balancer, so the rate limits catch everyone together. Too high: a visitor can fake their address | 1 in production (one load balancer), 0 otherwise | whole number 0 to 10. Raise it only if a CDN or second proxy is added |
+| `DISPLAY_TIMEZONE` | Time zone for dates and times in the admin site, emails and the CSV | `America/Denver` | any time zone name, for example `Pacific/Guadalcanal` |
+| `DATABASE_URL` | PostgreSQL connection string | none, required | |
+| `DATABASE_SSL` | TLS for the database connection | `true` | `true` or `false` in any letter case. Keep `true` on RDS |
+| `DATABASE_CA_PATH` | AWS RDS CA bundle, so the server's certificate is verified | none | a file path |
+| `DB_POOL_MAX` | Most database connections one app process may open. Multiply by the number of copies of the app and keep the total under the database's limit | 10 | whole number 1 to 100 |
+| `PORT` | Port the app listens on | 3000 | whole number 1 to 65535 |
+| `STORAGE_MODE` | `disk` or `s3`. `s3` also needs `S3_BUCKET` | `disk` | `disk`, `s3` |
 
 ## When something goes wrong
 

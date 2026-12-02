@@ -105,7 +105,7 @@ You can ask us to:
 - stop sending you updates
 - erase it
 
-When we erase a contact, we replace their name, email address, phone number and message text with the word "Erased". We keep the empty record so that our totals stay correct. Write to us at the address below.
+When we erase a contact, we replace their name, email address, phone number, message text and notes with the word "Erased". We also take their name out of our email records and our change log. We keep the empty record so that our totals stay correct. Write to us at the address below.
 
 ## Security
 

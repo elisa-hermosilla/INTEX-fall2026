@@ -31,9 +31,9 @@ Do this once, where you have signal.
 1. Open the app and tap **Sign in**.
 2. Enter your email and password.
 3. Enter the 6-digit code sent to your email. Check **Trust this device for 30 days**.
-4. Wait for **Ready to work offline ✓** on the Home screen. It stays there until you tap **Dismiss** or open another screen.
+4. Wait for **Ready to work offline ✓** on the Home screen. Until then it says "Saving the app on this phone so it works offline...": stay connected. The message stays until you tap **Dismiss** or open another screen.
 
-You can check this at any time: **Settings** shows **Works offline: Ready ✓** once the app is saved on the phone.
+You can check this at any time: **Settings** shows **Works offline: Ready ✓** once the app is saved on the phone. If it says "Not ready yet", stay connected for a moment.
 
 After this the app works with no signal.
 
@@ -141,7 +141,7 @@ You cannot sign out while entries are waiting to upload. Two things do not stop 
 
 An admin can end the sign-in on a phone, for example when the phone is lost. The same happens when your password is reset or your account is deactivated. The next time the phone reaches the server, the app clears your saved history, your name and the project list from the phone and shows the sign-in screen with the reason.
 
-Entries that had not uploaded are kept. They upload when you sign in again.
+The server no longer accepts uploads from the ended sign-in, so entries that had not uploaded are kept on the phone, and they upload when you sign in again. If the phone never gets signal, nothing is cleared.
 
 ### Sharing a phone
 
