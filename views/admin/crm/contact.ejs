@@ -22,6 +22,16 @@
     <% if (canEdit && !erased) { %><a class="button button-outline" href="<%= here %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit record</a><% } %>
   </div>
 </div>
+<% if (locals.organizationOffer && user.isAdmin) { %>
+  <%# Shown once, right after an erase removed this organization's last contact. %>
+  <div class="alert alert-info" role="status" data-keep>
+    <form class="inline-form" method="post" action="/admin/data/organizations/<%= organizationOffer.id %>/archive">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p>The organization &ldquo;<%= organizationOffer.name %>&rdquo; has no contacts left. It is not personal information, so it was kept.</p>
+      <button class="button button-outline" type="submit">Archive the organization</button>
+    </form>
+  </div>
+<% } %>
 
 <% if (contact.archived_at) { %>
   <div class="alert alert-warning">

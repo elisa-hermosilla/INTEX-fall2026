@@ -95,19 +95,13 @@ t.run(async ({ client, sql, knex }) => {
   await sql(`update cms.story set published_at = now() - interval '1 minute' where slug = 'next-week-story'`);
   t.check('once its date arrives it is public', (await web.get('/stories/next-week-story')).status === 200);
 
-  // --- an old address leads to the current one (Area C's storyByOldSlug; stubbed here)
+  // --- an old address leads to the current one (the real slug history, written by a database trigger when a story is renamed)
   const gone = await web.get('/stories/an-old-name');
-  t.check('without the stories service an unknown address is a plain 404', gone.status === 404);
-  const stub = path.join(os.tmpdir(), `stories-stub-${process.pid}.js`);
-  fs.writeFileSync(stub, `exports.storyByOldSlug = async (slug) => (slug === 'an-old-name' ? { slug: '${s501.slug}' } : null);`);
-  const original = Module._resolveFilename;
-  Module._resolveFilename = function resolve(request, parent, ...rest) {
-    if (/services[\\/]stories$/.test(request) && parent && /routes[\\/]public/.test(parent.filename || '')) return stub;
-    return original.call(this, request, parent, ...rest);
-  };
+  t.check('an address that was never used is a plain 404', gone.status === 404);
+  const currentSlug = s501.slug;
+  await sql('update cms.story set slug = ? where id = ?', ['an-old-name', s501.id]);
+  await sql('update cms.story set slug = ? where id = ?', [currentSlug, s501.id]);
   const moved = await web.get('/stories/an-old-name');
   t.check('an old story address redirects to the story\'s current address', moved.status === 301 && moved.location === `/stories/${s501.slug}`, `${moved.status} ${moved.location}`);
   t.check('an address that was never a story is still 404', (await web.get('/stories/never-existed')).status === 404);
-  Module._resolveFilename = original;
-  fs.rmSync(stub, { force: true });
 });

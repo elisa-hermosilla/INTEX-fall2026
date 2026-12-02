@@ -21,6 +21,7 @@ const ai = require('../ai');
 const email = require('../email');
 const { render: renderEmail } = require('../email/render');
 const audit = require('./audit');
+const navCounts = require('./nav-counts');
 
 const v = require('../validation');
 
@@ -222,7 +223,7 @@ async function create(values, req) {
 
   // Not awaited: the visitor gets their confirmation page straight away.
   // A repeat of an inquiry that was just saved starts nothing: the first one already did.
-  if (!result.duplicate) afterCreate(result.inquiryId).catch((err) => console.error(`Inquiry ${result.inquiryId} follow-up failed: ${err.message}`));
+  if (!result.duplicate) track(afterCreate(result.inquiryId), result.inquiryId);
   return result;
 }
 
@@ -313,6 +314,8 @@ async function runTriage(inquiryId, triggeredBy = null) {
 
 /** Sets a contact's owner and emails them. Pass req for the audit log (null for automatic assignment). */
 async function assignOwner(contactId, ownerId, req, { inquiryId = null, automatic = false } = {}) {
+  // The new owner's sidebar badge changes (LOAD-08).
+  navCounts.clear();
   const contact = await knex('contact').where({ id: contactId }).first();
   if (!contact) return;
   const owner = ownerId ? await knex('staff_user').where({ id: ownerId, is_active: true }).first() : null;
@@ -497,7 +500,88 @@ async function recordTriageOverride(inquiryId, override, userId) {
   await knex('ai_triage').where({ id: triage.id }).update(update);
 }
 
+// ---- Follow-ups that survive a restart (v0.4, LOAD-13) ----
+//
+// The follow-up runs after the visitor already has their confirmation page.
+// If the app stopped in that moment, the inquiry stayed with no triage, no
+// auto-reply and no owner, and nothing ever came back for it. Two guards:
+//   1. shutdown waits for the follow-ups that are running (settle);
+//   2. on start and every 10 minutes, any recent inquiry that was missed is
+//      picked up (recoverMissed).
+
+const inFlight = new Set();
+
+/** Remembers a running follow-up until it ends, and logs (never throws) if it fails. */
+function track(promise, inquiryId) {
+  const tracked = promise
+    .catch((err) => console.error(`Inquiry ${inquiryId} follow-up failed: ${err.message}`))
+    .finally(() => inFlight.delete(tracked));
+  inFlight.add(tracked);
+  return tracked;
+}
+
+/** Waits for the running follow-ups, but never longer than the limit (20 seconds at shutdown). */
+async function settle(limitMs = 20000) {
+  if (!inFlight.size) return;
+  let timer;
+  const limit = new Promise((resolve) => { timer = setTimeout(resolve, limitMs); });
+  await Promise.race([Promise.allSettled([...inFlight]), limit]);
+  clearTimeout(timer);
+}
+
+/**
+ * Runs the follow-up for inquiries from the last 24 hours that never got
+ * one: no triage at all, or (not spam) no auto-reply ever attempted.
+ *
+ * - Inquiries younger than two minutes are left alone: their own follow-up
+ *   is probably still running.
+ * - An auto-reply that was tried and FAILED is not retried here; the note on
+ *   the contact says "Auto-reply failed" and staff decide. Retrying every 10
+ *   minutes would fill the email log while the mail service is down.
+ * - With more than one copy of the app running, a database lock per inquiry
+ *   makes sure only one copy picks each inquiry up, so nobody gets two replies.
+ */
+async function recoverMissed() {
+  const missed = await knex('inquiry as i')
+    .join('contact as c', 'c.id', 'i.contact_id')
+    .leftJoin('ai_triage as t', 't.inquiry_id', 'i.id')
+    .whereRaw("i.submitted_at > now() - interval '24 hours'")
+    .whereRaw("i.submitted_at < now() - interval '2 minutes'")
+    .whereNull('c.erased_at')
+    .whereNull('c.archived_at')
+    .where((w) => {
+      w.whereNull('t.id').orWhere((x) => x.where('i.is_spam', false).whereNotExists(
+        knex('email_message as m').whereRaw('m.inquiry_id = i.id').where('m.email_type', 'auto_reply').select(knex.raw('1')),
+      ));
+    })
+    .orderBy('i.id')
+    .limit(50)
+    .select('i.id', knex.raw('t.id is not null as triaged'));
+  let done = 0;
+  for (const row of missed) {
+    // The lock lasts as long as this transaction, which stays open while the follow-up runs.
+    await knex.transaction(async (trx) => {
+      const lock = await trx.raw('select pg_try_advisory_xact_lock(?, ?) as mine', [RECOVERY_LOCK, row.id]);
+      if (!lock.rows[0].mine) return;
+      // Looked at again under the lock: another copy may have just finished it.
+      const now = await trx.raw(`select (select count(*) from ai_triage t where t.inquiry_id = ?)::int as triaged,
+                                        (select count(*) from email_message m where m.inquiry_id = ? and m.email_type = 'auto_reply')::int as replied`, [row.id, row.id]);
+      const { triaged, replied } = now.rows[0];
+      if (triaged && replied) return;
+      // A triaged inquiry keeps its triage (the AI is not asked twice); each email step is skipped if it already went out.
+      await afterCreate(row.id, { reuseTriage: Boolean(triaged) });
+      done += 1;
+    }).catch((err) => console.error(`Inquiry ${row.id} recovery failed: ${err.message}`));
+  }
+  if (done) console.log(`Ran the follow-up for ${done} inquir${done === 1 ? 'y' : 'ies'} that had been missed.`);
+  return done;
+}
+// Any fixed number: it only has to differ from other advisory locks the app takes.
+const RECOVERY_LOCK = 40413;
+
 module.exports = {
+  settle,
+  recoverMissed,
   formOptions,
   validate,
   create,

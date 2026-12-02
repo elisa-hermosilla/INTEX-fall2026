@@ -9,6 +9,7 @@ const knex = require('./db/knex');
 const helpers = require('./view-helpers');
 const validation = require('./validation');
 const { sessionMiddleware } = require('./middleware/session');
+const navCounts = require('./services/nav-counts');
 const { httpsRedirect, safeClientIp, canonicalPath, securityHeaders, csrfLocals, csrfProtect } = require('./middleware/security');
 const { loadUser } = require('./middleware/auth');
 
@@ -67,6 +68,14 @@ app.use(
 
 // One spelling per page address (lower case, no trailing slash).
 app.use(canonicalPath);
+
+// The sidebar badge counts are remembered for 30 seconds (LOAD-08). Any
+// request that is not a plain read may have changed them (a decision, a new
+// inquiry, a field app sync), so the memory is cleared once it has finished.
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') res.on('finish', navCounts.clear);
+  next();
+});
 
 // An all-digit part of an address is always an id. One that is too large for
 // the database's integer type cannot exist, so it is "not found" here, before

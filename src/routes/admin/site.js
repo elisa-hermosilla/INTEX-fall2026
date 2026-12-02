@@ -447,6 +447,18 @@ async function save(req, res, next, { thenPublish }) {
     req.flash('success', changed ? 'Draft saved. The public site has not changed yet.' : 'No changes to save.');
     return res.redirect(`${base}/${section.key}`);
   }
+  // The confirm step exists to show what ELSE the publish would make live
+  // (SITE-04). When the only unpublished changes are this person's own, in
+  // the section they are looking at, there is nothing else to show, so the
+  // publish happens now and the common case stays within three clicks.
+  const pending = await pendingSections(ctx, req, { ...state.data, ...fields });
+  const onlyMine = pending.sections.every((s) => s.key === section.key && s.people.length === 1 && s.people[0] === 'you');
+  if (pending.draft && onlyMine) {
+    const published = await content.publish(kind.type, record.id, req);
+    siteContact.clear(); // the footer reads contact details from a short cache (SITE-06)
+    req.flash('success', published ? `Published. ${record.name} is now live on the public site.` : 'There was no draft to publish.');
+    return res.redirect(`${base}/${section.key}`);
+  }
   return res.redirect(`${base}/publish?from=${encodeURIComponent(section.key)}`);
 }
 

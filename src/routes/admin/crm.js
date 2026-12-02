@@ -37,6 +37,17 @@ const crm = require('../../db/queries/crm');
 const { requirePermission, requireAdmin } = require('../../middleware/auth');
 
 const router = express.Router();
+
+// After an erase removed an organization's last contact, the contact page
+// shows a one-time offer to archive that organization (SEC-05).
+router.use((req, res, next) => {
+  const offer = req.session && req.session.organizationOffer;
+  if (offer && req.method === 'GET' && req.path === `/contacts/${offer.contactId}`) {
+    res.locals.organizationOffer = offer;
+    delete req.session.organizationOffer;
+  }
+  next();
+});
 const canEdit = requirePermission('can_edit_crm');
 const canExport = requirePermission('can_export');
 
@@ -886,7 +897,8 @@ router.get('/contacts/:id/status', canEdit, async (req, res, next) => {
 
 router.post('/contacts/:id/status', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
-  if (!contact) return next();
+  // An erased contact is read-only (SEC-05): treated as not found for changes.
+  if (!contact || contact.erased_at) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
   const code = validation.text(req.body.status, { max: 30 });
   const target = code.error ? null : await knex('contact_status').where({ code: code.value }).first();
@@ -923,7 +935,8 @@ router.get('/contacts/:id/owner', canEdit, async (req, res, next) => {
 
 router.post('/contacts/:id/owner', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
-  if (!contact) return next();
+  // An erased contact is read-only (SEC-05): treated as not found for changes.
+  if (!contact || contact.erased_at) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
   const typed = typeof req.body.owner === 'string' ? req.body.owner.trim() : req.body.owner ? 'x' : '';
   const ownerId = toId(typed);
@@ -964,7 +977,8 @@ router.get('/contacts/:id/notes/new', canEdit, async (req, res, next) => {
 
 router.post('/contacts/:id/notes', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
-  if (!contact) return next();
+  // An erased contact is read-only (SEC-05): treated as not found for changes.
+  if (!contact || contact.erased_at) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
   const note = validation.text(req.body.body, { max: 5000, required: true, multiline: true, label: 'the note' });
   if (note.error) {
@@ -1039,26 +1053,133 @@ router.post('/contacts/:id/erase', requireAdmin, async (req, res, next) => {
     req.flash('error', 'To erase this contact, type ERASE in the box.');
     return res.redirect(`/admin/contacts/${contact.id}#erase`);
   }
+  // What "erase" means (v0.4, SEC-05). The person's details are removed from
+  // every place the app stores them, not only from the contact row:
+  //   - the contact itself, its inquiries, staff notes, AI drafts, email text;
+  //   - email SUBJECTS and system notes, which name the person
+  //     ("An inquiry was assigned to you: <name>");
+  //   - the audit log's summaries and stored old/new values about them. This
+  //     is the one deliberate exception to "the audit log is never edited":
+  //     the database only allows it inside a transaction marked as an erase,
+  //     and one new entry records how many earlier entries were rewritten;
+  //   - university applications tied to the contact (the application and its
+  //     scores stay, so counts and funding history stay right);
+  //   - the link to their organization and their country/state.
+  // The contact is then closed and read-only.
+  const applications = await knex('application').where({ contact_id: contact.id }).select('id', 'team_name', 'university');
+  const organization = contact.organization_id ? await knex('organization').where({ id: contact.organization_id }).first('id', 'name', 'archived_at') : null;
+  const placeholder = `erased-${contact.id}@erased.invalid`;
+
+  // Every spelling of the person that free text may hold, longest first, each
+  // replaced with a neutral phrase. Single names are matched as whole words.
+  const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const first = String(contact.first_name || '').trim();
+  const last = String(contact.last_name || '').trim();
+  const phrases = [
+    [`${first} ${last}`.trim(), 'Erased contact'],
+    [last && first ? `${last}, ${first}` : '', 'Erased contact'],
+    [contact.email, 'erased'],
+    [contact.phone || '', 'erased'],
+    ...applications.map((app) => [app.team_name, 'Erased']),
+    [last.length >= 3 ? last : '', 'Erased contact'],
+    [first.length >= 3 ? first : '', 'Erased contact'],
+  ].filter(([text]) => text && text.length >= 3);
+  const scrub = (text) => {
+    if (text === null || text === undefined) return text;
+    let out = String(text);
+    for (const [phrase, replacement] of phrases) {
+      const wordy = /^[\p{L}\p{N}]/u.test(phrase) && /[\p{L}\p{N}]$/u.test(phrase);
+      out = out.replace(new RegExp(wordy ? `(?<![\\p{L}\\p{N}])${escapeRe(phrase)}(?![\\p{L}\\p{N}])` : escapeRe(phrase), 'giu'), replacement);
+    }
+    // Two neighbouring replacements read as one.
+    return out.replace(/Erased contact(\s+Erased contact)+/g, 'Erased contact');
+  };
+
+  let rewritten = 0;
   await knex.transaction(async (trx) => {
+    const closed = await trx('contact_status').where({ code: 'closed' }).first('id');
     await trx('contact').where({ id: contact.id }).update({
       first_name: 'Erased',
-      last_name: 'Erased',
+      last_name: 'contact',
       // Email must stay unique, so each erased contact gets its own placeholder.
-      email: `erased-${contact.id}@erased.invalid`,
+      email: placeholder,
       phone: null,
       job_title: null,
       newsletter_opt_in_at: null,
       owner_user_id: null,
+      organization_id: null,
+      region_id: null,
+      // Closed, so its inquiries never count as open or overdue again.
+      contact_status_id: closed.id,
       erased_at: trx.fn.now(),
     });
-    await trx('inquiry').where({ contact_id: contact.id }).update({ message: 'Erased', academic_program: null });
+    await trx('inquiry').where({ contact_id: contact.id }).update({ message: 'Erased', academic_program: null, submitted_name: null });
     // Notes, unsent drafts and stored email text can also hold personal details.
+    // Staff notes are replaced whole; system notes keep their meaning with the name removed.
     await trx('contact_note').where({ contact_id: contact.id }).whereNotNull('author_user_id').update({ body: 'Erased' });
+    for (const note of await trx('contact_note').where({ contact_id: contact.id }).whereNull('author_user_id').select('id', 'body')) {
+      const body = scrub(note.body);
+      if (body !== note.body) await trx('contact_note').where({ id: note.id }).update({ body });
+    }
     await trx('ai_reply_draft').whereIn('inquiry_id', trx('inquiry').where({ contact_id: contact.id }).select('id')).update({ draft_text: 'Erased' });
-    await trx('email_message').where({ contact_id: contact.id }).update({ to_email: `erased-${contact.id}@erased.invalid`, body: 'Erased' });
-    // The log records that an erase happened, not what was erased.
-    await audit.log(req, { action: 'erase', table: 'crm.contact', recordId: contact.id, summary: `Erased the personal details of contact ${contact.id}`, trx });
+    for (const mail of await trx('email_message').where({ contact_id: contact.id }).select('id', 'subject')) {
+      await trx('email_message').where({ id: mail.id }).update({ to_email: placeholder, body: 'Erased', subject: scrub(mail.subject).slice(0, 200) });
+    }
+    // Emails about this person sent to someone else (the owner's notice) are
+    // not tied to the contact by id in older rows, so they are found by text.
+    for (const mail of await trx('email_message').whereRaw('subject ilike ?', [`%${`${first} ${last}`.trim().replace(/[%_\\]/g, '\\$&')}%`]).select('id', 'subject')) {
+      const subject = scrub(mail.subject);
+      if (subject !== mail.subject) await trx('email_message').where({ id: mail.id }).update({ subject: subject.slice(0, 200) });
+    }
+    // University applications: kept with their scores, without the team's words.
+    // The team name stays unique per problem, so it carries the application number.
+    for (const app of applications) {
+      await trx('application').where({ id: app.id }).update({ team_name: `Erased (${app.id})`, university: 'Erased', proposal: 'Erased' });
+    }
+
+    // The audit log. Entries about this contact's own records, and any entry
+    // whose text names the person, have the name, email and phone removed.
+    const inquiryIds = (await trx('inquiry').where({ contact_id: contact.id }).select('id')).map((r) => String(r.id));
+    const noteIds = (await trx('contact_note').where({ contact_id: contact.id }).select('id')).map((r) => String(r.id));
+    const appIds = applications.map((app) => String(app.id));
+    const like = (text) => `%${String(text).replace(/[%_\\]/g, '\\$&')}%`;
+    const entries = await trx('audit_log')
+      .where((w) => {
+        w.where((x) => x.where({ schema_name: 'crm', table_name: 'contact', record_id: String(contact.id) }));
+        if (inquiryIds.length) w.orWhere((x) => x.where({ schema_name: 'crm' }).whereIn('table_name', ['inquiry', 'ai_triage']).whereIn('record_id', inquiryIds));
+        if (noteIds.length) w.orWhere((x) => x.where({ schema_name: 'crm', table_name: 'contact_note' }).whereIn('record_id', noteIds));
+        if (appIds.length) w.orWhere((x) => x.where({ schema_name: 'uni', table_name: 'application' }).whereIn('record_id', appIds));
+        for (const [phrase] of phrases.filter(([text]) => text.length >= 5)) {
+          w.orWhereRaw('summary ilike ?', [like(phrase)]).orWhereRaw('changes::text ilike ?', [like(phrase)]);
+        }
+      })
+      .select('id', 'summary', 'changes', 'table_name');
+    // The mark that lets this one transaction update the log (see migration 20261204000800).
+    await trx.raw(`select set_config('srandc.audit_rewrite', 'erase', true)`);
+    for (const entry of entries) {
+      const summary = scrub(entry.summary);
+      // Stored old and new values: a deleted note's text is dropped whole; other values have the name removed.
+      let changes = entry.changes;
+      if (changes !== null && changes !== undefined) {
+        changes = entry.table_name === 'contact_note' ? { erased: [null, 'Erased'] } : JSON.parse(scrub(JSON.stringify(changes)));
+      }
+      const before = JSON.stringify([entry.summary, entry.changes]);
+      if (before !== JSON.stringify([summary, changes])) {
+        await trx('audit_log').where({ id: entry.id }).update({ summary, changes: changes === null || changes === undefined ? null : JSON.stringify(changes) });
+        rewritten += 1;
+      }
+    }
+    await trx.raw(`select set_config('srandc.audit_rewrite', '', true)`);
+    // The log records that an erase happened and how much it rewrote, not what was erased.
+    await audit.log(req, { action: 'erase', table: 'crm.contact', recordId: contact.id, summary: `Erased the personal details of contact ${contact.id}; rewrote ${rewritten} earlier log ${rewritten === 1 ? 'entry' : 'entries'}`, trx });
   });
+
+  // The organization is not personal data, so it stays. If this was its last
+  // contact, the next page offers to archive it.
+  if (organization && !organization.archived_at) {
+    const others = await knex('contact').where({ organization_id: organization.id }).whereNull('erased_at').count('* as n').first();
+    if (Number(others.n) === 0) req.session.organizationOffer = { id: organization.id, name: organization.name, contactId: contact.id };
+  }
   req.flash('success', 'Personal details erased. The record is kept so counts stay correct.');
   return res.redirect(`/admin/contacts/${contact.id}`);
 });

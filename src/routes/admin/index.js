@@ -3,6 +3,7 @@
 // the specific permission they need.
 
 const express = require('express');
+const navCounts = require('../../services/nav-counts');
 const { requireAdminSite } = require('../../middleware/auth');
 const entries = require('../../services/entries');
 const crm = require('../../db/queries/crm');
@@ -54,16 +55,17 @@ router.use((req, res, next) => {
   next();
 });
 
-// Counts for the sidebar badges, on every admin page.
+// Counts for the sidebar badges, on every admin page. Remembered for 30
+// seconds and cleared after any change (v0.4, LOAD-08; see services/nav-counts.js).
 router.use(async (req, res, next) => {
   const [inquiries, waitingEntries] = await Promise.all([
     // Open inquiries assigned to this person: the same definition as the
     // "Assigned to Me" tab the sidebar item opens, so the badge equals its rows
     // (v0.4, CRM-01; archived and erased contacts are never counted).
-    crm.sidebarBadge(req.user),
+    navCounts.cached(`inquiries:${req.user.id}`, () => crm.sidebarBadge(req.user)),
     // Entries waiting for a reviewer: the same function the Pending tab of
     // Field Entries uses, so the badge and the tab always show one number.
-    entries.countWaitingForReview(),
+    navCounts.cached('entries', () => entries.countWaitingForReview()),
   ]);
   res.locals.navCounts = { inquiries, entries: waitingEntries };
   next();
