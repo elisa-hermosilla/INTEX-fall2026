@@ -105,7 +105,7 @@ Each front end now scrolls an inner area inside the rounded box (public and fiel
 
 ## After review
 
-Jared looked at the first v0.5 build and asked for three changes. All three are done (commit `REVIEW_COMMIT`).
+Jared looked at the first v0.5 build and asked for three changes. All three are done (commit `d246d0b`).
 
 1. **Home header photo.** The diagonal, full-bleed photo is gone. The photo is a rectangle with rounded corners again, and larger: about 680 by 510 px on a 1366 px laptop, wider than the text column. The text still lines up under the logo, and the header still fills one laptop screen.
 2. **Fade-ins on Home and About.** Everything used to fade in at once when the page loaded. The cause was the v0.4 safety net for A11Y-02: 1.5 seconds after load it showed the whole page, so nothing was left to fade in on scroll. The safety net now shows only what the reader has reached (anything whose top is above the bottom of the window), on a timer and on every scroll. A page still cannot stay blank, and sections below now fade in when you scroll to them. This applies to every public page, not only Home and About.
