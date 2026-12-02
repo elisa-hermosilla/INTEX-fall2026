@@ -1,12 +1,19 @@
 <%# The three pillar cards (About only, v0.2). They fade in one at a time on scroll, and the pill sits at the bottom right of every card so the three line up. Locals: pillars, level (heading tag, default h3). %>
-<% const tag = locals.level || 'h3'; %>
+<%
+  const tag = locals.level || 'h3';
+  // Each card's link says where it goes (v0.3), instead of three identical
+  // labels. Pillars are looked up by their stable slug; a pillar added later
+  // gets a label built from its name.
+  const PILLAR_LINKS = { education: 'See education projects', 'basic-human-needs': 'See basic needs projects', 'job-creation': 'See job creation projects' };
+  const linkText = (p) => PILLAR_LINKS[p.slug] || `See ${String(p.name).toLowerCase()} projects`;
+%>
 <div class="grid grid-3" data-reveal-group>
   <% pillars.forEach(function (p) { %>
     <article class="card card-pinned">
       <span class="icon-tile"><%- icon(p.icon || 'check', { size: 24 }) %></span>
       <<%= tag %> class="card-title"><%= p.name %></<%= tag %>>
       <p><%= p.intro %></p>
-      <p class="card-foot"><a class="pill-link" href="/pillars/<%= p.slug %>">See projects and results<span class="visually-hidden"> for <%= p.name %></span></a></p>
+      <p class="card-foot"><a class="pill-link" href="/pillars/<%= p.slug %>"><%= linkText(p) %></a></p>
     </article>
   <% }) %>
 </div>

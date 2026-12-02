@@ -8,14 +8,14 @@
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
 <%- include('../partials/public-header', { active: 'info' }) %>
 <main id="main">
-  <section class="band band-intro band-compact">
+  <section class="band band-intro band-compact" data-reveal>
     <div class="container">
       <h1 class="page-title">University Projects</h1>
       <p class="lead"><%= page.intro.text %></p>
     </div>
   </section>
 
-  <section class="band" id="open-problems" aria-labelledby="problems-title">
+  <section class="band band-follow" id="open-problems" aria-labelledby="problems-title">
     <div class="container">
       <h2 id="problems-title">Open problems</h2>
       <% if (problems.length === 0) { %>

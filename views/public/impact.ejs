@@ -1,8 +1,14 @@
-<%# Impact & Results: the impact map (most of the screen) and the key results charts. Was the top of /info in v0.1. %>
+<%#
+  Impact & Results: the impact map and the key results charts.
+  v0.3: the list of project cards under the map is gone (Projects & Businesses
+  is that list, and the map links to it). The pins come from the JSON data
+  block below, which the route builds from the same query.
+  Locals: page, pillars, mapPillar, chartHtml, selected (project id to open), pointCount, mapData.
+%>
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
 <%- include('../partials/public-header', { active: 'info' }) %>
 <main id="main">
-  <section class="band band-intro band-compact">
+  <section class="band band-intro band-compact" data-reveal>
     <div class="container">
       <h1 class="page-title">Impact &amp; Results</h1>
       <p class="lead"><%= page.intro.text %></p>
@@ -10,10 +16,10 @@
   </section>
 
   <%# ---------------------------------------------------------------- impact map %>
-  <section class="band band-map" id="impact-map" aria-labelledby="map-title">
-    <div class="container container-wide">
+  <section class="band band-map" id="impact-map" aria-labelledby="map-title" data-reveal>
+    <div class="container">
       <div class="section-head">
-        <h2 id="map-title">Impact map</h2>
+        <h2 id="map-title">Impact map<% if (mapPillar) { %>: <%= mapPillar.name %><% } %></h2>
         <div class="map-legend">
           <%# Works as a normal form; map.js also submits it when the choice changes. %>
           <form class="map-filter" method="get" action="/impact" data-map-filter>
@@ -31,57 +37,32 @@
         </div>
       </div>
 
-      <%# The map (Leaflet, served from our own files) is added by map.js. The
-          list below always shows the same projects, so nothing is lost
-          without JavaScript or without a connection to the map tiles. %>
-      <div class="map-frame map-tall" id="map" data-map role="region" aria-label="Map of SR&amp;C projects and businesses in the Solomon Islands">
-        <p>The map needs JavaScript. <a href="#project-list">View the projects as a list instead</a>.</p>
+      <%# The map (Leaflet, served from our own files) is added by map.js.
+          Without JavaScript, or for anyone who prefers a list, the same
+          projects and businesses are on the Projects & Businesses page. %>
+      <div class="map-frame map-fit" id="map" data-map <% if (selected) { %>data-selected="<%= selected %>"<% } %> role="region" aria-label="Map of SR&amp;C projects and businesses in the Solomon Islands" aria-describedby="map-help">
+        <p>The map needs JavaScript. <a href="/projects">See the projects and businesses as a list instead</a>.</p>
       </div>
-      <p class="pill-row"><a class="pill-link" href="#project-list">View as a list instead</a> <a class="pill-link" href="#key-results">Key results</a></p>
-    </div>
-  </section>
-
-  <section class="band" aria-labelledby="project-list">
-    <div class="container">
-      <h2 class="h2-small" id="project-list">Projects and businesses<% if (mapPillar) { %>: <%= mapPillar.name %><% } %></h2>
-      <% if (projects.length === 0) { %><p class="muted">No projects to show yet.</p><% } %>
-      <ul class="project-list grid grid-3" data-map-list>
-        <% projects.forEach(function (p) { %>
-          <li class="card card-flat"
-              data-lat="<%= p.latitude === null ? '' : p.latitude %>" data-lng="<%= p.longitude === null ? '' : p.longitude %>"
-              data-type="<%= p.type %>" data-pillar="<%= p.pillar_code %>"
-              data-photo="<%= p.photo ? `/media/${p.photo.id}/400` : '' %>" data-photo-alt="<%= p.photo ? (p.photo.alt || '') : '' %>">
-            <p class="eyebrow" data-kind><%= p.pillar_name %> &middot; <%= p.type === 'business' ? 'Business' : 'Project' %></p>
-            <h3 data-name><%= p.name %></h3>
-            <p class="meta" data-place><%- icon('map-pin', { size: 16 }) %> <%= p.village %>, <%= p.province %></p>
-            <p data-description><%= p.description %></p>
-            <p class="small" data-numbers>
-              <%# Businesses report employees and revenue, not people served, so those counts are left out for them. %>
-              <% if (p.type !== 'business' || Number(p.people_served) > 0) { %><%= fmtNumber(p.people_served) %> people served &middot; <%= fmtNumber(p.visits) %> visits<% if (p.last_updated) { %> &middot; <% } %><% } %><% if (p.last_updated) { %>Last updated <%= fmtDate(p.last_updated) %><% } %>
-            </p>
-            <p class="pill-row card-foot">
-              <% if (p.type === 'business') { %><a class="pill-link" href="/businesses/<%= p.slug %>" data-link>Business profile<span class="visually-hidden">: <%= p.name %></span></a>
-              <% } else { %><a class="pill-link" href="/pillars/<%= p.pillar_slug %>" data-link>More about <%= p.pillar_name %></a><% } %>
-            </p>
-          </li>
-        <% }) %>
-      </ul>
+      <%# How to zoom: said in words, because the map does not zoom on a plain scroll (so the page can be scrolled past it). %>
+      <p class="small muted map-help" id="map-help" data-map-help hidden>Click the map, then scroll to zoom. On a touch screen, use two fingers to move it. The + and &minus; buttons and the arrow keys work too.</p>
+      <p class="small muted" role="status"><%= pointCount %> <%= pointCount === 1 ? 'place' : 'places' %> on the map.</p>
+      <p class="pill-row"><a class="pill-link" href="/projects">View as a list instead</a> <a class="pill-link" href="#key-results">Key results</a></p>
+      <%# Data for the pins. type="application/json" means the browser never runs it. %>
+      <script type="application/json" data-map-points><%- mapData %></script>
     </div>
   </section>
 
   <%# ---------------------------------------------------------------- key results %>
-  <section class="band band-surface" id="key-results" aria-labelledby="results-title">
+  <section class="band band-surface" id="key-results" aria-labelledby="results-title" data-reveal>
     <div class="container">
       <div class="section-head">
         <h2 id="results-title">Key results</h2>
-        <p class="small muted">Every number is calculated from field entries a reviewer approved.</p>
       </div>
       <div class="grid grid-3" data-reveal-group>
         <% chartHtml.forEach(function (html) { %>
           <div class="card card-flat"><%- html %></div>
         <% }) %>
       </div>
-      <p class="pill-row"><a class="pill-link" href="/projects">Projects &amp; Businesses</a> <a class="pill-link" href="/stories">Stories</a> <a class="pill-link" href="/documents">Documents</a></p>
     </div>
   </section>
 </main>

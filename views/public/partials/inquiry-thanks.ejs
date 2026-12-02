@@ -1,15 +1,22 @@
 <%#
-  Thank-you message shown inside the inquiry pop-up after the form is sent
-  (the full-page form redirects to /get-involved/thanks instead).
+  The success pop-up: shown inside the inquiry dialog after the form is sent
+  (the full-page form redirects to /get-involved/thanks instead, which shows
+  the same content). Since v0.3 this is the only place "What happens next"
+  appears; it used to be a section of the Get Involved page.
   Locals: steps (what happens next).
 %>
-<div class="dialog-form" data-inquiry-done>
+<div class="dialog-form inquiry-done" data-inquiry-done>
+  <p class="done-mark" aria-hidden="true"><%- icon('check', { size: 28 }) %></p>
   <h2 class="form-title" id="dlg-inquiry-form-title" tabindex="-1">Thank you. We have your inquiry.</h2>
   <h3>What happens next</h3>
   <ol class="next-steps">
     <% steps.forEach(function (s) { %><li><%= s %></li><% }) %>
   </ol>
   <p class="muted">If the confirmation email does not arrive within an hour, check your spam folder.</p>
+  <p class="pill-row">
+    <a class="pill-link" href="/impact">See our results</a>
+    <a class="pill-link" href="/contact">Contact the office</a>
+  </p>
   <div class="button-row">
     <button class="button" type="button" data-inquiry-close>Close</button>
   </div>

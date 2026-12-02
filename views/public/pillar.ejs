@@ -57,7 +57,7 @@
             <% if (p.type !== 'business' || Number(p.people_served) > 0) { %><p class="small muted"><%= fmtNumber(p.people_served) %> people served &middot; <%= fmtNumber(p.visits) %> visits</p><% } %>
             <p class="pill-row card-foot">
               <% if (p.type === 'business') { %><a class="pill-link" href="/businesses/<%= p.slug %>">Business profile<span class="visually-hidden">: <%= p.name %></span></a><% } %>
-              <a class="pill-link" href="/impact?pillar=<%= pillar.code %>">On the map<span class="visually-hidden">: <%= p.name %></span></a>
+              <a class="pill-link" href="/impact?project=<%= p.id %>#map">On the map<span class="visually-hidden">: <%= p.name %></span></a>
             </p>
           </article>
         <% }) %>

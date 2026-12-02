@@ -7,7 +7,9 @@
   How it works, with no JavaScript: the list is printed several times in one
   long row and CSS slides the row left by exactly half its width, forever, so
   the second half lands where the first began. The repeats are hidden from
-  screen readers. The movement pauses on hover and keyboard focus, and for
+  screen readers. On hover and keyboard focus the movement eases to a stop
+  and eases back up to speed afterwards (site.js changes the animation's
+  speed gradually; without JavaScript it simply stops, as before). For
   people who ask for reduced motion the row is a plain wrapped list
   (see .partner-strip in public.css).
 %>
@@ -23,7 +25,7 @@
     const row = partners.map(item).join('');
   %>
   <%# tabindex makes the strip focusable so keyboard users can pause it too. %>
-  <div class="partner-strip" tabindex="0" role="group" aria-label="Current partners. A scrolling list; focus or hover to pause it.">
+  <div class="partner-strip" tabindex="0" role="group" aria-label="Current partners. A scrolling list; focus or hover to pause it." data-partner-strip>
     <div class="partner-track">
       <ul class="partner-list"><%- row %></ul>
       <% for (let i = 1; i < repeats * 2; i++) { %>
