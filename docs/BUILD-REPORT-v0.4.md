@@ -27,7 +27,7 @@ The 14 phases touch the same files many times, so the work was split by area of 
 | 2 | Area F: public site | `bd209fd`, `d33729d`, `f6f17a3`, `f01c815` (merge `27ca31c`) |
 | 2 | Erase, sidebar count cache, inquiry follow-up recovery | `43e7e19` |
 | 3 | Accessibility and wording sweep | `fa4e38e` |
-| 4 | Documents (Phase 14), this report, version 0.4.0 | `DOCS_COMMIT` |
+| 4 | Documents (Phase 14), this report, version 0.4.0 | `2ffa8e2` |
 
 ## How to run it
 
@@ -56,7 +56,7 @@ Acceptance tests, each on its own local database:
 Other checks:
 
 - **Page weight** (`npm run test:weight`): every public page is between 32 KB and 126 KB on first load, and the field app is 70 KB. The limit is 1 MB.
-- **Fresh clone** (`npm run check:clone`): CLONE_RESULT
+- **Fresh clone** (`npm run check:clone`): passed. The branch installs and loads from a clean copy.
 - **Bad input:** 2,888 malformed requests across every route produced no server error.
 - **Shared database:** after the migrations, 14 public pages and the health check all answered 200.
 
@@ -83,7 +83,7 @@ Status of every finding in `project-instructions/v0.4/test-findings.md`. "Test" 
 | SEC-11 | Fixed, server and phone | `f0e7a49`, `bacb012`, `544ddcc` | `sec-11-trusted-devices`, `sec-11-phone-cleared` |
 | SEC-12 | Fixed (`TRUST_PROXY`) | `d00eadf` | none; depends on the real load balancer |
 | SEC-13 | Fixed | `d00eadf` | `sec-03-csrf` |
-| SEC-14 | Fixed, with one open point (failed sign-ins, below) | `d00eadf`, `82d0116`, `f0e7a49`, `bd209fd`, `DOCS_COMMIT` | `sec-14-passwords-and-codes`, `sec-14-public-forms`, `load-07-audit-protection` |
+| SEC-14 | Fixed, with one open point (failed sign-ins, below) | `d00eadf`, `82d0116`, `f0e7a49`, `bd209fd`, `2ffa8e2` | `sec-14-passwords-and-codes`, `sec-14-public-forms`, `load-07-audit-protection` |
 
 ### Sign-in and moving between the apps
 
@@ -189,7 +189,7 @@ Status of every finding in `project-instructions/v0.4/test-findings.md`. "Test" 
 
 ### Documents (Phase 14)
 
-Every statement listed in section 12 of the findings was checked against the code as it is now and corrected in `docs/threat-model.md`, `docs/admin-guide.md`, `docs/field-app-guide.md` and `project-instructions/decisions.md`. `README.md`, `docs/runbook.md` and `docs/technical-guide.md` describe the new settings, commands, migrations and background work. Commit `DOCS_COMMIT`.
+Every statement listed in section 12 of the findings was checked against the code as it is now and corrected in `docs/threat-model.md`, `docs/admin-guide.md`, `docs/field-app-guide.md` and `project-instructions/decisions.md`. `README.md`, `docs/runbook.md` and `docs/technical-guide.md` describe the new settings, commands, migrations and background work. Commit `2ffa8e2`.
 
 ## Decisions to review
 
