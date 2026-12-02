@@ -5,16 +5,50 @@
   card is an ordinary link and this is a normal page.
 
   Each person has a check or an X WITH words ("Consent given" / the reason),
-  so the meaning never depends on color. Consent is withdrawn from here; that
-  link opens the same confirmation page as before, inside the pop-up.
+  so the meaning never depends on color.
 
-  Locals: photo (with people and reasons), back, canWithdraw.
+  v0.4: this is where consent is changed, always through a confirmation page:
+    Withdraw consent        for someone whose consent counts now
+    Record consent (again)  for someone whose consent is missing or withdrawn
+    Remove from this photo  admins only: undoes a wrong link (SEC-01)
+  When nobody is linked, the page says which of three things is true: the
+  worker chose "No identifiable people", nobody was recorded at all, or
+  nobody was marked (then everyone on the entry counts, ENT-04).
+
+  Locals: photo (with people, entryPeople, state and reasons), back, canWithdraw, canRemove.
 %>
 <%- include('../partials/top') %>
 <a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
 <div class="page-head">
   <h1>People in this photo</h1>
 </div>
+
+<%
+  // After a change the person returns to the list they came from (as a pop-up, the list simply reloads).
+  const returnHere = encodeURIComponent(back);
+  const personLine = function (person, linked) { %>
+    <li>
+      <span class="consent-mark <%= person.consent.ok ? 'ok' : 'bad' %>"><%- icon(person.consent.ok ? 'check' : 'x', { size: 20 }) %></span>
+      <div>
+        <strong><%= person.full_name %></strong><% if (person.is_child) { %> <span class="pill pill-contacted">Child</span><% } %><br>
+        <span class="<%= person.consent.ok ? 'ok' : 'bad' %>"><%= person.consent.ok ? 'Consent given' : 'No consent' %></span>
+        <span class="small muted">&middot; <%= person.consent.label %><% if (person.consent_given_at && !person.withdrawn_at) { %>, <%= fmtDate(person.consent_given_at) %><% } %><% if (person.withdrawn_at) { %>, <%= fmtDate(person.withdrawn_at) %><% } %></span>
+        <% if (canWithdraw || (canRemove && linked)) { %>
+          <span class="consent-actions">
+            <% if (canWithdraw && person.consent.ok) { %>
+              <a href="/admin/stories/people/<%= person.id %>/withdraw?back=<%= returnHere %>" data-modal>Withdraw Consent<span class="visually-hidden"> for <%= person.full_name %></span></a>
+            <% } %>
+            <% if (canWithdraw && !person.consent.ok) { %>
+              <a href="/admin/stories/people/<%= person.id %>/consent?back=<%= returnHere %>" data-modal><%= person.withdrawn_at ? 'Record Consent Again' : 'Record Consent' %><span class="visually-hidden"> for <%= person.full_name %></span></a>
+            <% } %>
+            <% if (canRemove && linked) { %>
+              <a href="/admin/stories/consent/photos/<%= photo.id %>/people/<%= person.id %>/remove?back=<%= returnHere %>" data-modal>Remove from This Photo<span class="visually-hidden">: <%= person.full_name %></span></a>
+            <% } %>
+          </span>
+        <% } %>
+      </div>
+    </li>
+<% }; %>
 
 <div class="card consent-detail" data-modal-form data-modal-title="People in this photo">
   <img class="photo" src="/media/<%= photo.id %>/800" alt="<%= photo.alt_text || 'Photo without a description' %>" width="800" height="600">
@@ -30,23 +64,18 @@
   <% } %>
 
   <h2 class="consent-people-title">People</h2>
-  <% if (photo.people.length === 0) { %>
-    <p class="muted">No identifiable people were recorded in this photo.</p>
-  <% } else { %>
+  <% if (photo.people.length) { %>
     <ul class="consent-people">
-      <% photo.people.forEach(function (person) { %>
-        <li>
-          <span class="consent-mark <%= person.consent.ok ? 'ok' : 'bad' %>"><%- icon(person.consent.ok ? 'check' : 'x', { size: 20 }) %></span>
-          <div>
-            <strong><%= person.full_name %></strong><% if (person.is_child) { %> <span class="pill pill-contacted">Child</span><% } %><br>
-            <span class="<%= person.consent.ok ? 'ok' : 'bad' %>"><%= person.consent.ok ? 'Consent given' : 'No consent' %></span>
-            <span class="small muted">&middot; <%= person.consent.label %><% if (person.consent_given_at && !person.withdrawn_at) { %>, <%= fmtDate(person.consent_given_at) %><% } %><% if (person.withdrawn_at) { %>, <%= fmtDate(person.withdrawn_at) %><% } %></span>
-            <% if (canWithdraw && !person.withdrawn_at && person.consent_given_at) { %>
-              <br><a class="small" href="/admin/stories/people/<%= person.id %>/withdraw?back=<%= encodeURIComponent(back) %>" data-modal>Withdraw consent<span class="visually-hidden"> for <%= person.full_name %></span></a>
-            <% } %>
-          </div>
-        </li>
-      <% }) %>
+      <% photo.people.forEach(function (person) { personLine(person, true); }) %>
+    </ul>
+  <% } else if (photo.state.kind === 'no_people') { %>
+    <p class="muted">No identifiable people. The field worker chose this for the photo.</p>
+  <% } else if (photo.state.kind === 'none_recorded') { %>
+    <p class="muted">No people recorded<%= photo.entry_id ? ' on this photo or its field entry' : '' %>.</p>
+  <% } else { %>
+    <p>Nobody was marked in this photo, and the worker did not choose &ldquo;No identifiable people&rdquo;. It is treated as possibly showing everyone recorded on its field entry:</p>
+    <ul class="consent-people">
+      <% photo.entryPeople.forEach(function (person) { personLine(person, false); }) %>
     </ul>
   <% } %>
   <div class="button-row">

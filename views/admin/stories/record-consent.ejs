@@ -1,0 +1,57 @@
+<%#
+  Record consent for one person: again after a withdrawal, or for the first
+  time when it was obtained after the entry was recorded (v0.4, ENT-05).
+  A note saying how consent was obtained is required. It is written to the
+  audit log, which is where the history of a person's consent lives.
+  Locals: person, status, photoCount, storyCount, back, errors, values.
+%>
+<%- include('../partials/top') %>
+<% const again = Boolean(person.withdrawn_at); %>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
+<div class="page-head">
+  <h1><%= again ? 'Record Consent Again' : 'Record Consent' %></h1>
+</div>
+
+<div class="card withdraw-card" data-modal-form data-modal-title="<%= again ? 'Record Consent Again' : 'Record Consent' %>">
+  <h2><%= person.full_name %><% if (person.is_child) { %> <span class="pill pill-contacted">Child</span><% } %></h2>
+  <p>Current record: <%= status.label %><% if (person.withdrawn_at) { %> on <%= fmtDate(person.withdrawn_at) %><% } %>.</p>
+
+  <% if (status.ok) { %>
+    <div class="alert alert-info">Consent is already on record for <%= person.full_name %>. Nothing more to do.</div>
+    <p><a class="button button-outline" href="<%= back %>" data-modal-cancel>Back</a></p>
+  <% } else { %>
+    <div class="alert alert-warning" role="note">
+      <%- icon('alert') %>
+      <div>
+        <strong>Only record consent that <%= person.is_child ? 'a guardian' : 'the person' %> really gave</strong>
+        <ul>
+          <li><%= photoCount %> photo<%= photoCount === 1 ? '' : 's' %> showing <%= person.full_name %>, and <%= storyCount %> stor<%= storyCount === 1 ? 'y' : 'ies' %> from the same field entry, can appear on the public site again.</li>
+          <li>Today's date becomes the consent date. Your name and your note are kept in the audit log<% if (again) { %>, together with the earlier withdrawal<% } %>.</li>
+        </ul>
+      </div>
+    </div>
+    <%- include('../../partials/form-errors', { errors: errors, ids: { _form: 'note' } }) %>
+    <form method="post" action="/admin/stories/people/<%= person.id %>/consent" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="back" value="<%= back %>">
+      <% if (person.is_child) { %>
+        <div class="field <%= errors.guardian_name ? 'has-error' : '' %>">
+          <label for="guardian_name">Guardian who gave consent <span class="req">(required)</span></label>
+          <input type="text" id="guardian_name" name="guardian_name" value="<%= values.guardian_name || '' %>" required <%- fieldAria(errors, 'guardian_name') %>>
+          <%- fieldError(errors, 'guardian_name') %>
+        </div>
+      <% } %>
+      <div class="field <%= errors.note ? 'has-error' : '' %>">
+        <label for="note">How was consent obtained? <span class="req">(required)</span></label>
+        <textarea id="note" name="note" rows="3" required <%- fieldAria(errors, 'note', { hint: true }) %>><%= values.note || '' %></textarea>
+        <span class="hint" id="note-hint">For example: &ldquo;Asked again in person on a visit; she signed the paper form&rdquo;, or &ldquo;Withdrawn by mistake, it was meant for another person&rdquo;. Do not record anything sensitive.</span>
+        <%- fieldError(errors, 'note') %>
+      </div>
+      <div class="button-row">
+        <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
+        <button class="button" type="submit"><%= again ? 'Record Consent Again' : 'Record Consent' %> for <%= person.full_name %></button>
+      </div>
+    </form>
+  <% } %>
+</div>
+<%- include('../partials/bottom') %>

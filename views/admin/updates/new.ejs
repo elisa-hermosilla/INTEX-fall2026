@@ -1,5 +1,4 @@
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
-<% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
 <a class="back-link" href="/admin/updates"><%- icon('arrow-left', { size: 16 }) %> Back to newsletters</a>
 <div class="page-head">
   <div>
@@ -8,32 +7,29 @@
   </div>
 </div>
 
-<% if (Object.keys(errors).length) { %>
-  <div class="error-summary" role="alert">
-    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
-    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
-  </div>
-<% } %>
+<%- include('../../partials/form-errors', { errors: errors }) %>
 
 <%# data-ai-draft: admin-updates.js shows a loading state while the server waits for the AI. %>
 <form class="card form-narrow" method="post" action="/admin/updates" novalidate data-ai-draft>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <%# One-time token: pressing Create draft twice while the AI is writing makes one newsletter. %>
+  <%- onceField() %>
   <div class="field <%= errors.title ? 'has-error' : '' %>">
     <label for="title">Title</label>
-    <input id="title" name="title" type="text" maxlength="200" value="<%= values.title %>" required aria-describedby="title-hint">
+    <input id="title" name="title" type="text" value="<%= values.title %>" required <%- fieldAria(errors, 'title', { hint: true }) %>>
     <span class="hint" id="title-hint">Used as the email subject, for example "SR&amp;C newsletter: September to November 2026".</span>
-    <%- err('title') %>
+    <%- fieldError(errors, 'title') %>
   </div>
   <div class="form-grid">
     <div class="field <%= errors.start ? 'has-error' : '' %>">
       <label for="start">First day</label>
-      <input id="start" name="start" type="date" value="<%= values.start %>" required>
-      <%- err('start') %>
+      <input id="start" name="start" type="date" value="<%= values.start %>" required <%- fieldAria(errors, 'start') %>>
+      <%- fieldError(errors, 'start') %>
     </div>
     <div class="field <%= errors.end ? 'has-error' : '' %>">
       <label for="end">Last day</label>
-      <input id="end" name="end" type="date" value="<%= values.end %>" required>
-      <%- err('end') %>
+      <input id="end" name="end" type="date" value="<%= values.end %>" required <%- fieldAria(errors, 'end') %>>
+      <%- fieldError(errors, 'end') %>
     </div>
   </div>
   <details class="field">
@@ -46,7 +42,7 @@
     <p class="small muted">If the AI service is unavailable you still get the figures and an empty text box to write in.</p>
   </details>
   <div class="button-row">
-    <button class="button" type="submit" data-busy-label="Drafting&hellip;"><%- icon('sparkle') %> Create draft</button>
+    <button class="button" type="submit" data-busy-label="Drafting&hellip;"><%- icon('sparkle') %> Create Draft</button>
     <a class="button button-outline" href="/admin/updates">Cancel</a>
   </div>
   <p class="ai-status" role="status" data-ai-status="The AI is writing the draft. This can take up to a minute. Please keep this page open." hidden></p>

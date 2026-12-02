@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 1, 2026. Updated for version 0.3.
+December 2, 2026. Updated for version 0.4.
 
 Check against the finished build before publishing.
 
@@ -81,19 +81,21 @@ An item leaves the phone's outbox only after the server confirms it. If the sess
 
 ## Configuration
 
-All settings are environment variables read in `src/config.js`. `.env.example` lists them.
+All settings are environment variables read in `src/config.js`. `.env.example` lists them. Every value is checked at start, and the app refuses to run, naming the setting, when one is not allowed (version 0.4). An empty value uses the default.
 
 | Variable | Purpose |
 | --- | --- |
-| `PORT` | Port the app listens on. Default 3000. The app listens on every network interface (`0.0.0.0`) and prints its local network address at start, so a phone on the same Wi-Fi can open it. Offline mode, install, camera and GPS need HTTPS, so test those on the deployed site. |
-| `NODE_ENV` | `development` or `production`. Production turns on secure cookies, the HTTPS redirect and HSTS. |
+| `PORT` | Port the app listens on, a whole number from 1 to 65535. Default 3000. The app listens on every network interface (`0.0.0.0`) and prints its local network address at start, so a phone on the same Wi-Fi can open it. Offline mode, install, camera and GPS need HTTPS, so test those on the deployed site. |
+| `NODE_ENV` | Exactly `development`, `test` or `production`; anything else stops the app. Default `development`. Production turns on secure cookies, the HTTPS redirect and HSTS. |
+| `TRUST_PROXY` | How many proxies sit in front of the app, a whole number from 0 to 10. The app believes the `X-Forwarded-For` and `X-Forwarded-Proto` headers of exactly that many hops. Default 0 in development (the headers are ignored, so nobody can fake an address to get around the rate limits) and 1 in production (one load balancer). |
+| `DISPLAY_TIMEZONE` | Time zone name for dates and times in the admin site, emails and the CSV. Default `America/Denver`. An unknown name stops the app. |
 | `APP_BASE_URL` | Public address of the site, used for every link and for the logo image in emails. Default `http://localhost:3000`. |
-| `SESSION_SECRET` | Signs session cookies and hashes codes and tokens. Required in production. |
+| `SESSION_SECRET` | Signs session cookies and hashes codes and tokens. Required in production, where it must be at least 32 characters and not the development value. |
 | `DATABASE_URL` | PostgreSQL connection string. |
-| `DATABASE_SSL` | `true` for Supabase and RDS. `false` only for a local database. |
+| `DATABASE_SSL` | `true` or `false`, in any letter case. Default `true`. `true` for Supabase and RDS; `false` only for a local database. |
 | `DATABASE_CA_PATH` | Path to a CA bundle. When set, the server certificate is verified. Use the AWS RDS bundle in production. |
-| `DB_POOL_MAX` | Most database connections per app process. Default 10. |
-| `STORAGE_MODE` | `disk` (development) or `s3` (production). |
+| `DB_POOL_MAX` | Most database connections per app process, a whole number from 1 to 100. Default 10. Keep it small on the Supabase session pooler. |
+| `STORAGE_MODE` | `disk` (development) or `s3` (production). `s3` needs `S3_BUCKET`. |
 | `STORAGE_DIR` | Folder used in disk mode. |
 | `S3_BUCKET` | Bucket used in s3 mode. |
 | `EMAIL_MODE` | `dev` (save, print the text and write the HTML to `storage/dev-emails/`; do not send) or `ses` (Amazon SES). |
@@ -146,18 +148,21 @@ Middleware order is set in `src/app.js`.
 
 - **HTTPS redirect and headers** (`src/middleware/security.js`): redirect to HTTPS in production, a content security policy that allows only our own scripts, and HSTS in production.
 - **Sessions** (`src/middleware/session.js`): stored in `public.session` through the Knex pool. The cookie `srca.sid` is httpOnly, secure in production, and SameSite=Lax. Admin sessions end after 8 hours of inactivity. Field app sessions last 30 days and renew on each request.
-- **Sign-in** (`src/routes/auth.js`, `src/services/accounts.js`): bcrypt passwords, a 6-digit emailed code valid for 10 minutes, a 30-day trusted-device cookie `srca.td`, lockout for 15 minutes after 5 failed passwords. Codes and tokens are stored as keyed hashes.
+- **Sign-in** (`src/routes/auth.js`, `src/services/accounts.js`): bcrypt passwords, a 6-digit emailed code valid for 10 minutes, a 30-day trusted-device cookie `srca.td`, lockout for 15 minutes after 5 failed passwords or codes. The lockout lives on `core.staff_user` (`failed_sign_ins`, `failed_since`, `locked_until`), and one `UPDATE ... RETURNING` (`reserveAttempt`) checks and counts each try, so parallel guesses cannot beat the limit. An unknown email, a deactivated account, a wrong password and a locked account get the same message and status, and each runs one bcrypt comparison (a dummy hash when there is no account to check). Codes and tokens are stored as keyed hashes. Only the newest code works. The sign-in code email's subject has no code, and in `ses` mode the saved body is a short note.
 - **Roles** (`src/middleware/auth.js`): `requireAdminSite`, `requirePermission('can_publish')` and `requireAdmin` check the yes/no columns on `core.role` on the server for every route. Each loaded user also has `hasAdminAccess` (holds Admin, Editor or Viewer) and `hasFieldAccess` (holds Field staff).
 - **Where people land** (`destination()` in `src/routes/auth.js`): anyone with `hasAdminAccess` gets an admin session and lands on `/admin`. Someone with Field staff alone gets a field session and lands on `/app/`. A `next` address under `/app` is honored for an admin-site user only if they also hold Field staff; then they get a field session.
 - **Field app access:** `GET /app/` redirects a signed-in admin-site user without Field staff to `/admin`. Every `/app/api` route answers 403 `not_field` to a user without `hasFieldAccess`. People with both kinds of role see **Field app** in the admin sidebar and **Admin site** on the app's home screen (the bootstrap response carries `user.adminSite`). A field session is still refused by the admin site, so that button leads to sign-in.
 - **Forgot your password** (`src/services/password-reset.js`, routes in `src/routes/auth.js`): `/forgot-password` always shows the same message. An active user is emailed a link holding a random token; only its keyed hash is stored in `core.user_invite` with purpose `reset`, valid 60 minutes, single use. A new request cancels earlier unused links. `/reset-password/:token` applies the usual password rules. A finished reset ends all of that user's sessions, deletes their trusted devices, writes a `password_reset` marker row in `core.sign_in` (which lifts a lockout), clears `must_change_password`, and sends a "password changed" email. The email is sent without waiting, so known and unknown addresses answer in the same time.
-- **CSRF:** one token per signed-in session, sent as the hidden field `_csrf`. Multipart forms send it in the URL (`?_csrf=`). The field app API instead requires the header `X-Requested-With: srca-app`. The forgot-password and reset forms are used signed out, so they carry a token kept in the visitor's anonymous session (`anonymousCsrfToken`, `anonymousCsrfValid`).
-- **Rate limits:** 5 public form submissions per IP per hour, 30 sign-in attempts per IP per 15 minutes, and for reset requests 5 per IP per hour and 3 per typed email address per hour. When the per-address limit is reached the usual page is shown and no email is sent. Counters are in memory per instance.
-- **Audit log:** `src/services/audit.js`. Call `audit.log()` from every route that writes.
+- **CSRF:** one token per signed-in session, sent as the hidden field `_csrf`. Multipart forms send it in the URL (`?_csrf=`). The field app API instead requires the header `X-Requested-With: srca-app`. The forgot-password and reset forms are used signed out, so they carry a token that is also kept in a signed cookie, `srca.at` (`anonymousCsrfToken`, `anonymousCsrfValid`). No session row is stored for visitors who are not signed in.
+- **Rate limits:** 10 accepted submissions per public form per IP per hour (a post the form refuses is not counted, and each form has its own counter), 30 sign-in attempts per IP per 15 minutes, 60 opens of the forgot-password page per IP per 15 minutes, and for reset requests 5 per IP per hour and 3 per typed email address per hour. The address used is the one `TRUST_PROXY` allows. When the per-address limit is reached the usual page is shown and no email is sent. Counters are in memory per instance.
+- **Audit log:** `src/services/audit.js`. Call `audit.log()` from every route that writes. A trigger (`core.audit_log_protect`, migration `20261204000800`) refuses UPDATE, DELETE and TRUNCATE on `core.audit_log`. The one exception is the contact erase route in `src/routes/admin/crm.js`, which sets `srandc.audit_rewrite` to `erase` inside its own transaction and rewrites the erased person's name in earlier entries. The database owner can still disable the trigger.
+- **Background work** (`src/server.js`): on shutdown the app waits up to 20 seconds for inquiry follow-ups (`settle` in `src/services/inquiries.js`). About 15 seconds after start and every 10 minutes, `recoverMissed` runs the follow-up for inquiries from the last 24 hours that never got one (not younger than 2 minutes, never an auto-reply that already failed, one app copy per inquiry through a database advisory lock).
+- **Sidebar counts** (`src/services/nav-counts.js`): the two badge counts are cached for 30 seconds per process, and cleared after every request that changes data. With several copies of the app a badge can be up to 30 seconds old.
+- **Cleanup:** `npm run cleanup` (`scripts/cleanup.js`) removes expired codes, links, devices, form tokens, sessions and old sign-in rows. It must be scheduled; see the runbook.
 
 ## The service worker and versions
 
-- Source: `src/routes/app/sw-template.js`, served at `/app/sw.js` with scope `/app/`.
+- Source: `src/routes/app/sw-template.js`, served at `/app/sw.js` with scope `/app` (no trailing slash, allowed by the header `Service-Worker-Allowed`), so the address `/app` also opens offline. Phones set up before version 0.4 have a worker with the old scope `/app/`; the app removes it once the new one is working.
 - The server builds a version from a hash of the app's files. When any file changes, the service worker changes.
 - The browser installs the new worker in the background. It takes over the next time the app is opened. There are no update banners.
 - The worker caches the shell and its files, serves them when offline, and never touches `/app/api/` requests.
@@ -240,6 +245,20 @@ Update the ERD and the database documentation with these.
 
 No tables were added in version 0.3.
 
+**Migrations `20261204000100` to `20261204000800`** (version 0.4). Apply them with `npm run migrate`, never `npm run db:setup` on a database with data.
+
+| Migration | Change |
+| --- | --- |
+| `20261204000100_v04_foundation` | New table `core.form_submission` (hash of a form's one-time token, `created_at`, `result`): a repeat of the same form is not acted on twice |
+| `20261204000150_v04_photo_review` | `core.photo.needs_review`, `reviewed_at`, `reviewed_by`; `report.v_publishable_photo` leaves out photos still waiting for review |
+| `20261204000200_v04_accounts` | `core.staff_user.failed_sign_ins`, `failed_since`, `locked_until` (CHECK `failed_sign_ins >= 0`); `core.trusted_device.last_used_at`; a lock in force at migration time is carried over |
+| `20261204000300_v04_field_app` | Index `sign_in_session_sid_idx` on `core.sign_in (session_sid)` |
+| `20261204000400_v04_entries_newsletter` | `core.photo.no_people`; new consent rule in `report.v_publishable_photo` and `report.v_public_story` (a consent time in the future does not count; a field photo with nobody linked and `no_people` not set counts as showing everyone on its entry); `field.field_entry.edited_after_approval_at` and `_by`; Donor Newsletter "sending" status, who sent it, a heartbeat, and `crm.email_message.donor_update_id`; `cms.donor_update.updated_at`; table `cms.story_slug_history` filled by a trigger |
+| `20261204000500_v04_crm` | `crm.contact.last_name` is an empty string, not "-", for one-word names (existing rows repaired) |
+| `20261204000600_v04_site` | `cms.content_version.base_data`, `field_log`, `edit_no`; `uni.application_score.max_points` (filled by a trigger when not given); `updated_at` and its trigger on the tables Manage Data edits that lacked one |
+| `20261204000700_v04_public` | Rebuilt views `v_business_latest_metrics`, `v_business_monthly_revenue`, `v_headline_results`, `v_pillar_results` (new last column `active_businesses`), `v_public_story` (a story dated in the future is not public yet); new view `report.v_people_employed_by_month`; indexes for the public photo lookup and story paging; `crm.organization` unique on lower-case name (duplicates merged); `uni.application` one per team per problem; `crm.inquiry.submitted_name`; Home mission text |
+| `20261204000800_v04_overdue_and_audit_protection` | Function `core.business_days_after(date, date)` and a faster `report.v_overdue_inquiry` (same columns and meaning); index `inquiry_unanswered_idx`; audit log triggers `audit_log_append_only` and `audit_log_no_truncate` |
+
 Check `src/db/migrations/` for the full list.
 
 ## How to extend
@@ -306,13 +325,17 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 
 | Command | What it does |
 | --- | --- |
+| `npm run test:regressions` | Every regression test in `tests/regressions/`, each against its own fresh copy of a private local PostgreSQL (`scripts/testdb.js`), never the shared database. Needs PostgreSQL 15 or newer installed on the computer (found through `PG_BIN`, `PATH`, or the usual install folders) and Google Chrome. Add words after `--` to run only matching files. |
+| `npm run testdb -- <command>` | The private local database: `start`, `build`, `clone <name>`, `migrate <name>`, `url <name>`, `stop`, `destroy`. It listens on 127.0.0.1 port 54331, keeps its files in the temporary folder `srandc-testdb`, and rebuilds its template when the baseline, a migration or the seed changes. |
+| `node tests/run-local.js <name> <script>` | Runs any script, such as an acceptance test, against a fresh local copy of the database. |
 | `npm run test:field-sync` | Records 10 entries with photos offline in Chrome, reconnects, and checks nothing is lost or duplicated. |
-| `node tests/edit-conflict.test.js` | A change request made offline that conflicts with a reviewer's edit. |
-| `node tests/handoff.test.js` | Publish a page update, approve a field entry and export the CRM, each within three clicks of the dashboard. |
+| `npm run test:conflict` | A change request made offline that conflicts with a reviewer's edit. |
+| `npm run test:handoff` | Publish a page update, approve a field entry and export the CRM, each within three clicks of the dashboard. |
+| `npm run test:switch` | A person with an admin role and Field staff signs in through the field app, taps **Admin site**, and goes back through the sidebar, with no redirect loop and no lost entry. A field-only account opening `/admin` gets "Not allowed". |
 | `npm run test:reset` | Forgot your password, end to end: request, read the link from the dev email output, reset, old password fails, new one works, the link cannot be reused, an unknown address gets the same page. Uses its own account, `reset.test@example.org`, which it leaves deactivated. Needs `EMAIL_MODE=dev`. |
 | `npm run test:roles` | Where each demo account lands after sign-in, and that only Field staff can use the field app and its API. Changes nothing. |
 | `npm run check:clone` | Proves the committed code runs from a fresh clone. |
-| `node tests/page-weight.js` | First-load size of the field app and every public page against the 1 MB budget. |
+| `npm run test:weight` | First-load size of the field app and every public page against the 1 MB budget. |
 | `node tests/shots.js <dir> <email> <password> <paths>` | Screenshots pages at phone and desktop widths. |
 | `npm run ai:accuracy` | Runs AI triage on the sample inquiries and reports accuracy. |
 
@@ -324,4 +347,8 @@ In `EMAIL_MODE=dev` the sign-in code is printed to the server console and saved 
 
 ## Known limits
 
-See `docs/BUILD-REPORT.md` (first draft), `docs/BUILD-REPORT-v0.2.md` (version 0.2) and `docs/BUILD-REPORT-v0.3.md` (version 0.3) for what is finished, what is not, and every `TODO:` left in the code.
+- **Audit log size.** Each load of the Audit Log page scans the whole table three times: about 0.3 seconds at 500,000 rows, and a search 1.1 to 1.5 seconds. That is acceptable for this project. Add an index or a summary table before the log grows far beyond that.
+- **Password hashing** stays on `bcryptjs`. The sign-in rate limit bounds the cost, and a native module complicates deployment.
+- **Email log.** `crm.email_message` is never cleaned up by `npm run cleanup`.
+
+See `docs/BUILD-REPORT.md` (first draft), `docs/BUILD-REPORT-v0.2.md` (version 0.2) and `docs/BUILD-REPORT-v0.3.md` (version 0.3) and `docs/BUILD-REPORT-v0.4.md` (version 0.4) for what is finished, what is not, and every `TODO:` left in the code.

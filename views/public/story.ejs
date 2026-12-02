@@ -24,7 +24,7 @@
               <%- include('partials/photo', { photo: s.photo, placeholder: 'Story photo' }) %>
               <p class="eyebrow"><%= s.pillar_name %> &middot; <%= fmtDate(s.published_at) %></p>
               <h3 class="card-title"><%= s.title %></h3>
-              <p class="pill-row card-foot"><a class="pill-link" href="/stories/<%= s.slug %>">Read this story<span class="visually-hidden">: <%= s.title %></span></a></p>
+              <p class="pill-row card-foot"><a class="pill-link" href="<%= storyPath(s) %>">Read this story<span class="visually-hidden">: <%= s.title %></span></a></p>
             </article>
           <% }) %>
         </div>

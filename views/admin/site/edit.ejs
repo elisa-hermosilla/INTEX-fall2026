@@ -28,46 +28,39 @@
 </div>
 
 <%- include('_errors') %>
+<%- include('../partials/stale-warning') %>
+<% if (droppedUploads && droppedUploads.length) { %>
+  <div class="alert alert-warning" role="status">Nothing was saved, and the photo file you chose was not kept. Choose the file again before saving.</div>
+<% } %>
 <% if (!canEdit) { %>
   <div class="alert alert-info">You can view site content. Editing and publishing need the Editor or Admin role.</div>
 <% } %>
 <% if (draft) { %>
-  <div class="alert alert-info">
-    <%= record.name %> has a draft that is not published yet. You are editing the draft.
-    <% if (canEdit) { %>
-      <form class="inline-form" method="post" action="<%= base %>/discard" data-confirm="Discard the draft of <%= record.name %>? The published version stays as it is.">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <input type="hidden" name="back" value="<%= sectionBase %>">
-        <button class="link-button" type="submit">Discard the draft</button>
-      </form>
-      <%# Publishes the saved draft as it is, for someone who comes back to a draft and has nothing more to change. %>
-      <form class="inline-form" method="post" action="<%= base %>/publish-draft" data-confirm="Publish <%= record.name %>? Visitors will see the changes straight away.">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <input type="hidden" name="back" value="<%= sectionBase %>">
-        <button class="link-button" type="submit">Publish the draft</button>
-      </form>
-    <% } %>
-  </div>
+  <%- include('_draft-banner', { record, base, pending, canEdit, back: sectionBase, from: part.key }) %>
 <% } %>
 
-<form class="card section-form" id="edit-form" method="post" action="<%= sectionBase %>/draft?_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate data-section-form>
+<form class="card section-form" id="edit-form" method="post" action="<%= sectionBase %>/draft" enctype="multipart/form-data" novalidate data-section-form>
+  <%# The form token is a hidden field, read by the upload reader once the form is parsed (never in the address). %>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <%# What this section looked like when the form opened: a save over someone else's newer save of it is stopped (src/services/stale.js). %>
+  <%- versionField(versionRow) %>
   <%- include('_fields') %>
   <% if (canEdit) { %>
     <%# Plain buttons: the no-JavaScript fallback. admin-site.js hides this row and shows the bar below instead. %>
     <div class="button-row" data-plain-buttons>
       <button class="button button-outline" type="submit">Save Draft</button>
-      <button class="button" type="submit" formaction="<%= sectionBase %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish <%= record.name %>? Visitors will see the changes straight away."><%- icon('check') %> Publish</button>
-      <button class="button button-outline" type="submit" formaction="<%= sectionBase %>/preview?_csrf=<%= csrfToken %>" formtarget="site-preview"><%- icon('eye') %> Preview</button>
+      <button class="button" type="submit" formaction="<%= sectionBase %>/publish"><%- icon('check') %> Publish</button>
+      <button class="button button-outline" type="submit" formaction="<%= sectionBase %>/preview" formtarget="site-preview"><%- icon('eye') %> Preview</button>
     </div>
-    <p class="hint">Saving a draft changes nothing on the public site. Publishing makes every draft change on <%= record.name %> live.</p>
+    <p class="hint">Saving a draft changes nothing on the public site. Publish shows what will go live and asks you to confirm. A page has one draft, so sections other people changed go live too.</p>
 
     <%# The "unsaved changes" bar. Hidden until something is edited. %>
     <div class="unsaved-bar" role="status" data-unsaved-bar hidden>
       <span class="unsaved-text"><%- icon('alert', { size: 20 }) %> You have unsaved changes</span>
       <span class="button-row">
-        <button class="button button-outline" type="submit" formaction="<%= sectionBase %>/preview?_csrf=<%= csrfToken %>" data-preview-button><%- icon('eye') %> Preview</button>
+        <button class="button button-outline" type="submit" formaction="<%= sectionBase %>/preview" data-preview-button><%- icon('eye') %> Preview</button>
         <button class="button button-outline" type="submit" data-save-button>Save Draft</button>
-        <button class="button" type="submit" formaction="<%= sectionBase %>/publish?_csrf=<%= csrfToken %>" data-save-button data-confirm="Publish <%= record.name %>? Visitors will see the changes straight away."><%- icon('check') %> Publish</button>
+        <button class="button" type="submit" formaction="<%= sectionBase %>/publish" data-save-button><%- icon('check') %> Publish</button>
       </span>
     </div>
   <% } %>

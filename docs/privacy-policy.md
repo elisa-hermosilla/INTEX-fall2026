@@ -1,14 +1,14 @@
 # Privacy policy
 
-**DRAFT – team to review**
+**DRAFT – team to review. Needs legal review before the team relies on it.** (This line is for the team: the public page leaves it out.)
 
-Effective date: [TBD: date this policy takes effect]. Last updated December 1, 2026.
+Effective date: December 4, 2026.
 
-This policy explains what information Solomon Rise & Care Association collects through this website and its staff tools, why we collect it, and the choices you have. [TBD: legal review of the whole policy before publishing]
+This policy explains what information Solomon Rise & Care Association collects through this website and its staff tools, why we collect it, and the choices you have.
 
 ## Who we are
 
-Solomon Rise & Care Association (SR&C) is a non-profit charitable association in the Solomon Islands, established in 2025. We work in education, basic human needs and job creation. [TBD: registered name, registration number and postal address]
+Solomon Rise & Care Association (SR&C) is a non-profit charitable association in the Solomon Islands, established in 2025. We work in education, basic human needs and job creation. Our postal address is PO Box 739, Honiara, Solomon Islands.
 
 ## Information you give us
 
@@ -39,7 +39,7 @@ Every form asks you to agree to be contacted about your inquiry. We cannot accep
 
 ### Newsletter and updates
 
-We send donor newsletters only to people who tick the newsletter box. Every update has an unsubscribe link. One click removes you from the list. You can also ask us to remove you.
+We send donor newsletters only to people who check the newsletter box. Every update has an unsubscribe link. One click removes you from the list. You can also ask us to remove you.
 
 ## Photos and stories of community members
 
@@ -76,24 +76,25 @@ We use an AI service to help our small staff sort inquiries and draft replies.
 - **A person reviews everything.** Staff can change every suggestion. No reply is sent to you unless a member of staff has read and sent it.
 - We do not send photos, or personal information about the community members we serve, to any AI service.
 
-[TBD: name the provider's data retention terms after confirming them]
+The AI service receives only the text described above, and only so it can suggest a category or draft a reply.
 
 ## Who we share information with
 
 We do not sell your information. We share it only with the companies that run our systems for us, and only so they can provide that service:
 
-- a hosting provider, which stores our website and database [TBD: Amazon Web Services, region]
-- an email provider, which delivers our emails [TBD: Amazon SES]
-- an AI provider, as described above [TBD: Anthropic]
-- a map provider, which supplies the background map on our impact map. Your browser requests map images from it directly. [TBD: OpenStreetMap]
+- a hosting provider, which stores our website and database
+- an email provider, which delivers our emails
+- an AI provider, as described above
+- a map provider, which supplies the background map on our impact map. Your browser requests map images from it directly.
 
-We may also share information if the law requires it. [TBD: legal review]
+We may also share information if the law requires it.
 
 ## How long we keep information
 
-- Inquiries and contact details are kept while we are in touch with you and for [TBD: retention period] afterwards.
-- Photos, stories and consent records are kept while they are in use and for [TBD: retention period] afterwards.
-- Security and audit logs are kept for [TBD: retention period].
+- Inquiries and contact records are kept for 3 years after the last contact with you.
+- Field entries (with their photos and stories) and consent records are kept while the project is reported on, and for 7 years after that.
+- Sign-in and audit logs are kept for 2 years.
+- Newsletter data (your email address and your choice to receive updates) is kept until you unsubscribe.
 
 ## Your choices
 
@@ -104,15 +105,13 @@ You can ask us to:
 - stop sending you updates
 - erase it
 
-When we erase a contact, we replace their name, email address, phone number and message text with the word "Erased". We keep the empty record so that our totals stay correct. Write to us at the address below. We will reply within [TBD: number of days].
-
-[TBD: legal review of the rights that apply to people in the United States, the Solomon Islands and elsewhere]
+When we erase a contact, we replace their name, email address, phone number, message text and notes with the word "Erased". We also take their name out of our email records and our change log. We keep the empty record so that our totals stay correct. Write to us at the address below.
 
 ## Security
 
 All pages are served over an encrypted connection. Staff accounts need a password and an emailed code. Staff see only what their role allows. Photos are checked for consent every time they are requested. We keep a record of who changed or exported information.
 
-No system is perfectly secure. If we learn of a breach that affects you, we will tell you. [TBD: legal review of notification duties]
+No system is perfectly secure. If we learn of a breach that affects you, we will tell you.
 
 ## Children
 
@@ -124,6 +123,6 @@ If we change this policy we will post the new version here and change the date a
 
 ## Contact us
 
-Questions or requests about your information: [TBD: privacy contact email]
+Questions or requests about your information: solomonriseandcare@gmail.com
 
-Solomon Rise & Care Association, [TBD: postal address]
+Solomon Rise & Care Association, PO Box 739, Honiara, Solomon Islands

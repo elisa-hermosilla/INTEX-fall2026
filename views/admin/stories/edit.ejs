@@ -2,9 +2,19 @@
   Edit one story: draft, publish and version history. Consent is only
   shown here (the photos and one indicator); it is managed in Photos & Consent.
   Locals: story, base, defs, data, errors, draft, history, entry, people,
-  photosOfEntry, hiddenReasons, photos, md, canEdit.
+  photosOfEntry, hiddenReasons, notPublic, photos, md, canEdit, version,
+  stale (+ staleWho, staleWhen), noPeopleStatement, confirmNoPeople.
+
+  v0.4:
+  - The form carries the story's version; a save over someone else's newer
+    save is not applied and both versions are shown (stale-warning).
+  - A story whose field entry has no people recorded needs the box
+    "No identifiable person is named or shown in this story" checked to be
+    published (ENT-04). It is a normal checkbox in the form, so it works
+    without JavaScript; the Publish buttons no longer rely on a pop-up question.
 %>
 <%- include('../partials/top') %>
+<% const needsNoPeopleBox = canEdit && people.length === 0; %>
 <a class="back-link" href="/admin/stories?tab=<%= story.archived_at ? 'archived' : story.published_at ? 'current' : 'unapproved' %>"><%- icon('arrow-left', { size: 16 }) %> Back to stories</a>
 <div class="page-head">
   <div>
@@ -18,12 +28,13 @@
     <% } else { %><span class="pill pill-danger">Hidden from the public site</span><% } %>
     <% if (draft && story.published_at) { %><span class="pill pill-pending">Draft changes &middot; saved <%= fmtDateTime(draft.created_at) %></span><% } %>
     <% if (canEdit) { %>
-      <button class="button button-outline" type="submit" form="edit-form">Save draft</button>
-      <button class="button" type="submit" form="edit-form" formaction="<%= base %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish this story? It appears on the public site if everyone in it has given consent."><%- icon('check') %> Publish</button>
+      <button class="button button-outline" type="submit" form="edit-form">Save Draft</button>
+      <button class="button" type="submit" form="edit-form" formaction="<%= base %>/publish" data-confirm="<%= notPublic.length ? 'Publish this story? It will NOT appear on the public site yet: ' + notPublic.join(' ') : 'Publish this story? It appears on the public site straight away.' %>"><%- icon('check') %> Publish</button>
     <% } %>
   </div>
 </div>
 
+<%- include('../partials/stale-warning', { stale: locals.stale, who: locals.staleWho, when: locals.staleWhen }) %>
 <%- include('../site/_errors') %>
 
 <% if (hiddenReasons.length) { %>
@@ -41,12 +52,25 @@
 
 <div class="cols cols-main-rail">
   <div class="stack">
-    <form class="card" id="edit-form" method="post" action="<%= base %>/draft?_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate>
+    <form class="card" id="edit-form" method="post" action="<%= base %>/draft" enctype="multipart/form-data" novalidate>
+      <%# The form token is a hidden field, read by the upload reader once the form is parsed (never in the address). %>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- versionField(version) %>
       <%- include('../site/_fields') %>
+      <% if (needsNoPeopleBox) { %>
+        <%# Nobody was recorded with this story, so nobody's consent is on record. The publisher states that nobody needs it. %>
+        <fieldset class="no-people-check <%= errors.confirm_no_people ? 'has-error' : '' %>">
+          <legend>Before publishing</legend>
+          <p class="small">The field worker recorded no people with this story. Read the text and look at the photo. If a person could be recognized from either, do not publish.</p>
+          <label class="check"><input type="checkbox" id="confirm_no_people" name="confirm_no_people" value="yes" <%= confirmNoPeople ? 'checked' : '' %> <%- fieldAria(errors, 'confirm_no_people') %>> <span><%= noPeopleStatement %>.</span></label>
+          <%- fieldError(errors, 'confirm_no_people') %>
+          <p class="hint">Needed for Publish only, not for Save draft. Your confirmation is recorded in the audit log.</p>
+        </fieldset>
+      <% } %>
       <% if (canEdit) { %>
         <div class="button-row">
-          <button class="button button-outline" type="submit">Save draft</button>
-          <button class="button" type="submit" formaction="<%= base %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish this story? It appears on the public site if everyone in it has given consent.">Publish</button>
+          <button class="button button-outline" type="submit">Save Draft</button>
+          <button class="button" type="submit" formaction="<%= base %>/publish">Publish</button>
         </div>
         <p class="hint">Saving a draft changes nothing on the public site. Publishing makes it live.</p>
       <% } %>
@@ -82,7 +106,7 @@
             <form method="post" action="<%= base %>/archive">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="archive" value="0">
-              <button class="button button-small" type="submit">Restore story</button>
+              <button class="button button-small" type="submit">Restore Story</button>
             </form>
           <% } %>
         </div>

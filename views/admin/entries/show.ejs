@@ -7,7 +7,8 @@
 <%- include('../partials/top', { styles: ['/css/admin-entries.css'] }) %>
 <%
   const listParams = { tab: ctx.tab, q: ctx.q, project: ctx.project, by: ctx.by, type: ctx.type };
-  const listUrl = '/admin/entries' + qs(listParams);
+  // Back to the page of the list this entry is on (the list shows 50 a page).
+  const listUrl = '/admin/entries' + qs(Object.assign({}, listParams, { page: nav.page > 1 ? nav.page : '' }));
   const entryUrl = (id) => '/admin/entries/' + id + qs(listParams);
   // After a decision on a pending entry the reviewer goes straight to the
   // next one in the list, or back to the list when this was the last.
@@ -18,7 +19,7 @@
   <a class="back-link" href="<%= listUrl %>"><%- icon('arrow-left', { size: 16 }) %> Back to list</a>
   <% if (nav.position) { %>
     <nav class="entry-steps" aria-label="Entries in this list">
-      <span class="small muted"><%= nav.position %> of <%= nav.total %></span>
+      <span class="small muted"><%= fmtNumber(nav.position) %> of <%= fmtNumber(nav.total) %></span>
       <% if (nav.prevId) { %><a class="button button-outline button-small" href="<%= entryUrl(nav.prevId) %>" rel="prev"><%- icon('chevron-left', { size: 16 }) %> Previous</a>
       <% } else { %><span class="button button-outline button-small is-disabled" aria-disabled="true"><%- icon('chevron-left', { size: 16 }) %> Previous</span><% } %>
       <% if (nav.nextId) { %><a class="button button-outline button-small" href="<%= entryUrl(nav.nextId) %>" rel="next">Next <%- icon('chevron-right', { size: 16 }) %></a>

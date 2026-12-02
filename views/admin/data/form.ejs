@@ -24,12 +24,24 @@
   <% if (archived) { %><span class="pill pill-closed"><%= cfg.archive === 'is_active' ? 'Deactivated' : 'Archived' %></span><% } %>
 </div>
 
-<div data-modal-form>
-<%- include('../site/_errors') %>
+<div data-modal-form data-modal-title="<%= row ? 'Edit ' + titleCase(cfg.singular) : 'Add ' + titleCase(cfg.singular) %>">
+<%- include('../../partials/form-errors', { errors, prefix: 'd_' }) %>
+<%- include('../partials/stale-warning') %>
+<% if (dropped && dropped.length) { %>
+  <div class="alert alert-warning" role="status">Nothing was saved, and the file you chose was not kept. Choose the file again before saving.</div>
+<% } %>
 
 <div class="cols cols-main-rail">
-  <%# The token is in the address because this form can carry files. %>
-  <form class="card" method="post" action="<%= action %>?_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate data-once>
+  <form class="card" method="post" action="<%= action %>" enctype="multipart/form-data" novalidate data-once>
+    <%# The form token is a hidden field, read by the upload reader once the form is parsed (never in the address). %>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (row) { %>
+      <%# What the record looked like when the form opened: a save over someone else's newer save is stopped (src/services/stale.js). %>
+      <%- versionField(row) %>
+    <% } else { %>
+      <%# Adding is acted on once however many times the form is sent (src/services/submit-once.js). %>
+      <%- onceField() %>
+    <% } %>
     <% cfg.fields.forEach(function (field) {
          const id = 'd_' + field.name;
          const value = values[field.name];
@@ -47,7 +59,7 @@
       <% } else if (field.type === 'select') { %>
         <div class="field <%= error ? 'has-error' : '' %>">
           <label for="<%= id %>"><%= field.label %> <%- req %></label>
-          <select id="<%= id %>" name="<%= field.name %>" <% if (field.required) { %>required<% } %> <% if (described) { %>aria-describedby="<%= described %>"<% } %>>
+          <select id="<%= id %>" name="<%= field.name %>" <% if (field.required) { %>required<% } %> <% if (described) { %>aria-describedby="<%= described %>"<% } %> <% if (error) { %>aria-invalid="true"<% } %>>
             <option value=""><%= field.required ? 'Choose…' : (field.emptyLabel || 'None') %></option>
             <% const known = options[field.name].some((o) => String(o.value) === String(value)); %>
             <% if (value !== null && value !== undefined && value !== '' && !known) { %>
@@ -99,7 +111,7 @@
               <button type="button" class="button button-outline button-small" data-md="preview">Preview</button>
             </div>
           <% } %>
-          <textarea id="<%= id %>" name="<%= field.name %>" <%= field.type === 'markdown' ? 'data-rich-editor' : '' %> rows="<%= field.type === 'markdown' ? 8 : 4 %>" <% if (field.max) { %>maxlength="<%= field.max %>"<% } %> <% if (field.required) { %>required<% } %> <% if (described) { %>aria-describedby="<%= described %>"<% } %>><%= value || '' %></textarea>
+          <textarea id="<%= id %>" name="<%= field.name %>" <%= field.type === 'markdown' ? 'data-rich-editor' : '' %> rows="<%= field.type === 'markdown' ? 8 : 4 %>" <% if (field.max) { %>maxlength="<%= field.max %>"<% } %> <% if (field.required) { %>required<% } %> <% if (described) { %>aria-describedby="<%= described %>"<% } %> <% if (error) { %>aria-invalid="true"<% } %>><%= field.type === 'markdown' ? forEditor(value) : (value || '') %></textarea>
           <% if (field.type === 'markdown') { %><span class="hint">Markdown: **bold**, *italic*, [link text](https://address), and lines starting with "- " for a list.</span><% } %>
           <% if (field.hint) { %><span class="hint" id="<%= id %>-hint"><%= field.hint %></span><% } %>
           <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
@@ -116,7 +128,7 @@
             <% if (field.type === 'number') { %>step="<%= field.integer ? 1 : 'any' %>" <% if (field.min !== undefined) { %>min="<%= field.min %>"<% } %> <% if (field.maxValue !== undefined) { %>max="<%= field.maxValue %>"<% } %><% } %>
             <% if (field.required && !locked) { %>required<% } %>
             <% if (locked) { %>readonly<% } %>
-            <% if (described) { %>aria-describedby="<%= described %>"<% } %>>
+            <% if (described) { %>aria-describedby="<%= described %>"<% } %> <% if (error) { %>aria-invalid="true"<% } %>>
           <% if (locked) { %><span class="hint" id="<%= id %>-hint">This cannot be changed because the app refers to it.</span>
           <% } else if (field.hint) { %><span class="hint" id="<%= id %>-hint"><%= field.hint %></span><% } %>
           <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
@@ -125,7 +137,7 @@
     <% }) %>
 
     <div class="button-row">
-      <button class="button" type="submit"><%= row ? 'Save changes' : 'Add ' + cfg.singular %></button>
+      <button class="button" type="submit"><%= row ? 'Save' : 'Add ' + titleCase(cfg.singular) %></button>
       <a class="button button-outline" href="<%= home %>" data-modal-cancel>Cancel</a>
     </div>
   </form>
@@ -138,14 +150,14 @@
         <form method="post" action="/admin/data/<%= cfg.slug %>/<%= row.id %>/archive">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <input type="hidden" name="restore" value="1">
-          <button class="button" type="submit">Restore <%= cfg.singular %></button>
+          <button class="button" type="submit">Restore <%= titleCase(cfg.singular) %></button>
         </form>
       <% } else { %>
         <h2><%= archiveVerb %></h2>
         <p>It will disappear from lists, dropdowns and the public site, but nothing is deleted and everything linked to it is kept. You can restore it later.</p>
         <form method="post" action="/admin/data/<%= cfg.slug %>/<%= row.id %>/archive" data-confirm="<%= archiveVerb %> &quot;<%= cfg.describe(row) %>&quot;? It leaves lists and the public site. Nothing is deleted and you can restore it.">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="button button-danger" type="submit"><%- icon('archive') %> <%= archiveVerb %> <%= cfg.singular %></button>
+          <button class="button button-danger" type="submit"><%- icon('archive') %> <%= titleCase(archiveVerb) %> <%= titleCase(cfg.singular) %></button>
         </form>
       <% } %>
     </section>

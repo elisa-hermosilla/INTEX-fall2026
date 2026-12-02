@@ -41,8 +41,12 @@ async function loadUser(req, res, next) {
 
   const user = await findUser({ id: sess.userId, is_active: true });
   // A sign-in an admin ended remotely stops working on its next request.
-  const signIn = sess.signInId ? await knex('sign_in').where({ id: sess.signInId }).first('ended_at', 'last_seen_at') : null;
+  const signIn = sess.signInId ? await knex('sign_in').where({ id: sess.signInId }).first('ended_at', 'last_seen_at', 'end_reason') : null;
   if (!user || (signIn && signIn.ended_at)) {
+    // Remember WHY the session stopped, for this one request. The field app's
+    // API passes it on, so a phone whose session an admin ended (a lost
+    // phone) can clear the data it holds (see routes/app, SEC-11).
+    req.sessionEnded = !user ? 'deactivated' : signIn.end_reason || 'ended';
     return sess.destroy(() => next());
   }
 
@@ -74,7 +78,10 @@ function forbidden(res, message) {
 /** Admin site: signed in through the admin sign-in, with an admin-site role. */
 function requireAdminSite(req, res, next) {
   if (!req.user) return res.redirect(signInUrl(req));
-  if (!req.user.hasAdminAccess) return forbidden(res, 'Field staff accounts use the SR&C app, not the admin site.');
+  // Two different people land here, so two different messages (AUTH-03): field
+  // staff are pointed to the app (the error page adds a link to it); an account
+  // with no role at all is told so, once, instead of being sent to a site that refuses it.
+  if (!req.user.hasAdminAccess) return forbidden(res, req.user.hasFieldAccess ? 'Field staff accounts use the SR&C app, not the admin site.' : 'Your account has no role yet. Ask an SR&C admin.');
   // A 30-day field app session must not double as an admin session.
   if (req.sessionKind !== 'admin') return res.redirect(signInUrl(req));
   return next();

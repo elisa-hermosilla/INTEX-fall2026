@@ -2,7 +2,7 @@
 <nav class="pagination" aria-label="Pages">
   <span>
     <% if (list.total === 0) { %>Nothing to show.
-    <% } else { %>Showing <%= (list.page - 1) * list.pageSize + 1 %> to <%= Math.min(list.page * list.pageSize, list.total) %> of <%= list.total %> <%= noun %><% } %>
+    <% } else { %>Showing <%= fmtNumber((list.page - 1) * list.pageSize + 1) %> to <%= fmtNumber(Math.min(list.page * list.pageSize, list.total)) %> of <%= fmtNumber(list.total) %> <%= noun %><% } %>
   </span>
   <span class="button-row">
     <% if (list.page > 1) { %><a class="button button-outline button-small" href="<%= base %><%= qs({ ...params, page: list.page - 1 }) %>">Previous</a><% } %>

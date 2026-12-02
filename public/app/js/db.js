@@ -56,7 +56,30 @@
     });
   }
 
+  // Several writes to several stores that must all happen or none (v0.4):
+  // saving an entry writes its photos, the entry and the queue items. If the
+  // phone runs out of space part-way, IndexedDB undoes the whole transaction,
+  // so no photo data is left behind without its entry (APP-07).
+  //   db.transact(['photos', 'entries'], function (store) { store('photos').put(x); store('entries').put(y); })
+  function transact(stores, work) {
+    return open().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(stores, 'readwrite');
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error || new Error('Storage is full or unavailable')); };
+        try {
+          work(function (name) { return tx.objectStore(name); });
+        } catch (err) {
+          try { tx.abort(); } catch (ignore) { /* already aborted */ }
+          reject(err);
+        }
+      });
+    });
+  }
+
   SRCA.db = {
+    transact: transact,
     get: function (store, key) { return run(store, 'readonly', function (s) { return s.get(key); }); },
     all: function (store) { return run(store, 'readonly', function (s) { return s.getAll(); }); },
     count: function (store) { return run(store, 'readonly', function (s) { return s.count(); }); },

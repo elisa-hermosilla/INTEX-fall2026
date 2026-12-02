@@ -2,6 +2,8 @@
   </main>
 </div>
 <script src="/js/admin.js" defer></script>
+<%# Moves focus to the error summary, also when a pop-up form comes back with errors (A11Y-07). %>
+<script src="/js/form-errors.js" defer></script>
 <script src="/js/admin-modal.js" defer></script>
 <script src="/js/admin-list.js" defer></script>
 <% (locals.scripts || []).forEach(function (src) { %><script src="<%= src %>" defer></script>

@@ -1,12 +1,22 @@
 <%#
-  Reviewer edit of an entry before approving. The location can be typed, or
-  picked on a map when JavaScript is available (the map is an enhancement).
+  Reviewer edit of an entry. The location can be typed, or picked on a map
+  when JavaScript is available (the map is an enhancement).
+
+  v0.4:
+  - Errors use the shared pattern (summary with links, aria-invalid).
+  - The form carries the entry's version. If someone else saved the entry
+    while this form was open, their values are shown beside yours and
+    nothing is overwritten.
+  - A number that changes by more than ten times needs a checked box before
+    it is saved (ENT-03). The question is part of the form, so it works
+    without JavaScript.
+  Locals: entry, values, errors, projects, bigChanges, stale, staleWho.
 %>
-<%- include('../partials/top', { styles: ['/vendor/leaflet/leaflet.css'] }) %>
+<%- include('../partials/top', { styles: ['/vendor/leaflet/leaflet.css', '/css/admin-entries.css'] }) %>
 <%
-  const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : '';
   const uses = (field) => ({ visit: ['people_served'], people_served: ['people_served'], business_metrics: ['employees', 'hours', 'monthly_revenue'], story: [] }[entry.entry_type] || []).includes(field);
   const val = (name) => values[name] === null || values[name] === undefined ? '' : values[name];
+  const big = locals.bigChanges || [];
 %>
 <a class="back-link" href="/admin/entries/<%= entry.id %>"><%- icon('arrow-left', { size: 16 }) %> Back to the entry</a>
 <div class="page-head">
@@ -16,56 +26,57 @@
   </div>
 </div>
 
-<% if (Object.keys(errors).length) { %>
-  <div class="error-summary" role="alert">
-    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
-    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
-  </div>
+<% if (entry.status === 'approved') { %>
+  <p class="alert alert-warning"><%- icon('alert') %> <span><strong>This entry is approved.</strong> A change here updates the public results at once. The entry stays approved, and its page will show that you edited it after approval.</span></p>
 <% } %>
+
+<%- include('../partials/stale-warning', { stale: locals.stale, who: locals.staleWho }) %>
+<%- include('../../partials/form-errors', { errors: errors, ids: { location: 'latitude', entry_type: 'project_id' } }) %>
 
 <form class="card" method="post" action="/admin/entries/<%= entry.id %>/edit" novalidate data-once>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <%- versionField(entry) %>
   <div class="form-grid">
-    <div class="field <%= errors.project_id ? 'has-error' : '' %>">
+    <div class="field <%= errors.project_id || errors.entry_type ? 'has-error' : '' %>">
       <label for="project_id">Project or business</label>
-      <select id="project_id" name="project_id">
-        <% projects.forEach(function (p) { %><option value="<%= p.id %>" <%= String(val('project_id')) === String(p.id) ? 'selected' : '' %>><%= p.name %></option><% }) %>
+      <select id="project_id" name="project_id" <%- fieldAria(errors, errors.project_id ? 'project_id' : 'entry_type') %>>
+        <% projects.forEach(function (p) { %><option value="<%= p.id %>" <%= String(val('project_id')) === String(p.id) ? 'selected' : '' %>><%= p.name %><%= p.is_active ? '' : ' (deactivated)' %></option><% }) %>
       </select>
-      <%- err('project_id') %><%- err('entry_type') %>
+      <%- fieldError(errors, 'project_id') %><%- fieldError(errors, 'entry_type') %>
     </div>
     <div class="field <%= errors.entry_date ? 'has-error' : '' %>">
       <label for="entry_date">Date</label>
-      <input type="date" id="entry_date" name="entry_date" value="<%= val('entry_date') %>">
-      <%- err('entry_date') %>
+      <input type="date" id="entry_date" name="entry_date" value="<%= val('entry_date') %>" <%- fieldAria(errors, 'entry_date') %>>
+      <%- fieldError(errors, 'entry_date') %>
     </div>
     <% if (uses('people_served')) { %>
       <div class="field <%= errors.people_served ? 'has-error' : '' %>">
         <label for="people_served">People served</label>
-        <input type="number" id="people_served" name="people_served" min="0" step="1" value="<%= val('people_served') %>">
-        <%- err('people_served') %>
+        <input type="text" inputmode="numeric" id="people_served" name="people_served" value="<%= val('people_served') %>" <%- fieldAria(errors, 'people_served') %>>
+        <%- fieldError(errors, 'people_served') %>
       </div>
     <% } %>
     <% if (uses('employees')) { %>
       <div class="field <%= errors.employees ? 'has-error' : '' %>">
         <label for="employees">Employees</label>
-        <input type="number" id="employees" name="employees" min="0" step="1" value="<%= val('employees') %>">
-        <%- err('employees') %>
+        <input type="text" inputmode="numeric" id="employees" name="employees" value="<%= val('employees') %>" <%- fieldAria(errors, 'employees') %>>
+        <%- fieldError(errors, 'employees') %>
       </div>
       <div class="field <%= errors.hours ? 'has-error' : '' %>">
         <label for="hours">Hours worked</label>
-        <input type="number" id="hours" name="hours" min="0" step="0.5" value="<%= val('hours') %>">
-        <%- err('hours') %>
+        <input type="text" inputmode="decimal" id="hours" name="hours" value="<%= val('hours') %>" <%- fieldAria(errors, 'hours') %>>
+        <%- fieldError(errors, 'hours') %>
       </div>
       <div class="field <%= errors.monthly_revenue ? 'has-error' : '' %>">
         <label for="monthly_revenue">Monthly revenue (SBD)</label>
-        <input type="number" id="monthly_revenue" name="monthly_revenue" min="0" step="0.01" value="<%= val('monthly_revenue') %>">
-        <%- err('monthly_revenue') %>
+        <input type="text" inputmode="decimal" id="monthly_revenue" name="monthly_revenue" value="<%= val('monthly_revenue') %>" <%- fieldAria(errors, 'monthly_revenue') %>>
+        <%- fieldError(errors, 'monthly_revenue') %>
       </div>
     <% } %>
     <div class="field full <%= errors.note ? 'has-error' : '' %>">
       <label for="note"><%= entry.entry_type === 'story' ? 'Story' : 'Note' %></label>
-      <textarea id="note" name="note" rows="5" maxlength="5000"><%= val('note') %></textarea>
-      <%- err('note') %>
+      <textarea id="note" name="note" rows="5" <%- fieldAria(errors, 'note') %>><%= val('note') %></textarea>
+      <%- fieldError(errors, 'note') %>
     </div>
   </div>
 
@@ -76,18 +87,30 @@
     <div class="form-grid">
       <div class="field">
         <label for="latitude">Latitude</label>
-        <input type="text" inputmode="decimal" id="latitude" name="latitude" value="<%= val('latitude') %>" aria-describedby="location-hint">
+        <input type="text" inputmode="decimal" id="latitude" name="latitude" value="<%= val('latitude') %>" aria-describedby="location-hint<%= errors.location ? ' location-error' : '' %>" <%= errors.location ? 'aria-invalid=true' : '' %>>
       </div>
       <div class="field">
         <label for="longitude">Longitude</label>
-        <input type="text" inputmode="decimal" id="longitude" name="longitude" value="<%= val('longitude') %>" aria-describedby="location-hint">
+        <input type="text" inputmode="decimal" id="longitude" name="longitude" value="<%= val('longitude') %>" aria-describedby="location-hint<%= errors.location ? ' location-error' : '' %>" <%= errors.location ? 'aria-invalid=true' : '' %>>
       </div>
     </div>
-    <%- err('location') %>
+    <%- fieldError(errors, 'location') %>
   </fieldset>
 
+  <% if (big.length) { %>
+    <%# Asked only when a number changes by more than ten times; the save waits for the box. %>
+    <fieldset class="field big-change <%= errors.confirm_big_change ? 'has-error' : '' %>">
+      <legend>Check this large change</legend>
+      <ul>
+        <% big.forEach(function (c) { %><li><strong><%= c.label %></strong> changes from <%= fmtNumber(c.from, 2) %> to <%= fmtNumber(c.to, 2) %>.</li><% }) %>
+      </ul>
+      <label class="check"><input type="checkbox" id="confirm_big_change" name="confirm_big_change" value="yes" <%- fieldAria(errors, 'confirm_big_change') %>> <span>Yes, <%= big.length === 1 ? 'this number is' : 'these numbers are' %> correct.</span></label>
+      <%- fieldError(errors, 'confirm_big_change') %>
+    </fieldset>
+  <% } %>
+
   <div class="button-row">
-    <button class="button" type="submit">Save changes</button>
+    <button class="button" type="submit">Save</button>
     <a class="button button-outline" href="/admin/entries/<%= entry.id %>">Cancel</a>
   </div>
 </form>

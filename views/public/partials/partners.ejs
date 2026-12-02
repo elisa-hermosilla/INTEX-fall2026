@@ -24,6 +24,9 @@
       + `<span class="partner-name">${escapeHtml(o.name)}</span></li>`;
     const row = partners.map(item).join('');
   %>
+  <%# A visible pause button (WCAG 2.2.2). It is hidden here and shown by site.js, which is
+      what controls the animation; without the script the strip stops on hover and focus. %>
+  <div class="container partner-controls"><button type="button" class="button button-outline button-small" data-partner-pause aria-pressed="false" hidden>Pause Scrolling</button></div>
   <%# tabindex makes the strip focusable so keyboard users can pause it too. %>
   <div class="partner-strip" tabindex="0" role="group" aria-label="Current partners. A scrolling list; focus or hover to pause it." data-partner-strip>
     <div class="partner-track">

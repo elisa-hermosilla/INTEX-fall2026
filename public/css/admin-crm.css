@@ -32,6 +32,11 @@
   overflow-wrap: anywhere;
 }
 
+/* "Reply to <long email address>" must wrap, not run past the card (A11Y-06). */
+.reply-compose label {
+  overflow-wrap: anywhere;
+}
+
 .spam-form {
   margin-top: var(--space-3);
 }
@@ -162,4 +167,27 @@ td .overdue {
 
 .reply-compose label .pill {
   margin-left: var(--space-2);
+}
+
+/* Export CSV: the two choices, each a button with a line of explanation. */
+.export-choices {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.export-choices .hint {
+  margin: var(--space-2) 0 0;
+}
+
+/* The page-number controls inside a contact page (notes, inquiries). */
+.mini-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }

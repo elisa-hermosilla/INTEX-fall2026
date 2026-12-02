@@ -1,0 +1,45 @@
+<%#
+  Admins only: take a person off a photo they were wrongly linked to (the
+  recovery tool for SEC-01). A full page with a required reason, so it works
+  without JavaScript and nothing happens by a single click.
+  Locals: photo, person, back, errors, values.
+%>
+<%- include('../partials/top') %>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
+<div class="page-head">
+  <h1>Remove a person from a photo</h1>
+</div>
+
+<div class="card withdraw-card" data-modal-form data-modal-title="Remove from This Photo">
+  <h2><%= person.full_name %></h2>
+  <img class="photo" src="/media/<%= photo.id %>/400" alt="<%= photo.alt_text || 'Photo without a description' %>" width="400" height="300">
+  <p>Consent record: <%= person.consent.label %>.</p>
+  <div class="alert alert-warning" role="note">
+    <%- icon('alert') %>
+    <div>
+      <strong>Use this only when <%= person.full_name %> is not in this photo</strong>
+      <ul>
+        <li>The record that <%= person.full_name %> appears in this photo is removed. <%= person.full_name %> stays on the field entry, and their consent record does not change.</li>
+        <li>If their missing consent was the only thing holding the photo back, the photo can appear on the public site again.</li>
+        <li>If <%= person.full_name %> really is in the photo and has not agreed, do not remove them: hide the photo, or record their consent once it is given.</li>
+        <li>Your name, the date and your reason are kept in the audit log.</li>
+      </ul>
+    </div>
+  </div>
+  <%- include('../../partials/form-errors', { errors: errors }) %>
+  <form method="post" action="/admin/stories/consent/photos/<%= photo.id %>/people/<%= person.id %>/remove" data-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="back" value="<%= back %>">
+    <div class="field <%= errors.reason ? 'has-error' : '' %>">
+      <label for="reason">Reason <span class="req">(required)</span></label>
+      <textarea id="reason" name="reason" rows="3" required <%- fieldAria(errors, 'reason', { hint: true }) %>><%= values.reason || '' %></textarea>
+      <span class="hint" id="reason-hint">For example: &ldquo;Linked by mistake, this person is not in the picture&rdquo;.</span>
+      <%- fieldError(errors, 'reason') %>
+    </div>
+    <div class="button-row">
+      <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
+      <button class="button button-danger" type="submit">Remove <%= person.full_name %> from this photo</button>
+    </div>
+  </form>
+</div>
+<%- include('../partials/bottom') %>

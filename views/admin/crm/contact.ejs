@@ -1,7 +1,7 @@
 <%# A contact's page: details, owner, status with its history, notes, every inquiry, colleagues and emails sent. %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <%
-  const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, '');
+  const name = fullName(contact.first_name, contact.last_name);
   const here = `/admin/contacts/${contact.id}`;
   const canEdit = user.can.can_edit_crm;
   const erased = Boolean(contact.erased_at);
@@ -18,10 +18,20 @@
     <% if (contact.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
     <span class="pill <%= pillClass(contact.status_code) %>"><%= contact.status_label %></span>
     <%# One button for every status change (v0.3). It opens a pop-up with the next status in the sequence already chosen. %>
-    <% if (canEdit) { %><a class="button" href="<%= here %>/status" data-modal>Change status</a><% } %>
-    <% if (canEdit && !erased) { %><a class="button button-outline" href="<%= here %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit record</a><% } %>
+    <% if (canEdit) { %><a class="button" href="<%= here %>/status" data-modal>Change Status</a><% } %>
+    <% if (canEdit && !erased) { %><a class="button button-outline" href="<%= here %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit Contact</a><% } %>
   </div>
 </div>
+<% if (locals.organizationOffer && user.isAdmin) { %>
+  <%# Shown once, right after an erase removed this organization's last contact. %>
+  <div class="alert alert-info" role="status" data-keep>
+    <form class="inline-form" method="post" action="/admin/data/organizations/<%= organizationOffer.id %>/archive">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p>The organization &ldquo;<%= organizationOffer.name %>&rdquo; has no contacts left. It is not personal information, so it was kept.</p>
+      <button class="button button-outline" type="submit">Archive the Organization</button>
+    </form>
+  </div>
+<% } %>
 
 <% if (contact.archived_at) { %>
   <div class="alert alert-warning">
@@ -31,7 +41,7 @@
 
 <div class="cols cols-main-rail">
   <div class="stack">
-    <section class="card">
+    <section class="card" id="inquiries">
       <h2>Inquiries</h2>
       <% if (allInquiries.length === 0) { %><p class="muted">No inquiries. This contact was added by staff.</p><% } %>
       <ul class="item-list">
@@ -50,9 +60,10 @@
           </li>
         <% }) %>
       </ul>
+      <%- include('partials/pager', { paging: inquiryPaging, base: here, query: query, anchor: 'inquiries', noun: 'inquiries' }) %>
     </section>
 
-    <%- include('partials/notes', { contact: contact, notes: notes, back: here }) %>
+    <%- include('partials/notes', { contact: contact, notes: notes, paging: notesPaging, query: query, back: here }) %>
 
     <section class="card">
       <h2>Emails sent</h2>
@@ -75,8 +86,8 @@
         <dt>Email</dt><dd><%= erased ? 'Erased' : contact.email %></dd>
         <dt>Phone</dt><dd><%= contact.phone || 'Not given' %></dd>
         <dt>Organization</dt><dd><%= contact.organization || 'Individual' %></dd>
-        <dt>Role</dt><dd><%= contact.job_title || 'Not given' %></dd>
-        <dt>Location</dt><dd><%= contact.country ? [contact.country, contact.state_province].filter(Boolean).join(' / ') : 'Not given' %></dd>
+        <dt>Job title</dt><dd><%= contact.job_title || 'Not given' %></dd>
+        <dt>Country / state</dt><dd><%= contact.country ? [contact.country, contact.state_province].filter(Boolean).join(' / ') : 'Not given' %></dd>
         <dt>Newsletter</dt><dd><%= contact.newsletter_opt_in_at ? `Opted in ${fmtDate(contact.newsletter_opt_in_at)}` : 'Not opted in' %></dd>
         <dt>Added</dt><dd><%= fmtDate(contact.created_at) %> <%= contact.created_by ? 'by staff' : 'from a web form' %></dd>
       </dl>
@@ -85,9 +96,9 @@
     <section class="card">
       <h2>Owner</h2>
       <%# The card shows who owns the contact; changing it happens in a pop-up. %>
-      <p class="owner-now"><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'Unassigned' %></p>
+      <p class="owner-now"><%= contact.owner_first ? fullName(contact.owner_first, contact.owner_last) : 'Unassigned' %><%= contact.owner_first && contact.owner_active === false ? ' (deactivated)' : '' %></p>
       <% if (canEdit && !erased) { %>
-        <a class="button button-outline" href="<%= here %>/owner" data-modal>Change owner</a>
+        <a class="button button-outline" href="<%= here %>/owner" data-modal>Change Owner</a>
       <% } %>
     </section>
 
@@ -98,7 +109,7 @@
         <% history.forEach(function (h) { %>
           <li>
             <span class="pill <%= pillClass(h.to_code) %>"><%= h.to_label %></span>
-            <span class="small muted"><%= h.from_label ? `from ${h.from_label}, ` : '' %><%= fmtDateTime(h.changed_at) %> &middot; <%= h.first_name ? `${h.first_name} ${h.last_name}` : 'System' %></span>
+            <span class="small muted"><%= h.from_label ? `from ${h.from_label}, ` : '' %><%= fmtDateTime(h.changed_at) %> &middot; <%= h.first_name ? fullName(h.first_name, h.last_name) : 'System' %></span>
           </li>
         <% }) %>
       </ol>
@@ -113,11 +124,11 @@
       <% } %>
       <ul class="plain-list">
         <% additional.forEach(function (a) { %>
-          <li><a href="/admin/contacts/<%= a.id %>"><%= a.first_name %> <%= a.last_name %></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
+          <li><a href="/admin/contacts/<%= a.id %>"><%= fullName(a.first_name, a.last_name) %></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
         <% }) %>
       </ul>
       <% if (canEdit && contact.organization) { %>
-        <a class="button button-outline" href="/admin/contacts/new<%= qs({ organization: contact.organization }) %>" data-modal data-modal-size="wide"><%- icon('plus') %> Add contact</a>
+        <a class="button button-outline" href="/admin/contacts/new<%= qs({ organization: contact.organization }) %>" data-modal data-modal-size="wide"><%- icon('plus') %> Add Contact</a>
       <% } %>
     </section>
 
@@ -128,12 +139,12 @@
           <p>Archiving hides this contact from lists, dropdowns and exports. Nothing is deleted, and a new inquiry from them brings the contact back.</p>
           <form method="post" action="<%= here %>/archive" data-confirm="Archive <%= name %>? An admin can restore the contact later.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button button-outline" type="submit"><%- icon('archive') %> Archive contact</button>
+            <button class="button button-outline" type="submit"><%- icon('archive') %> Archive Contact</button>
           </form>
         <% } else if (user.isAdmin) { %>
           <form method="post" action="<%= here %>/restore">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button" type="submit">Restore contact</button>
+            <button class="button" type="submit">Restore Contact</button>
           </form>
         <% } else { %>
           <p class="muted">Only an admin can restore an archived contact.</p>
@@ -144,14 +155,14 @@
     <% if (user.isAdmin && !erased) { %>
       <section class="card" id="erase">
         <h2>Erase personal details</h2>
-        <p>For a privacy request. The name, email, phone, messages and notes are replaced with &ldquo;Erased&rdquo;. The record stays so counts and reports remain correct. <strong>This cannot be undone.</strong></p>
+        <p>For a privacy request. The name, email, phone, messages and notes are replaced with &ldquo;Erased&rdquo;. The name is also taken out of saved emails, the Audit Log and any university application, and the links to the organization and country are removed. The record stays, closed and read-only, so counts and reports remain correct. <strong>This cannot be undone.</strong></p>
         <form method="post" action="<%= here %>/erase" data-confirm="Erase the personal details of <%= name %>? This cannot be undone.">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="field">
             <label for="erase-confirm">Type ERASE to confirm</label>
             <input id="erase-confirm" name="confirm" type="text" autocomplete="off" required>
           </div>
-          <button class="button button-danger" type="submit">Erase contact</button>
+          <button class="button button-danger" type="submit">Erase Contact</button>
         </form>
       </section>
     <% } %>

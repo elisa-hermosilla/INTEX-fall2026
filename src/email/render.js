@@ -136,7 +136,9 @@ const TEMPLATES = {
   mfa_code: {
     type: 'mfa_code',
     label: 'Sign-in code',
-    subject: (d) => `${d.code} is your SR&C sign-in code`,
+    // No code in the subject: subjects are saved in the email log, and a
+    // working code must never be stored anywhere readable (v0.4, SEC-06).
+    subject: () => 'Your SR&C sign-in code',
     preheader: (d) => `Your sign-in code expires in ${d.minutes} minutes.`,
     reason: 'You received this email because someone signed in to an SR&C account with this address.',
     sample: { code: '482913', minutes: 10 },
@@ -146,7 +148,7 @@ const TEMPLATES = {
     label: 'Invite: set your password',
     subject: () => 'Set your password for Solomon Rise & Care Association',
     preheader: (d) => `Choose your password. The link works once and expires in ${d.hours} hours.`,
-    reason: 'You received this email because an SR&C admin created an account for you.',
+    reason: 'You received this email because an SR&C admin sent you a link to set the password for your account.',
     sample: { firstName: 'Mere', link: `${base}/invite/sample-token-not-real`, hours: 72 },
   },
   account_ready: {
@@ -179,15 +181,16 @@ const TEMPLATES = {
     subject: () => 'We received your message',
     preheader: () => 'Thank you for contacting us. We reply within 5 business days.',
     reason: 'You received this email because you sent a message through the Solomon Rise & Care Association website.',
-    sample: { firstName: 'Hannah', message: 'Hello,\n\nOur family would like to help pay school fees for two students next year. How do we start?\n\nThank you,\nHannah' },
+    sample: { firstName: 'Hannah' },
   },
   owner_notification: {
     type: 'owner_notification',
     label: 'New inquiry assigned (to the staff owner)',
     subject: (d) => `${d.heading}: ${d.contactName}`,
-    preheader: (d) => `${d.contactName} is waiting for a reply. Please answer within 5 business days.`,
+    // addedBy is set for a contact staff added by hand (no inquiry was sent), v0.4 CRM-11.
+    preheader: (d) => (d.addedBy ? `${d.contactName} was added by ${d.addedBy} and you are the owner.` : `${d.contactName} is waiting for a reply. Please answer within 5 business days.`),
     reason: 'You received this email because you are the SR&C staff member responsible for this contact.',
-    sample: { heading: 'A new inquiry was assigned to you', ownerFirstName: 'Alex', contactName: 'Hannah Whitlock', link: `${base}/admin/inquiries/1` },
+    sample: { heading: 'A new inquiry was assigned to you', ownerFirstName: 'Alex', contactName: 'Hannah Whitlock', addedBy: null, link: `${base}/admin/inquiries/1` },
   },
   staff_reply: {
     type: 'staff_reply',

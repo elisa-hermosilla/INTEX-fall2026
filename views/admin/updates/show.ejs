@@ -1,52 +1,133 @@
 <%#
-  One donor newsletter. A draft shows the editor; approved and sent updates are
-  read-only. Locals: update (with figures and problems), previewHtml,
-  recipientCount, figureKey(), formatValue(), periodLabel.
+  One donor newsletter. A draft shows the editor; approved, sending and sent
+  newsletters are read-only.
+  Locals: update (with figures, problems, figureChanges, statusLabel), form
+  (title and body to show in the editor), previewHtml, recipientCount,
+  figureKey(), formatValue(), periodLabel, errors, stale, sending
+  ({ queued, sent, failed, total } or null), sendActive, limits.
+
+  v0.4:
+  - "Figures have changed since this draft was created": shown whenever the
+    saved figures no longer match the approved entries. Approve and Send are
+    blocked until Refresh figures is pressed (ENT-01).
+  - Anything that looks like a placeholder but is not a valid one blocks
+    approval and is highlighted in the preview (ENT-06).
+  - While sending, the page shows sent / failed / remaining, and offers
+    Continue sending when a send was interrupted (ENT-09).
 %>
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
 <%
   const canEdit = user.can.can_publish;
   const isDraft = update.status === 'draft';
-  const statusLabel = isDraft ? 'Draft' : update.status === 'approved' ? 'Approved' : 'Sent';
   const problems = update.problems;
+  const figuresChanged = update.figureChanges.length > 0;
 %>
 <a class="back-link" href="/admin/updates"><%- icon('arrow-left', { size: 16 }) %> Back to newsletters</a>
 <div class="page-head">
   <div>
     <h1><%= update.title %></h1>
-    <p>Period: <%= periodLabel %> &middot; created by <%= update.created_by_name %><% if (update.approved_by_name) { %> &middot; approved by <%= update.approved_by_name %> on <%= fmtDate(update.approved_at) %><% } %></p>
+    <p>Period: <%= periodLabel %> &middot; created by <%= update.created_by_name %><% if (update.approved_by_name) { %> &middot; approved by <%= update.approved_by_name %> on <%= fmtDate(update.approved_at) %><% } %><% if (update.sent_by_name) { %> &middot; sent by <%= update.sent_by_name %><% if (update.sent_at) { %> on <%= fmtDate(update.sent_at) %><% } %><% } %></p>
   </div>
-  <span class="pill <%= pillClass(update.status) %>"><%= statusLabel %></span>
+  <span class="pill <%= update.status === 'sending' ? 'pill-pending' : pillClass(update.status) %>"><%= update.statusLabel %></span>
 </div>
+
+<%- include('../partials/stale-warning', { stale: locals.stale }) %>
+<%- include('../../partials/form-errors', { errors: errors }) %>
 
 <% if (isDraft && update.ai_status && update.ai_status !== 'ok') { %>
   <div class="alert alert-warning" role="status">The AI service was unavailable when this update was created, so there is no AI draft. Write the text yourself using the placeholders on the right, or try the AI again.</div>
 <% } %>
 
+<% if (figuresChanged) { %>
+  <%# The saved numbers no longer match the approved entries: nothing can be approved or sent until they are refreshed. %>
+  <div class="alert alert-error figures-changed" role="alert">
+    <%- icon('alert') %>
+    <div>
+      <strong>Figures have changed since this draft was created.</strong>
+      Field entries in this period were approved, rejected or edited since. The newsletter cannot be approved or sent with the old numbers.
+      <div class="table-wrap" role="region" aria-label="Figures that changed" tabindex="0">
+        <table class="figure-table">
+          <thead><tr><th>Placeholder</th><th>Figure</th><th class="num">In this newsletter</th><th class="num">From approved entries now</th></tr></thead>
+          <tbody>
+            <% update.figureChanges.forEach(function (c) { %>
+              <tr>
+                <td><% if (c.key) { %><code>{{<%= c.key %>}}</code><% } else { %>new<% } %></td>
+                <td><%= c.label %></td>
+                <td class="num"><%= c.before === null ? 'not in this newsletter' : c.before %></td>
+                <td class="num"><span class="visually-hidden">changes to </span><strong><%= c.after === null ? 'no longer calculated' : '→ ' + c.after %></strong></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% if (canEdit) { %>
+        <form method="post" action="/admin/updates/<%= update.id %>/refresh-figures" data-once>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="button" type="submit"><%- icon('refresh') %> Refresh Figures</button>
+          <span class="hint">Placeholders keep their meaning; only the numbers change.<% if (update.status === 'approved') { %> The newsletter goes back to draft, because it was approved with the old numbers.<% } %></span>
+        </form>
+      <% } %>
+    </div>
+  </div>
+<% } %>
+
 <% if (problems.unknown.length) { %>
   <div class="alert alert-error" role="alert">
     <%- icon('alert') %>
-    <div><strong>Placeholders that do not match a figure:</strong> <%= problems.unknown.join(', ') %>. Fix them before approving.</div>
+    <div><strong>These are not valid placeholders:</strong> <% problems.unknown.forEach(function (p, i) { %><code class="raw-number"><%= p %></code><%= i < problems.unknown.length - 1 ? ' ' : '' %><% }) %>. They would be emailed exactly as typed. A placeholder is two braces, a capital F and the number of a figure on the right, for example {{F1}}. Fix them before approving.</div>
   </div>
 <% } %>
 <% if (problems.rawNumbers.length) { %>
   <div class="alert alert-warning" role="status">
     <%- icon('alert') %>
-    <div><strong>Typed numbers found:</strong> <% problems.rawNumbers.forEach(function (n, i) { %><span class="raw-number"><%= n %></span><%= i < problems.rawNumbers.length - 1 ? ' ' : '' %><% }) %>. These did not come from the data. Replace each with a placeholder such as {{F1}}, or check it by hand. Dates and years are not flagged.</div>
+    <div><strong>Typed numbers found:</strong> <% problems.rawNumbers.forEach(function (n, i) { %><span class="raw-number"><%= n %></span><%= i < problems.rawNumbers.length - 1 ? ' ' : '' %><% }) %>. These did not come from the data. Replace each with a placeholder such as {{F1}}, or check it by hand. Dates, years, times and phone numbers are not flagged.</div>
   </div>
+<% } %>
+
+<% if (sending) { %>
+  <%# Progress of the send: one email per subscriber, each sent, failed or still waiting. %>
+  <section class="card send-progress" aria-labelledby="send-progress-title">
+    <h2 id="send-progress-title"><%= update.status === 'sent' ? 'Sent' : 'Sending' %></h2>
+    <dl class="kv-grid">
+      <div><dt>Sent</dt><dd><%= fmtNumber(sending.sent) %></dd></div>
+      <div><dt>Failed</dt><dd><%= fmtNumber(sending.failed) %></dd></div>
+      <div><dt>Remaining</dt><dd><%= fmtNumber(sending.queued) %></dd></div>
+    </dl>
+    <% if (update.status === 'sending' && sendActive) { %>
+      <p role="status">Emails are going out now. This page reloads by itself every few seconds. <a href="/admin/updates/<%= update.id %>">Reload now</a></p>
+    <% } else if (update.status === 'sending') { %>
+      <div class="alert alert-warning" role="alert">
+        <%- icon('alert') %>
+        <div>
+          <strong>Sending stopped before it finished.</strong> <%= fmtNumber(sending.queued) %> subscriber<%= sending.queued === 1 ? ' has' : 's have' %> not been emailed yet. Nobody who already received it will get it again.
+          <% if (canEdit) { %>
+            <form method="post" action="/admin/updates/<%= update.id %>/continue" data-once>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="button" type="submit"><%- icon('send') %> Continue Sending</button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+    <% } else if (sending.failed) { %>
+      <p class="bad"><%= fmtNumber(sending.failed) %> email<%= sending.failed === 1 ? '' : 's' %> could not be sent. The email log (Manage Data) lists them.</p>
+    <% } %>
+  </section>
 <% } %>
 
 <div class="cols cols-main-rail">
   <div class="stack">
     <% if (isDraft && canEdit) { %>
-      <form class="card" method="post" action="/admin/updates/<%= update.id %>" data-once>
+      <form class="card" method="post" action="/admin/updates/<%= update.id %>" novalidate data-once>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <%# The version this form was opened on: a save over someone else's newer save is not applied. %>
+        <%- versionField(update) %>
         <h2>Edit the draft</h2>
-        <div class="field">
+        <div class="field <%= errors.title ? 'has-error' : '' %>">
           <label for="title">Title (email subject)</label>
-          <input id="title" name="title" type="text" maxlength="200" value="<%= update.title %>" required>
+          <input id="title" name="title" type="text" value="<%= form.title %>" required <%- fieldAria(errors, 'title') %>>
+          <%- fieldError(errors, 'title') %>
         </div>
-        <div class="field">
+        <div class="field <%= errors.body ? 'has-error' : '' %>">
           <label for="body">Text</label>
           <%# The toolbar is an enhancement added by admin.js; the textarea works without it. %>
           <div class="md-toolbar" data-md-toolbar="body" data-md-preview="body-preview" data-csrf="<%= csrfToken %>" hidden>
@@ -55,12 +136,13 @@
             <button class="button button-outline button-small" type="button" data-md="link">Link</button>
             <button class="button button-outline button-small" type="button" data-md="list">Bulleted list</button>
           </div>
-          <textarea id="body" name="body" data-rich-editor rows="18" aria-describedby="body-hint"><%= update.body %></textarea>
-          <span class="hint" id="body-hint">Markdown. Write {{F1}}, {{F2}} and so on where a number belongs: the saved figure is put in for you. Do not type figures by hand.</span>
+          <textarea id="body" name="body" data-rich-editor rows="18" <%- fieldAria(errors, 'body', { hint: true }) %>><%= form.body %></textarea>
+          <span class="hint" id="body-hint">Markdown, up to <%= fmtNumber(limits.body) %> characters. Write {{F1}}, {{F2}} and so on where a number belongs: the saved figure is put in for you. Do not type figures by hand.</span>
+          <%- fieldError(errors, 'body') %>
         </div>
         <div class="button-row">
-          <button class="button" type="submit">Save draft</button>
-          <button class="button button-outline" type="submit" name="then" value="preview"><%- icon('eye') %> Save and preview</button>
+          <button class="button" type="submit">Save Draft</button>
+          <button class="button button-outline" type="submit" name="then" value="preview"><%- icon('eye') %> Save and Preview</button>
         </div>
       </form>
     <% } %>
@@ -90,7 +172,12 @@
             <% update.figures.forEach(function (f) { %>
               <tr>
                 <td><code>{{<%= figureKey(f) %>}}</code></td>
-                <td><%= f.label %><br><a class="small" href="/admin/updates/<%= update.id %>/figures/<%= f.id %>"><%= f.entry_count %> source entr<%= f.entry_count === 1 ? 'y' : 'ies' %></a></td>
+                <td>
+                  <%= f.label %><br>
+                  <%# A count that is not made from entries says so instead of claiming source entries (ENT-08). %>
+                  <% if (f.entry_count === 0 && f.unit === 'businesses') { %><span class="small muted">Counted from the list of businesses, not from entries</span>
+                  <% } else { %><a class="small" href="/admin/updates/<%= update.id %>/figures/<%= f.id %>"><%= fmtNumber(f.entry_count) %> source entr<%= f.entry_count === 1 ? 'y' : 'ies' %></a><% } %>
+                </td>
                 <td class="num"><%= formatValue(f) %></td>
               </tr>
             <% }) %>
@@ -104,38 +191,48 @@
         <h2>Next step</h2>
         <% if (isDraft) { %>
           <p>Save your edits, read the preview, then approve. Approving does not send anything.</p>
-          <form method="post" action="/admin/updates/<%= update.id %>/approve" class="stack">
+          <form method="post" action="/admin/updates/<%= update.id %>/approve" class="stack" data-once>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <% if (problems.rawNumbers.length) { %>
               <label class="check"><input type="checkbox" name="confirm_numbers" value="yes"> <span>I checked the typed numbers above and they are correct.</span></label>
             <% } %>
-            <button class="button" type="submit" <%= !update.body.trim() || problems.unknown.length ? 'disabled' : '' %>><%- icon('check') %> Approve</button>
+            <button class="button" type="submit" <%= !update.body.trim() || problems.unknown.length || figuresChanged ? 'disabled' : '' %>><%- icon('check') %> Approve</button>
+            <% if (figuresChanged) { %><span class="hint">Refresh the figures first.</span><% } %>
           </form>
           <hr class="rule">
           <%# data-ai-draft: admin-updates.js shows a loading state while the server waits for the AI. %>
           <form method="post" action="/admin/updates/<%= update.id %>/regenerate" data-confirm="Replace the saved text with a new AI draft? Your edits to the text will be lost." data-ai-draft>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button button-outline" type="submit" data-busy-label="Drafting&hellip;"><%- icon('sparkle') %> Draft again with AI</button>
+            <button class="button button-outline" type="submit" data-busy-label="Drafting&hellip;"><%- icon('sparkle') %> Draft Again with AI</button>
             <p class="ai-status" role="status" data-ai-status="The AI is writing the draft. This can take up to a minute. Please keep this page open." hidden></p>
           </form>
           <form method="post" action="/admin/updates/<%= update.id %>/delete" data-confirm="Delete this draft for good? It has not been sent to anyone.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button button-danger" type="submit">Delete draft</button>
+            <button class="button button-danger" type="submit">Delete Draft</button>
           </form>
         <% } else if (update.status === 'approved') { %>
-          <p>Approved and ready. <strong><%= recipientCount %></strong> contact<%= recipientCount === 1 ? ' is' : 's are' %> opted in.</p>
+          <p>Approved and ready. <strong><%= fmtNumber(recipientCount) %></strong> contact<%= recipientCount === 1 ? ' is' : 's are' %> opted in.</p>
           <div class="stack">
             <a class="button button-outline" href="/admin/updates/<%= update.id %>/preview"><%- icon('eye') %> Preview</a>
             <form method="post" action="/admin/updates/<%= update.id %>/send-test" data-once>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="button button-outline" type="submit"><%- icon('mail') %> Send test to me</button>
+              <%- onceField() %>
+              <button class="button button-outline" type="submit"><%- icon('mail') %> Send Test to Me</button>
             </form>
-            <a class="button" href="/admin/updates/<%= update.id %>/send"><%- icon('send') %> Send to subscribers</a>
+            <% if (figuresChanged) { %>
+              <span class="button is-disabled" aria-disabled="true"><%- icon('send') %> Send to Subscribers</span>
+              <span class="hint">Refresh the figures first.</span>
+            <% } else { %>
+              <a class="button" href="/admin/updates/<%= update.id %>/send"><%- icon('send') %> Send to Subscribers</a>
+            <% } %>
             <form method="post" action="/admin/updates/<%= update.id %>/unapprove">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="link-button" type="submit">Move back to draft to edit</button>
+              <button class="link-button" type="submit">Move Back to Draft to Edit</button>
             </form>
           </div>
+        <% } else if (update.status === 'sending') { %>
+          <p>This newsletter is being sent. It can no longer be changed. Progress is shown at the top of this page.</p>
+          <a class="button button-outline" href="/admin/updates/<%= update.id %>/preview"><%- icon('eye') %> Preview</a>
         <% } else { %>
           <p>This update has been sent. It is kept here as a record and can no longer be changed.</p>
           <a class="button button-outline" href="/admin/updates/<%= update.id %>/preview"><%- icon('eye') %> Preview</a>

@@ -3,8 +3,9 @@
   summary of consent, and whether the photo can appear
   on the public site. Pressing a photo opens a pop-up listing the people in it,
   each with a check or an X for consent, and the reason when the photo cannot
-  be shown. Consent is withdrawn from that pop-up (v0.3).
-  Locals: ctx (tab, search, project, page), photos, counts, projects, hasMore, canWithdraw, filtersOpen.
+  be shown. Consent is withdrawn, and recorded again, from that pop-up, and
+  an admin can take a wrongly linked person off a photo there (v0.4).
+  Locals: ctx (tab, search, project, page), photos, counts, projects, hasMore, filtersOpen.
 %>
 <%- include('../partials/top') %>
 <%
@@ -15,7 +16,7 @@
 <div class="page-head">
   <div>
     <h1>Photos &amp; Consent</h1>
-    <p>A photo is public only while its field entry is approved, it is not hidden, and everyone in it has given consent.</p>
+    <p>A photo is public only while its field entry is approved, it is not hidden or waiting for review, and everyone in it has given consent. Press a photo to see who is in it, to withdraw consent, or to record consent again.</p>
   </div>
 </div>
 
@@ -44,7 +45,8 @@
       <%#
         The photo and its summary are one link (v0.3). With JavaScript it opens
         the list of people in a pop-up (data-modal); without, the same list
-        opens as a page. Each person's consent, and Withdraw consent, are there.
+        opens as a page. Each person's consent, Withdraw consent and Record
+        consent again are there.
       %>
       <a class="consent-open" href="/admin/stories/consent/photos/<%= p.id %>?back=<%= encodeURIComponent(here) %>" data-modal>
         <img src="/media/<%= p.id %>/400" alt="<%= p.alt_text || 'Photo without a description' %>" width="400" height="300" loading="lazy">
@@ -54,12 +56,18 @@
             <% } else { %><span class="pill pill-danger">Not public</span><% } %>
           </span>
           <span class="consent-summary">
-            <% if (p.people.length === 0) { %>
+            <%# "No identifiable people" only when the worker chose it; otherwise say what is really known (ENT-04). %>
+            <% if (p.state.kind === 'no_people') { %>
               <span class="muted">No identifiable people</span>
+            <% } else if (p.state.kind === 'none_recorded') { %>
+              <span class="muted">No people recorded</span>
+            <% } else if (p.state.kind === 'unmarked') { %>
+              <% if (p.state.ok) { %><span class="muted">Nobody marked in this photo</span>
+              <% } else { %><span class="bad"><%- icon('x', { size: 16 }) %></span> Nobody marked; <%= p.state.blockers.length %> on the entry without consent<% } %>
             <% } else if (p.withoutConsent === 0) { %>
               <span class="ok"><%- icon('check', { size: 16 }) %></span> <%= p.people.length %> <%= p.people.length === 1 ? 'person' : 'people' %>, consent given
             <% } else { %>
-              <span class="bad"><%- icon('x', { size: 16 }) %></span> <%= p.withoutConsent %> of <%= p.people.length %> without consent
+              <span class="bad"><%- icon('x', { size: 16 }) %></span> <%= fmtNumber(p.withoutConsent) %> of <%= fmtNumber(p.people.length) %> without consent
             <% } %>
           </span>
           <span class="consent-see">See who is in this photo</span>

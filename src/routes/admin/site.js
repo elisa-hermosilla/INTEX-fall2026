@@ -12,11 +12,16 @@
 // publishing or restoring always applies to the whole record. The versioning
 // itself lives in src/services/content.js.
 
+const crypto = require('node:crypto');
 const express = require('express');
 const knex = require('../../db/knex');
 const content = require('../../services/content');
 const markdown = require('../../services/markdown');
+const siteContact = require('../../services/site-contact');
+const stale = require('../../services/stale');
+const validation = require('../../validation');
 const form = require('../../admin/content-form');
+const { fmtDate, errorTitle } = require('../../view-helpers');
 const { requirePermission } = require('../../middleware/auth');
 
 const router = express.Router();
@@ -42,9 +47,9 @@ const BLOCKS = {
   pillar_photo: { label: 'Focus area photo', type: 'photo' },
   contact_name: { label: 'Name shown', type: 'text', max: 100, hint: 'A person or "SR&C Office".' },
   contact_role: { label: 'Line under the name', type: 'text', max: 200 },
-  contact_email: { label: 'Email', type: 'text', max: 254 },
-  contact_phone_1: { label: 'Phone', type: 'text', max: 40 },
-  contact_phone_2: { label: 'Second phone', type: 'text', max: 40 },
+  contact_email: { label: 'Email', type: 'text', max: 254, format: 'email', hint: 'Shown on the Contact page, in the footer and in emails. Leave empty to use the built-in address.' },
+  contact_phone_1: { label: 'Phone', type: 'text', max: 40, format: 'phone', hint: 'For example +677 715 0132.' },
+  contact_phone_2: { label: 'Second phone', type: 'text', max: 40, format: 'phone' },
   contact_address: { label: 'Postal address', type: 'text', max: 200 },
   body: { label: 'Page text', type: 'markdown', max: 60000 },
 };
@@ -212,9 +217,10 @@ async function overview() {
 
 // ---------------------------------------------------------------- shared loading
 async function loadRecord(req) {
-  const kind = KINDS[req.params.kind];
-  const id = Number(req.params.id);
-  if (!kind || !Number.isInteger(id)) return null;
+  // Own properties only: "__proto__" and "constructor" are not kinds (ERR-04).
+  const kind = Object.hasOwn(KINDS, req.params.kind) ? KINDS[req.params.kind] : null;
+  const id = validation.toId(req.params.id);
+  if (!kind || !id) return null;
   const record = await kind.load(id);
   return record ? { kind, kindName: req.params.kind, record, base: `/admin/site/${req.params.kind}/${id}` } : null;
 }
@@ -234,12 +240,58 @@ async function loadSection(req) {
 // What a preview needs for one section: its layout name and the values.
 const previewPart = (record, section, data) => ({ view: section.view, label: section.label, fields: section.fields, record, data });
 
+// ---------------------------------------------------------------- versions and pending changes
+// The version token of one SECTION: a short fingerprint of its saved values.
+// A form carries the token it was opened with. If someone else saved this
+// section since, the token no longer matches and the save is stopped (see
+// src/services/stale.js). Saving a different section of the same page does
+// not change this token, so two people editing different sections never
+// collide (the draft is one per page, but a conflict is only a clash on the
+// same fields).
+const valuesOf = (data, names) => Object.fromEntries(names.map((n) => [n, data[n]]));
+const sectionToken = (data, names) => crypto.createHash('sha1').update(content.stable(valuesOf(data, names))).digest('hex').slice(0, 16);
+
+// How a value is shown beside another person's in the "someone else changed
+// this" table.
+function showValue(value) {
+  if (content.isPhoto(value)) return value.photo_id ? `Photo: ${value.alt || 'no description'}` : 'No photo';
+  if (Array.isArray(value)) return value.join('; ');
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  return value;
+}
+
+// The sections of a record that have unpublished changes, with who changed
+// them and when (SITE-04): [{ key, label, text, people, at }], where text reads
+// "Our history (edited by Mele, Dec 1)". The person looking is "you".
+async function pendingSections(ctx, req, data) {
+  const { draft, fields } = await content.draftChanges(ctx.kind.type, ctx.record.id);
+  if (!draft) return { draft: null, sections: [], token: '' };
+  const sections = ctx.kind.sections(ctx.record, data);
+  const claimed = new Set();
+  const out = [];
+  const describe = (key, label, mine) => {
+    const people = [...new Set(mine.map((f) => (f.by === req.user.id ? 'you' : f.byName)))];
+    const at = new Date(Math.max(...mine.map((f) => f.at.getTime())));
+    out.push({ key, label, people, at, text: `${label} (edited by ${people.join(' and ')}, ${fmtDate(at, { year: false })})` });
+  };
+  for (const section of sections) {
+    const mine = fields.filter((f) => section.fields.includes(f.name));
+    mine.forEach((f) => claimed.add(f.name));
+    if (mine.length) describe(section.key, section.label, mine);
+  }
+  const rest = fields.filter((f) => !claimed.has(f.name));
+  if (rest.length) describe('other', 'Other text', rest);
+  return { draft, sections: out, token: `${draft.id}-${draft.edit_no}` };
+}
+
 // Renders the editor. "values" and "errors" are passed when a save failed,
-// so the editor shows what was typed next to each problem.
-async function renderEditor(req, res, ctx, { values = null, errors = {}, status = 200 } = {}) {
+// so the editor shows what was typed next to each problem. "conflict" carries
+// the stale-form warning (someone else saved this section first).
+async function renderEditor(req, res, ctx, { values = null, errors = {}, status = 200, conflict = null, droppedUploads = [] } = {}) {
   const { record, state, section, defs, base } = ctx;
+  const pending = await pendingSections(ctx, req, state.data);
   res.status(status).render('admin/site/edit', {
-    title: `${section.label} - Site Management`,
+    title: errorTitle(`${section.label} - Site Management`, errors),
     section: 'site',
     styles: ['/css/admin-site.css'],
     scripts: ['/js/admin-site.js'],
@@ -251,12 +303,20 @@ async function renderEditor(req, res, ctx, { values = null, errors = {}, status 
     data: values || state.data,
     errors,
     draft: state.draft,
+    pending: pending.sections,
+    // Always the CURRENT version, also when re-showing a form after a
+    // conflict: the person has now seen what changed, so saving again is allowed.
+    versionRow: { version: sectionToken(state.data, section.fields) },
+    stale: conflict ? conflict.rows : null,
+    who: conflict ? conflict.who : null,
+    when: conflict ? conflict.when : null,
+    droppedUploads,
     photos: await form.photoOptions(),
     md: markdown.render,
+    forEditor: markdown.forEditor,
     canEdit: req.user.can.can_publish,
   });
 }
-
 // ---------------------------------------------------------------- routes
 router.get('/site', async (req, res) => {
   res.render('admin/site/index', {
@@ -289,6 +349,7 @@ router.get('/site/:kind/:id/history', async (req, res, next) => {
     record: ctx.record,
     base: ctx.base,
     draft: state.draft,
+    pending: (await pendingSections(ctx, req, state.data)).sections,
     history,
     canEdit: req.user.can.can_publish,
   });
@@ -299,8 +360,8 @@ router.get('/site/:kind/:id/history', async (req, res, next) => {
 // record is what the preview shows.
 router.get('/site/:kind/:id/version/:versionId/preview', async (req, res, next) => {
   const ctx = await loadRecord(req);
-  const versionId = Number(req.params.versionId);
-  if (!ctx || !Number.isInteger(versionId)) return next();
+  const versionId = validation.toId(req.params.versionId);
+  if (!ctx || !versionId) return next();
   const version = await knex('content_version').where({ id: versionId, content_type: ctx.kind.type, record_id: ctx.record.id }).first();
   if (!version) return next();
   const live = await content.getLive(ctx.kind.type, ctx.record.id);
@@ -358,26 +419,47 @@ router.post('/site/:kind/:id/:section/preview', canPublish, form.uploads, async 
 });
 
 // Save Draft and Publish are two buttons on one form. Publish saves what is
-// on the screen as the draft first, then publishes it, so nothing typed is lost.
+// on the screen as the draft first, then sends the person to a confirm step
+// that lists everything the publish will make live (SITE-04).
 async function save(req, res, next, { thenPublish }) {
   const ctx = await loadSection(req);
   if (!ctx) return next();
   const { kind, record, state, section, defs, base } = ctx;
-  const { data: fields, errors } = await form.readFields(defs, req, state.data);
-  // The section's fields are laid over the rest of the record, because the
-  // draft (and each version) is a snapshot of the whole record.
-  const data = { ...state.data, ...fields };
-  if (Object.keys(errors).length) return renderEditor(req, res, ctx, { values: data, errors, status: 400 });
 
-  const changed = JSON.stringify(data) !== JSON.stringify(state.data);
-  if (changed) await content.saveDraft(kind.type, record.id, data, req);
+  // Stale form (Phase 5): the section was saved by someone else after this
+  // form was opened. Nothing is written; the person sees the differences.
+  if (stale.isStale({ version: sectionToken(state.data, section.fields) }, req.body._version)) {
+    req.files = [];
+    const { data: theirs } = await form.readFields(defs.map((d) => ({ ...d, allowUpload: false })), req, state.data);
+    const changes = await content.draftChanges(kind.type, record.id);
+    const latest = changes.fields.filter((f) => section.fields.includes(f.name)).sort((a, b) => b.at - a.at)[0];
+    const rows = stale.compare(valuesOf(state.data, section.fields), theirs, defs.map((d) => ({ name: d.name, label: d.label, format: showValue })));
+    return renderEditor(req, res, ctx, { values: { ...state.data, ...theirs }, status: 409, conflict: { rows, who: latest ? latest.byName : null, when: latest ? latest.at : null } });
+  }
+
+  const { data: fields, errors, droppedUploads } = await form.readFields(defs, req, state.data);
+  if (Object.keys(errors).length) return renderEditor(req, res, ctx, { values: { ...state.data, ...fields }, errors, status: 400, droppedUploads });
+
+  // Only this section's fields are laid over the draft, inside the save's own
+  // lock, so another person's save of a different section is never undone.
+  const changed = await content.saveDraft(kind.type, record.id, fields, req, { overlay: true });
   if (!thenPublish) {
     req.flash('success', changed ? 'Draft saved. The public site has not changed yet.' : 'No changes to save.');
     return res.redirect(`${base}/${section.key}`);
   }
-  const published = await content.publish(kind.type, record.id, req);
-  req.flash('success', published ? `Published. ${record.name} is now live on the public site.` : 'Nothing to publish: there are no changes since the last published version.');
-  return res.redirect(`${base}/${section.key}`);
+  // The confirm step exists to show what ELSE the publish would make live
+  // (SITE-04). When the only unpublished changes are this person's own, in
+  // the section they are looking at, there is nothing else to show, so the
+  // publish happens now and the common case stays within three clicks.
+  const pending = await pendingSections(ctx, req, { ...state.data, ...fields });
+  const onlyMine = pending.sections.every((s) => s.key === section.key && s.people.length === 1 && s.people[0] === 'you');
+  if (pending.draft && onlyMine) {
+    const published = await content.publish(kind.type, record.id, req);
+    siteContact.clear(); // the footer reads contact details from a short cache (SITE-06)
+    req.flash('success', published ? `Published. ${record.name} is now live on the public site.` : 'There was no draft to publish.');
+    return res.redirect(`${base}/${section.key}`);
+  }
+  return res.redirect(`${base}/publish?from=${encodeURIComponent(section.key)}`);
 }
 
 router.post('/site/:kind/:id/:section/draft', canPublish, form.uploads, (req, res, next) => save(req, res, next, { thenPublish: false }));
@@ -386,8 +468,8 @@ router.post('/site/:kind/:id/:section/publish', canPublish, form.uploads, (req, 
 // After discarding or restoring, go back to where the request came from when
 // that is one of this record's own screens; otherwise to its history.
 function backTo(req, base) {
-  const from = String(req.body.back || '');
-  return from.startsWith(`${base}/`) ? from : `${base}/history`;
+  const from = typeof req.body.back === 'string' ? req.body.back : '';
+  return from.startsWith(`${base}/`) && !from.includes('..') ? from : `${base}/history`;
 }
 
 router.post('/site/:kind/:id/discard', canPublish, async (req, res, next) => {
@@ -398,23 +480,71 @@ router.post('/site/:kind/:id/discard', canPublish, async (req, res, next) => {
   return res.redirect(backTo(req, ctx.base));
 });
 
-// Publishes the record's draft exactly as it is saved. Used from the history
-// page after a restore, where there is no form to read.
+// The confirm step before publishing (SITE-04). There is one draft per page,
+// so publishing publishes every section with unpublished changes, including
+// another person's unfinished work on a different section. This page says so
+// first: "Publishing will also publish: Our history (edited by Mele, Dec 1)".
+// It is an ordinary page and form, so it works without JavaScript.
+router.get('/site/:kind/:id/publish', canPublish, async (req, res, next) => {
+  const ctx = await loadRecord(req);
+  if (!ctx) return next();
+  const state = await content.current(ctx.kind.type, ctx.record.id);
+  const pending = await pendingSections(ctx, req, state.data);
+  const sections = ctx.kind.sections(ctx.record, state.data);
+  const from = sections.some((s) => s.key === req.query.from) ? req.query.from : null;
+  return res.render('admin/site/publish', {
+    title: `Publish ${ctx.record.name}`,
+    section: 'site',
+    styles: ['/css/admin-site.css'],
+    record: ctx.record,
+    base: ctx.base,
+    from,
+    backHref: from ? `${ctx.base}/${from}` : `${ctx.base}/history`,
+    own: pending.sections.filter((s) => s.key === from),
+    others: pending.sections.filter((s) => s.key !== from),
+    token: pending.token,
+  });
+});
+
+// Publishes the record's draft as it is saved, once the confirm step has been
+// answered (confirm=1). Without it the person is sent to the confirm step.
 router.post('/site/:kind/:id/publish-draft', canPublish, async (req, res, next) => {
   const ctx = await loadRecord(req);
   if (!ctx) return next();
+  const back = backTo(req, ctx.base);
+  const from = back.startsWith(`${ctx.base}/`) && !back.endsWith('/history') ? back.slice(ctx.base.length + 1).split('/')[0] : '';
+  const confirmUrl = `${ctx.base}/publish${from ? `?from=${encodeURIComponent(from)}` : ''}`;
+  if (req.body.confirm !== '1') return res.redirect(confirmUrl);
+  // If the draft was saved again after the person looked at the list, the list
+  // is out of date: show it again instead of publishing something unseen.
+  const current = await content.getDraft(ctx.kind.type, ctx.record.id);
+  if (current && typeof req.body._version === 'string' && req.body._version !== `${current.id}-${current.edit_no}`) {
+    req.flash('error', 'The draft changed while you were reading this page. Check the list again before publishing.');
+    return res.redirect(confirmUrl);
+  }
   const published = await content.publish(ctx.kind.type, ctx.record.id, req);
+  // The footer and emails read the contact details from a short-lived cache:
+  // clear it so a published change shows at once (SITE-06).
+  siteContact.clear();
   req.flash('success', published ? `Published. ${ctx.record.name} is now live on the public site.` : 'There was no draft to publish.');
-  return res.redirect(backTo(req, ctx.base));
+  return res.redirect(back);
 });
 
 router.post('/site/:kind/:id/restore/:versionId', canPublish, async (req, res, next) => {
   const ctx = await loadRecord(req);
-  const versionId = Number(req.params.versionId);
-  if (!ctx || !Number.isInteger(versionId)) return next();
+  const versionId = validation.toId(req.params.versionId);
+  if (!ctx || !versionId) return next();
   const done = await content.restore(ctx.kind.type, ctx.record.id, versionId, req);
   req.flash(done ? 'success' : 'error', done ? `That version of ${ctx.record.name} is now the draft. Preview it, then publish to make it live.` : 'That version could not be found.');
   return res.redirect(`${ctx.base}/history`);
 });
+
+// The names of every field that holds Markdown, from the definitions above.
+// Used by a test that checks each one is rendered as Markdown on the public site (SITE-01).
+router.markdownFieldNames = () => {
+  const names = new Set(Object.entries(BLOCKS).filter(([, d]) => d.type === 'markdown').map(([k]) => k));
+  for (const defs of [KINDS.pillar.defs(), KINDS.project.defs({ isBusiness: false }), KINDS.board.defs()]) defs.filter((d) => d.type === 'markdown').forEach((d) => names.add(d.name));
+  return [...names];
+};
 
 module.exports = router;

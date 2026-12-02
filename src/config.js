@@ -8,8 +8,11 @@ require('dotenv').config({ quiet: true });
 
 const path = require('node:path');
 
-const nodeEnv = process.env.NODE_ENV || 'development';
-const isProduction = nodeEnv === 'production';
+// Every setting is checked here, at startup. A misspelled value stops the
+// app with a clear message instead of quietly meaning something else (v0.4:
+// "NODE_ENV=prod" used to start in development mode, with error pages that
+// print SQL and cookies that are not marked secure).
+const DEV_SECRET = 'dev-only-secret-change-me';
 
 function required(name) {
   const value = process.env[name];
@@ -29,11 +32,49 @@ function oneOf(name, allowed, fallback) {
   return value;
 }
 
-const port = Number(process.env.PORT) || 3000;
+/** A whole number setting, or the fallback when it is not set. */
+function integer(name, fallback, { min = 0, max = 65535 } = {}) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  if (!/^[0-9]+$/.test(raw) || Number(raw) < min || Number(raw) > max) {
+    throw new Error(`${name} must be a whole number from ${min} to ${max} (got "${raw}")`);
+  }
+  return Number(raw);
+}
+
+/** A true/false setting in any letter case, or the fallback when it is not set. */
+function bool(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  if (/^true$/i.test(raw)) return true;
+  if (/^false$/i.test(raw)) return false;
+  throw new Error(`${name} must be true or false (got "${raw}")`);
+}
+
+const nodeEnv = oneOf('NODE_ENV', ['development', 'test', 'production'], 'development');
+const isProduction = nodeEnv === 'production';
+
+const port = integer('PORT', 3000, { min: 1 });
 
 // A fixed development secret keeps local sessions alive across restarts.
-// Production must set its own.
-const sessionSecret = isProduction ? required('SESSION_SECRET') : process.env.SESSION_SECRET || 'dev-only-secret-change-me';
+// Production must set its own, long enough to be unguessable: it signs
+// session cookies, form tokens and unsubscribe links.
+const sessionSecret = isProduction ? required('SESSION_SECRET') : process.env.SESSION_SECRET || DEV_SECRET;
+if (isProduction && (sessionSecret === DEV_SECRET || sessionSecret.length < 32)) {
+  throw new Error('SESSION_SECRET must be a random string of at least 32 characters in production. Make one with: node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'hex\'))"');
+}
+
+// The time zone dates and times are shown in (admin site, emails, CSV).
+// SR&C's office staff work in US Mountain time.
+const displayTimeZone = process.env.DISPLAY_TIMEZONE || 'America/Denver';
+try {
+  new Intl.DateTimeFormat('en-US', { timeZone: displayTimeZone });
+} catch {
+  throw new Error(`DISPLAY_TIMEZONE must be a time zone name such as America/Denver or Pacific/Guadalcanal (got "${displayTimeZone}")`);
+}
+
+const storageMode = oneOf('STORAGE_MODE', ['disk', 's3'], 'disk');
+if (storageMode === 's3' && !process.env.S3_BUCKET) throw new Error('STORAGE_MODE=s3 needs S3_BUCKET (the bucket name).');
 
 // EMAIL_FROM is a bare address since v0.3. Older .env files hold the
 // "Name <address>" form, so that is still understood: the address is taken
@@ -50,20 +91,27 @@ module.exports = {
   nodeEnv,
   isProduction,
   port,
+  displayTimeZone,
+  // How many proxies sit between visitors and this app. The app believes the
+  // X-Forwarded-For and X-Forwarded-Proto headers of exactly that many hops.
+  // 0 = none (a laptop): the headers are ignored, so nobody can fake their
+  // address to get around the rate limits. 1 = one load balancer (Elastic
+  // Beanstalk). Raise it only if another proxy or CDN is put in front.
+  trustProxy: integer('TRUST_PROXY', isProduction ? 1 : 0, { max: 10 }),
   // Used to build links in emails (invites, unsubscribe, progress reports).
   appBaseUrl: (process.env.APP_BASE_URL || `http://localhost:${port}`).replace(/\/$/, ''),
   sessionSecret,
   db: {
     url: required('DATABASE_URL'),
     // TLS is on unless explicitly turned off (only a local Postgres needs that).
-    ssl: process.env.DATABASE_SSL !== 'false',
+    ssl: bool('DATABASE_SSL', true),
     caPath: process.env.DATABASE_CA_PATH || null,
     // Connections this app process may open. Keep it small on the Supabase
     // session pooler, which allows only a few connections in total.
-    poolMax: Number(process.env.DB_POOL_MAX) || 10,
+    poolMax: integer('DB_POOL_MAX', 10, { min: 1, max: 100 }),
   },
   storage: {
-    mode: oneOf('STORAGE_MODE', ['disk', 's3'], 'disk'),
+    mode: storageMode,
     diskDir: path.resolve(process.env.STORAGE_DIR || './storage'),
     s3Bucket: process.env.S3_BUCKET || null,
   },

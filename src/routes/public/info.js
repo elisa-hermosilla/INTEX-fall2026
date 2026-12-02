@@ -16,6 +16,8 @@ const express = require('express');
 const q = require('../../db/queries/public');
 const charts = require('../../services/charts');
 const exchangeRate = require('../../services/exchange-rate');
+const markdown = require('../../services/markdown');
+const v = require('../../validation');
 
 const router = express.Router();
 
@@ -23,6 +25,9 @@ const router = express.Router();
 // more". Kept on an object so the acceptance script can make it tiny (the
 // demo data has only a few stories) without changing any code.
 const settings = { storiesPageSize: 12 };
+
+// A visitor's pillar filter (a code such as "education"), or null.
+const pillarCode = (value) => (typeof value === 'string' && /^[a-z_]{1,30}$/.test(value) ? value : null);
 router.settings = settings;
 
 const { fmtNumber, fmtDate } = require('../../view-helpers');
@@ -52,11 +57,13 @@ function mapPoint(p) {
 
 // ---------------------------------------------------------------- Impact & Results
 router.get('/impact', async (req, res) => {
-  const [page, pillars, projects, key] = await Promise.all([q.pageBlocks('info'), q.pillars(), q.projects(), q.keyResults()]);
+  // The pins come from report.v_map_points (LOAD-02): one pass over the
+  // approved entries, not a set of subqueries for every project.
+  const [page, pillars, projects, key] = await Promise.all([q.pageBlocks('info'), q.pillars(), q.mapPoints(), q.keyResults()]);
   // ?project=<id> comes from the map-pin buttons on project and business
   // cards: the map opens with that pin selected. It wins over a pillar filter,
   // which could otherwise hide the very pin that was asked for.
-  const wanted = /^\d{1,9}$/.test(String(req.query.project || '')) ? Number(req.query.project) : null;
+  const wanted = v.toId(req.query.project);
   const selected = wanted && projects.some((p) => p.id === wanted) ? wanted : null;
   const mapPillar = selected ? null : pillars.find((p) => p.code === req.query.pillar) || null;
 
@@ -71,11 +78,19 @@ router.get('/impact', async (req, res) => {
 
   const shown = mapPillar ? projects.filter((p) => p.pillar_code === mapPillar.code) : projects;
   const points = shown.filter((p) => p.latitude !== null && p.longitude !== null).map(mapPoint);
+  // For the chosen pillar only when the map is filtered, so the line matches the pins shown.
+  const completedPeople = await q.completedProjectsPeopleServed({ pillarCode: mapPillar ? mapPillar.code : null });
   res.render('public/impact', {
     title: 'Impact & Results',
-    description: page.intro.text,
+    description: markdown.excerpt(page.intro.text, 160),
     page, pillars, mapPillar, chartHtml, selected,
     pointCount: points.length,
+    // The no-JavaScript page lists the same places, in words.
+    placeList: points.map((p) => ({ name: p.name, kind: p.kind, place: p.place, numbers: p.numbers })),
+    // "Includes N people served by completed projects": those projects are history
+    // and stay in the totals, but have no pin, so this reconciles the pins with the headline.
+    completedPeople,
+    projectsLink: mapPillar ? `/projects?pillar=${mapPillar.code}` : '/projects',
     // Put in the page as a JSON data block (not a script that runs). "<" is
     // written as \u003c so no project name can close the block early.
     mapData: JSON.stringify(points).replace(/</g, '\\u003c'),
@@ -87,20 +102,42 @@ router.get('/impact', async (req, res) => {
 // "Load more" link works as an ordinary link without JavaScript (the visitor
 // keeps the stories they had). With JavaScript, load-more.js fetches that same
 // address when the link scrolls into view and adds only the new cards.
+//
+// v0.4 (LOAD-04): there is no cap on the number of pages (it used to stop at
+// page 50, hiding every story after the 600th, and "Load more" then reloaded
+// the same page for ever). Whatever page number is asked for is clamped to the
+// last real page, and the "Load more" link exists only when a story follows
+// the ones shown, so it can never loop.
+//   - Without JavaScript the page shows pages 1 to N, and the link carries an
+//     anchor to the first new story, so the page does not jump back to the top.
+//   - load-more.js asks for the same address with the header
+//     "X-Requested-With: fetch" and gets ONLY page N, so a long list does not
+//     cost more with every click.
 router.get('/stories', async (req, res) => {
-  const search = String(req.query.q || '').trim().slice(0, 100);
+  const searchField = v.text(req.query.q, { max: 100 });
+  const search = searchField.error ? String(req.query.q || '').trim().slice(0, 100) : searchField.value;
   const size = settings.storiesPageSize;
-  const pageNo = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 50);
-  // One extra row tells us whether there is anything after this page.
-  const [page, rows] = await Promise.all([q.pageBlocks('stories'), q.stories({ q: search, limit: pageNo * size + 1 })]);
-  const hasMore = rows.length > pageNo * size;
+  const wanted = v.toId(req.query.page) || 1;
+  const onlyThisPage = req.get('x-requested-with') === 'fetch';
+  const total = await q.storyCount({ q: search });
+  // A page number past the end shows the last page instead of an empty list.
+  const lastPage = Math.max(1, Math.ceil(total / size));
+  const pageNo = Math.min(wanted, lastPage);
+  // One extra row (the first story after this page) gives the anchor for "Load more".
+  const rows = await (onlyThisPage ? q.stories({ q: search, limit: size + 1, offset: (pageNo - 1) * size }) : q.stories({ q: search, limit: pageNo * size + 1 }));
+  const page = await q.pageBlocks('stories');
+  const shownUpTo = onlyThisPage ? size : pageNo * size;
+  const hasMore = rows.length > shownUpTo;
   const params = new URLSearchParams();
   if (search) params.set('q', search);
   params.set('page', String(pageNo + 1));
+  const shown = rows.slice(0, shownUpTo);
   res.render('public/stories', {
-    title: 'Stories', description: page.intro.text, page, search,
-    stories: rows.slice(0, pageNo * size),
-    moreUrl: hasMore ? `/stories?${params}` : null,
+    title: 'Stories', description: markdown.excerpt(page.intro.text, 160), page, search,
+    stories: shown,
+    // The first story that will be new after "Load more": the row we fetched as a look-ahead.
+    firstNewId: hasMore ? rows[shownUpTo].id : null,
+    moreUrl: hasMore ? `/stories?${params}#story-${rows[shownUpTo].id}` : null,
   });
 });
 
@@ -110,16 +147,28 @@ router.get('/stories', async (req, res) => {
 // they work without JavaScript, can be bookmarked, and the Back button works.
 router.get('/projects', async (req, res) => {
   const tab = req.query.tab === 'businesses' ? 'businesses' : 'projects';
-  const [page, all, businesses, rate] = await Promise.all([
-    q.pageBlocks('business-profiles'), q.projects(), q.businesses(), exchangeRate.sbdToUsd(),
-  ]);
+  const pillar = pillarCode(req.query.pillar);
+  const [page, all, businesses] = await Promise.all([q.pageBlocks('business-profiles'), q.projects(), q.businesses()]);
+  // The exchange rate is asked for only when this page shows a dollar amount
+  // (PUB-05): the Businesses tab, when a business has reported revenue. The
+  // Projects tab shows none, so it never waits for the rate service.
+  const showsDollars = tab === 'businesses' && businesses.some((b) => b.monthly_revenue !== null);
+  const rate = showsDollars ? await exchangeRate.sbdToUsd() : null;
+  const byPillar = (list) => (pillar ? list.filter((p) => p.pillar_code === pillar) : list);
+  const projectList = byPillar(all.filter((p) => p.type !== 'business'));
+  // A business row has no pillar code of its own in businesses(); match it through the project list.
+  const pillarOfBusiness = new Map(all.map((p) => [p.id, p.pillar_code]));
+  const businessList = (pillar ? businesses.filter((b) => pillarOfBusiness.get(b.id) === pillar) : businesses).map((b) => ({ ...b, revenueUsd: exchangeRate.toUsd(b.monthly_revenue, rate) }));
   res.render('public/projects', {
     title: tab === 'businesses' ? 'Businesses' : 'Projects',
-    description: 'The projects Solomon Rise & Care Association runs and the small businesses it has started in the Solomon Islands.',
-    page, rate, tab,
+    // Each tab has its own description (PUB-06).
+    description: tab === 'businesses'
+      ? 'The small businesses Solomon Rise & Care Association has started in the Solomon Islands, how many people each one employs and what it earns.'
+      : 'The community projects Solomon Rise & Care Association runs in the Solomon Islands, with the people served and the visits made.',
+    page, rate, tab, pillar,
     // Businesses are also rows in the project table; they get their own tab.
-    projects: all.filter((p) => p.type !== 'business'),
-    businesses: businesses.map((b) => ({ ...b, revenueUsd: exchangeRate.toUsd(b.monthly_revenue, rate) })),
+    projects: projectList,
+    businesses: businessList,
   });
 });
 
@@ -127,7 +176,7 @@ router.get('/projects', async (req, res) => {
 // The files themselves are served by /documents/:id/file (routes/media.js).
 router.get('/documents', async (req, res) => {
   const [page, documents] = await Promise.all([q.pageBlocks('documents'), q.documents()]);
-  res.render('public/documents', { title: 'Documents', description: page.intro.text, page, documents });
+  res.render('public/documents', { title: 'Documents', description: markdown.excerpt(page.intro.text, 160), page, documents });
 });
 
 // ---------------------------------------------------------------- University Projects
@@ -136,7 +185,7 @@ router.get('/documents', async (req, res) => {
 // in routes/public/university.js.
 router.get('/university-projects', async (req, res) => {
   const [page, problems, rubric] = await Promise.all([q.pageBlocks('university-projects'), q.openProblems(), q.rubricCriteria()]);
-  res.render('public/university-projects', { title: 'University Projects', description: page.intro.text, page, problems, rubric });
+  res.render('public/university-projects', { title: 'University Projects', description: markdown.excerpt(page.intro.text, 160), page, problems, rubric });
 });
 
 // ---------------------------------------------------------------- old addresses

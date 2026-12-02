@@ -3,14 +3,12 @@
   Locals: application, milestones, next (milestone a report can be sent for),
   values, errors, sent, token.
 %>
-<%- include('../../partials/head', { title: title, noindex: true, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
+<%- include('../../partials/head', { title: errorTitle(title, errors), noindex: true, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
 <%- include('../../partials/public-header', { active: 'info' }) %>
 <%
   const errorKeys = Object.keys(errors);
-  const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : '';
   const canSend = next && !next.hasWaitingReport && !next.hasAcceptedReport;
-  // Multipart forms cannot carry the CSRF field in the body before it is parsed, so it goes in the address.
-  const action = `/university-projects/report/${token}${csrfToken ? `?_csrf=${csrfToken}` : ''}`;
+  const action = `/university-projects/report/${token}`;
 %>
 <main id="main" class="container section">
   <p class="eyebrow">Private page for team <%= application.team_name %></p>
@@ -47,34 +45,30 @@
   </div>
 
   <% if (canSend) { %>
-    <form class="card form-card section-form" method="post" action="<%= action %>" enctype="multipart/form-data" novalidate>
+    <form class="card form-card section-form" method="post" action="<%= action %>" enctype="multipart/form-data" novalidate data-once>
+      <%- onceField() %>
       <h2>Send a report for &ldquo;<%= next.title %>&rdquo;</h2>
-      <% if (errorKeys.length) { %>
-        <div class="error-summary" role="alert">
-          <h2>Please fix <%= errorKeys.length === 1 ? 'this problem' : 'these problems' %></h2>
-          <ul><% errorKeys.forEach(function (k) { %><li><a href="#<%= k %>"><%= errors[k] %></a></li><% }) %></ul>
-        </div>
-      <% } %>
+      <%- include('../../partials/form-errors', { errors: errors }) %>
       <div class="hp-field" aria-hidden="true">
         <label for="website">Leave this field empty</label>
         <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
       </div>
       <div class="field <%= errors.summary ? 'has-error' : '' %>">
         <label for="summary">What did the team complete? <span class="req">(required)</span></label>
-        <textarea id="summary" name="summary" rows="7" maxlength="8000" required aria-describedby="summary-hint<%= errors.summary ? ' summary-error' : '' %>"><%= values.summary %></textarea>
+        <textarea id="summary" name="summary" rows="7" maxlength="8000" required <%- fieldAria(errors, 'summary', { hint: true }) %>><%= values.summary %></textarea>
         <span class="hint" id="summary-hint">What is done, what you tested with SR&amp;C staff, and anything blocking the next milestone.</span>
-        <%- err('summary') %>
+        <%- fieldError(errors, 'summary') %>
       </div>
       <div class="field <%= errors.file ? 'has-error' : '' %>">
         <label for="file">Attach a PDF <span class="opt">(optional, up to 5 MB)</span></label>
-        <input id="file" name="file" type="file" accept="application/pdf,.pdf" <%- errors.file ? 'aria-describedby="file-error"' : '' %>>
-        <%- err('file') %>
+        <input id="file" name="file" type="file" accept="application/pdf,.pdf" <%- fieldAria(errors, 'file') %>>
+        <%- fieldError(errors, 'file') %>
       </div>
       <div class="field <%= errors.consent ? 'has-error' : '' %>">
-        <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" required <%- errors.consent ? 'aria-describedby="consent-error"' : '' %>> <span>Our team agrees to share this report with SR&amp;C, and it contains no personal information about community members. <span class="req">(required)</span></span></label>
-        <%- err('consent') %>
+        <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" required <%- fieldAria(errors, 'consent') %>> <span>Our team agrees to share this report with SR&amp;C, and it contains no personal information about community members. <span class="req">(required)</span></span></label>
+        <%- fieldError(errors, 'consent') %>
       </div>
-      <button class="button" type="submit">Send progress report</button>
+      <button class="button" type="submit">Send Progress Report</button>
     </form>
   <% } else if (next && next.hasWaitingReport) { %>
     <div class="alert alert-info" role="status">Your report for &ldquo;<%= next.title %>&rdquo; is waiting for review. You can send the next one after its funds are released.</div>

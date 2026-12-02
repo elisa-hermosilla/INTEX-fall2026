@@ -34,7 +34,7 @@
       </dl>
       <form method="post" action="/admin/email-templates/<%= current.name %>/send">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <button class="button" type="submit"><%- icon('send') %> Send test email to me</button>
+        <button class="button" type="submit"><%- icon('send') %> Send Test Email to Me</button>
         <p class="hint">Sends this template, with the sample data, to <%= user.email %>.</p>
       </form>
     </section>

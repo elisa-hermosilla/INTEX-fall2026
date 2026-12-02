@@ -1,0 +1,34 @@
+<%#
+  The two choices of "Export CSV" (v0.4, CRM-10). Opened in a pop-up from the
+  Inquiries and Contacts pages (data-modal); a browser without JavaScript
+  gets this page, where each choice is an ordinary link to the file.
+  Locals: viewCount, allCount (rows in each file, from the query that writes
+  the file), viewHref, allHref, back (the list the button was on), from.
+%>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<%
+  const contacts = (n) => `${fmtNumber(n)} ${n === 1 ? 'contact' : 'contacts'}`;
+%>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
+<div class="page-head">
+  <div>
+    <h1>Export CSV</h1>
+    <p>Choose what to export. Both files have the same columns, and each export is recorded in the audit log.</p>
+  </div>
+</div>
+<div data-modal-form data-modal-title="Export CSV">
+  <ul class="export-choices">
+    <li>
+      <a class="button" href="<%= viewHref %>" data-close-after>Export This View (<%= contacts(viewCount) %>)</a>
+      <p class="hint">Exactly what is on the <%= from === 'contacts' ? 'contact list' : 'inbox' %> now: the tab, search and filters you chose.</p>
+    </li>
+    <li>
+      <a class="button button-outline" href="<%= allHref %>" data-close-after>Export All Contacts (<%= contacts(allCount) %>)</a>
+      <p class="hint">Every contact, ignoring the tab, search and filters, including contacts staff added who sent no inquiry. Archived and erased contacts are left out.</p>
+    </li>
+  </ul>
+  <div class="button-row">
+    <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

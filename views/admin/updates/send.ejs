@@ -1,4 +1,9 @@
-<%# Confirm step before an update goes out. Locals: update, recipients. %>
+<%#
+  Confirm step before a newsletter goes out.
+  Locals: update, recipients (the first 200), recipientCount.
+  Pressing Send queues one email per subscriber and starts sending. The
+  form's one-time token means a double click starts one send (v0.4).
+%>
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
 <a class="back-link" href="/admin/updates/<%= update.id %>"><%- icon('arrow-left', { size: 16 }) %> Back to the newsletter</a>
 <div class="page-head">
@@ -9,21 +14,24 @@
 </div>
 
 <div class="card form-narrow">
-  <% if (recipients.length === 0) { %>
+  <% if (recipientCount === 0) { %>
     <div class="alert alert-warning" role="status">Nobody is opted in to updates right now, so there is no one to send this to.</div>
     <a class="button button-outline" href="/admin/updates/<%= update.id %>">Back to the update</a>
   <% } else { %>
-    <p><strong>This will email <%= recipients.length %> <%= recipients.length === 1 ? 'person' : 'people' %>.</strong> It cannot be undone. Each email has that person's own unsubscribe link.</p>
+    <p><strong>This will email <%= fmtNumber(recipientCount) %> <%= recipientCount === 1 ? 'person' : 'people' %>.</strong> It cannot be undone. Each email has that person's own unsubscribe link.</p>
+    <p class="small muted">Emails go out one after another. Anyone who unsubscribes while they are going out is left out. If sending is interrupted, this newsletter's page offers Continue sending, and nobody is emailed twice.</p>
     <details class="field">
       <summary>See who will receive it</summary>
       <ul>
         <% recipients.forEach(function (c) { %><li><%= c.first_name %> <%= c.last_name %> &middot; <span class="muted"><%= c.email %></span></li><% }) %>
       </ul>
+      <% if (recipientCount > recipients.length) { %><p class="small muted">And <%= fmtNumber(recipientCount - recipients.length) %> more. The Contacts list shows everyone who is opted in.</p><% } %>
     </details>
     <form method="post" action="/admin/updates/<%= update.id %>/send" data-once>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- onceField() %>
       <div class="button-row">
-        <button class="button" type="submit"><%- icon('send') %> Send to <%= recipients.length %> subscriber<%= recipients.length === 1 ? '' : 's' %></button>
+        <button class="button" type="submit"><%- icon('send') %> Send to <%= fmtNumber(recipientCount) %> Subscriber<%= recipientCount === 1 ? '' : 's' %></button>
         <a class="button button-outline" href="/admin/updates/<%= update.id %>">Cancel</a>
       </div>
     </form>

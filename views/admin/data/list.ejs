@@ -20,7 +20,7 @@
   </div>
   <% if (!cfg.readOnly && cfg.canCreate !== false) { %>
     <%# Add and Edit open the record's form in a pop-up (data-modal); each link's own page is the fallback. %>
-    <a class="button" href="/admin/data/<%= cfg.slug %>/new" data-modal data-modal-size="wide"><%- icon('plus') %> Add <%= cfg.singular %></a>
+    <a class="button" href="/admin/data/<%= cfg.slug %>/new" data-modal data-modal-size="wide"><%- icon('plus') %> Add <%= titleCase(cfg.singular) %></a>
   <% } %>
 </div>
 
@@ -63,7 +63,7 @@
 </div>
 
 <div class="pagination">
-  <span>Showing <%= rows.length %> of <%= total %><%= pages > 1 ? ' · page ' + page + ' of ' + pages : '' %></span>
+  <span>Showing <%= fmtNumber(rows.length) %> of <%= fmtNumber(total) %><%= pages > 1 ? ' · page ' + fmtNumber(page) + ' of ' + fmtNumber(pages) : '' %></span>
   <span class="button-row">
     <% if (page > 1) { %><a class="button button-outline button-small" href="<%= link({ page: page - 1 }) %>">Previous</a><% } %>
     <% if (page < pages) { %><a class="button button-outline button-small" href="<%= link({ page: page + 1 }) %>">Next</a><% } %>

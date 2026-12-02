@@ -9,33 +9,23 @@ const express = require('express');
 const knex = require('../../db/knex');
 const charts = require('../../services/charts');
 const entries = require('../../services/entries');
+const crm = require('../../db/queries/crm');
+const { fullName } = crm;
 
 const router = express.Router();
+// How many inquiries each widget lists; the card above says how many there are in all.
+const WIDGET_ROWS = 10;
 
 router.get('/', async (req, res) => {
-  const unanswered = () =>
-    knex('inquiry as i')
-      .join('contact as c', 'c.id', 'i.contact_id')
-      .join('inquiry_type as t', 't.id', 'i.inquiry_type_id')
-      .leftJoin('v_overdue_inquiry as o', 'o.inquiry_id', 'i.id')
-      .where('i.is_spam', false)
-      .whereNull('i.first_response_at')
-      .whereNull('c.archived_at')
-      .select('i.id', 'i.submitted_at', 'c.first_name', 'c.last_name', 't.label as type_label', 'o.business_days_waiting')
-      // Overdue first, then oldest first.
-      .orderByRaw('o.business_days_waiting desc nulls last, i.submitted_at asc');
-
-  const [open, overdue, waiting, served, quarters, assignedToMe, unassigned, requests] = await Promise.all([
-    // Open = a real inquiry whose contact is still being worked (not a partner/donor yet, not closed).
-    knex('inquiry as i').join('contact as c', 'c.id', 'i.contact_id').join('contact_status as s', 's.id', 'c.contact_status_id').where('i.is_spam', false).whereNull('c.archived_at').whereIn('s.code', ['new', 'contacted', 'in_conversation']).count('* as n').first(),
-    knex('v_overdue_inquiry').count('* as n').first(),
+  // Every inquiry number on this page comes from one query module
+  // (src/db/queries/crm.js), so a card's number is the number of rows of the
+  // list it opens (CRM-01). Each widget shows the first rows of its inbox tab.
+  const [inquiryData, waiting, served, quarters, requests] = await Promise.all([
+    crm.dashboardData(req.user, WIDGET_ROWS),
     // The same count as the Field Entries Pending tab and the sidebar badge (one shared rule).
     entries.countWaitingForReview().then((n) => ({ n })),
     knex('v_approved_entry').whereRaw("entry_date >= date_trunc('quarter', current_date)").sum('people_served as n').max('reviewed_at as as_of').first(),
     knex('v_people_served_by_quarter').orderBy('quarter_start', 'desc').limit(6),
-    unanswered().where('c.owner_user_id', req.user.id).limit(10),
-    // Unassigned inquiries are everyone's problem, so every editor and admin sees them.
-    unanswered().whereNull('c.owner_user_id').limit(10),
     knex('entry_edit_request as r').join('edit_request_status as s', 's.id', 'r.status_id').whereIn('s.code', ['pending', 'conflict']).count('* as n').first(),
   ]);
 
@@ -52,15 +42,17 @@ router.get('/', async (req, res) => {
     title: 'Dashboard',
     section: 'dashboard',
     metrics: {
-      open: Number(open.n),
-      overdue: Number(overdue.n),
+      open: inquiryData.counts.open,
+      overdue: inquiryData.counts.overdue,
       waiting: Number(waiting.n),
       served: Number(served.n || 0),
       requests: Number(requests.n),
     },
     chart,
-    assignedToMe,
-    unassigned,
+    fullName,
+    widgetRows: WIDGET_ROWS,
+    assignedToMe: inquiryData.mine,
+    unassigned: inquiryData.unassigned,
   });
 });
 

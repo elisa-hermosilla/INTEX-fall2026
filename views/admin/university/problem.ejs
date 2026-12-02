@@ -1,4 +1,4 @@
-<%# One problem with its applications. Locals: problem, applications, maxScore, descriptionHtml. %>
+<%# One problem with its applications. Locals: problem, applications (each with its own max_score: the points the criteria were worth when it was scored), descriptionHtml. %>
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
 <a class="back-link" href="/admin/university?tab=problems"><%- icon('arrow-left') %> Back</a>
 <div class="page-head">
@@ -24,7 +24,7 @@
                   <td><a href="/admin/university/applications/<%= a.id %>"><%= a.team_name %></a><br><span class="small muted"><%= a.university %><% if (a.team_size) { %> &middot; <%= a.team_size %> students<% } %> &middot; lead <%= a.first_name %> <%= a.last_name %></span></td>
                   <td class="nowrap"><%= fmtDate(a.submitted_at) %></td>
                   <td><span class="pill <%= pillClass(a.status) %>"><%= a.status_label %></span></td>
-                  <td class="num"><% if (a.average_score !== null) { %><strong><%= Number(a.average_score) %></strong> of <%= maxScore %><br><span class="small muted"><%= a.reviewers %> reviewer<%= a.reviewers === 1 ? '' : 's' %></span><% } else { %><span class="muted">Not scored</span><% } %></td>
+                  <td class="num"><% if (a.average_score !== null) { %><strong><%= Number(a.average_score) %></strong> of <%= a.max_score %><br><span class="small muted"><%= a.reviewers %> reviewer<%= a.reviewers === 1 ? '' : 's' %></span><% } else { %><span class="muted">Not scored</span><% } %></td>
                   <td><a class="button button-outline button-small" href="/admin/university/applications/<%= a.id %>">Open<span class="visually-hidden"> <%= a.team_name %></span></a></td>
                 </tr>
               <% }) %>
@@ -53,18 +53,18 @@
       <section class="card">
         <h2>Manage</h2>
         <div class="stack">
-          <a class="button button-outline" href="/admin/university/problems/<%= problem.id %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit problem</a>
+          <a class="button button-outline" href="/admin/university/problems/<%= problem.id %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit Problem</a>
           <% if (problem.archived_at) { %>
             <form method="post" action="/admin/university/problems/<%= problem.id %>/archive">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="archive" value="0">
-              <button class="button" type="submit">Restore problem</button>
+              <button class="button" type="submit">Restore Problem</button>
             </form>
           <% } else { %>
             <form method="post" action="/admin/university/problems/<%= problem.id %>/archive" data-confirm="Archive this problem? It leaves the public site and this list. Its applications and history are kept, and you can restore it.">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="archive" value="1">
-              <button class="button button-danger" type="submit"><%- icon('archive') %> Archive problem</button>
+              <button class="button button-danger" type="submit"><%- icon('archive') %> Archive Problem</button>
             </form>
           <% } %>
         </div>

@@ -1,4 +1,9 @@
-<%# Confirm withdrawing one person's consent. Locals: person, status, photoCount, storyCount, back. %>
+<%#
+  Confirm withdrawing one person's consent. This page is the confirmation:
+  nothing happens until its button is pressed, with or without JavaScript
+  (v0.4, ENT-05: the one-click button on the entry page is gone).
+  Locals: person, status, photoCount, storyCount, back, errors, values.
+%>
 <%- include('../partials/top') %>
 <a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
 <div class="page-head">
@@ -6,7 +11,7 @@
 </div>
 
 <%# data-modal-form: this part is what the pop-up shows when the page is opened from Photos & Consent (public/js/admin-modal.js). %>
-<div class="card withdraw-card" data-modal-form data-modal-title="Withdraw consent">
+<div class="card withdraw-card" data-modal-form data-modal-title="Withdraw Consent">
   <h2><%= person.full_name %></h2>
   <p>Current record: <%= status.label %><% if (person.is_child && person.guardian_name) { %> (guardian: <%= person.guardian_name %>)<% } %>.</p>
 
@@ -21,17 +26,19 @@
         <ul>
           <li><%= photoCount %> photo<%= photoCount === 1 ? '' : 's' %> showing <%= person.full_name %> will stop appearing on the public site straight away.</li>
           <li><%= storyCount %> stor<%= storyCount === 1 ? 'y' : 'ies' %> built from the same field entry will be hidden straight away.</li>
-          <li>The record is kept, with your name and the date, in the audit log. This cannot be undone here.</li>
+          <li>The record is kept, with your name and the date, in the audit log. If this turns out to be a mistake, consent can be recorded again on this screen, with a note saying how it was obtained.</li>
         </ul>
       </div>
     </div>
+    <%- include('../../partials/form-errors', { errors: errors }) %>
     <form method="post" action="/admin/stories/people/<%= person.id %>/withdraw" data-once>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="back" value="<%= back %>">
-      <div class="field">
+      <div class="field <%= errors.reason ? 'has-error' : '' %>">
         <label for="reason">Reason <span class="opt">(optional)</span></label>
-        <textarea id="reason" name="reason" rows="3" maxlength="1000" aria-describedby="reason-hint"></textarea>
+        <textarea id="reason" name="reason" rows="3" <%- fieldAria(errors, 'reason', { hint: true }) %>><%= values.reason || '' %></textarea>
         <span class="hint" id="reason-hint">For example: asked in person, or asked by a guardian. Do not record anything sensitive.</span>
+        <%- fieldError(errors, 'reason') %>
       </div>
       <div class="button-row">
         <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>

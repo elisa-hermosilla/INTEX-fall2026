@@ -1,6 +1,6 @@
 <%# The inquiry inbox: one row per inquiry, with filters kept in the address so a view can be shared or bookmarked. %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
-<% const nm = (r) => `${r.first_name} ${r.last_name}`.replace(/ -$/, ''); %>
+<% const nm = (r) => fullName(r.first_name, r.last_name); %>
 <div class="page-head">
   <div>
     <h1>Inquiries</h1>
@@ -9,11 +9,11 @@
   <div class="button-row">
     <a class="button button-outline" href="/admin/contacts">All contacts</a>
     <% if (user.can.can_export) { %>
-      <%# The export is not limited to the tab being shown: it holds every contact that matches the search and filters. %>
-      <a class="button button-outline" href="/admin/inquiries/export.csv<%= qs(params) %>" title="Every contact that matches the search and filters, from all tabs"><%- icon('upload') %> Export CSV</a>
+      <%# Opens a pop-up with two choices (this view, or every contact), each with its row count. Without JavaScript the same page opens on its own. %>
+      <a class="button button-outline" href="/admin/inquiries/export<%= qs(Object.assign({ from: 'inquiries', tab: filters.tab }, params)) %>" data-modal><%- icon('upload') %> Export CSV</a>
     <% } %>
     <% if (user.can.can_edit_crm) { %>
-      <a class="button" href="/admin/contacts/new"><%- icon('plus') %> Add contact</a>
+      <a class="button" href="/admin/contacts/new"><%- icon('plus') %> Add Contact</a>
     <% } %>
   </div>
 </div>
@@ -39,10 +39,11 @@
     { name: 'type', label: 'Type', all: 'All types', value: filters.type, options: options.types.map((t) => ({ value: t.id, label: t.label })) },
     { name: 'status', label: 'Status', all: 'All statuses', value: filters.status, options: options.statuses.map((s) => ({ value: s.id, label: s.label })) },
     { name: 'pillar', label: 'Pillar', all: 'All pillars', value: filters.pillar, options: options.pillars.map((p) => ({ value: p.id, label: p.name })) },
-    { name: 'show', label: 'Show', all: 'Current inquiries', value: filters.show, options: [{ value: 'overdue', label: 'Overdue only' }, { value: 'spam', label: 'Spam' }, { value: 'archived', label: 'Archived and erased contacts' }] },
+    { name: 'show', label: 'Show', all: 'Current inquiries', value: filters.show, options: [{ value: 'open', label: 'Open only' }, { value: 'overdue', label: 'Overdue only' }, { value: 'spam', label: 'Spam' }, { value: 'archived', label: 'Archived and erased contacts' }] },
   ],
   filtersOpen: filtersOpen,
 }) %>
+<% if (filters.qTooLong) { %><div class="alert alert-error" role="alert">The search text is too long (200 characters at most), so it was not used.</div><% } %>
 <%
   const emptyText = filters.q || filters.type || filters.status || filters.pillar || filters.show
     ? 'No inquiries match the search and filters.'
@@ -71,7 +72,7 @@
             <% } else { %><span class="pill <%= pillClass(r.status_code) %>"><%= r.status_label %></span><% } %>
             <% if (r.archived_at || r.erased_at) { %> <span class="pill pill-closed"><%= r.erased_at ? 'Erased' : 'Archived' %></span><% } %>
             <% if (r.business_days_waiting) { %>
-              <span class="overdue"><%- icon('flag', { size: 16 }) %> Overdue: <%= r.business_days_waiting %> days, no reply</span>
+              <span class="overdue"><%- icon('flag', { size: 16 }) %> Overdue: <%= r.business_days_waiting %> business days, no reply</span>
             <% } %>
           </td>
           <td><%= r.owner_first ? `${r.owner_first} ${r.owner_last}` : 'Unassigned' %></td>

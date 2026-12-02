@@ -88,9 +88,14 @@
   border-radius: var(--radius-control);
 }
 
-.sidebar nav a:hover,
-.sidebar nav a[aria-current='page'] {
+.sidebar nav a:hover {
   background: rgba(255, 255, 255, 0.16);
+}
+
+/* A darker band for the current page: white on the old light overlay was 4.41:1
+   (A11Y-09); white on this is well above 4.5:1. */
+.sidebar nav a[aria-current='page'] {
+  background: var(--accent-dark);
 }
 
 .sidebar .badge {
@@ -167,6 +172,13 @@
     display: flex;
     flex-direction: column;
     flex: 1;
+  }
+
+  /* The HTML is closed (A11Y-05); on desktop the content is shown anyway and
+     laid out as direct children of the details box, as before. */
+  .sidebar details::details-content {
+    display: contents;
+    content-visibility: visible;
   }
 
   .sidebar summary {
@@ -340,6 +352,8 @@
 }
 
 .kv-grid dd {
+  min-width: 0;
+  overflow-wrap: anywhere; /* a long From line or address wraps instead of overflowing (A11Y-06) */
   margin: 0;
   font-weight: 400; /* v0.2: data values are normal weight */
 }
@@ -425,12 +439,15 @@
 
 .stepper {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* minmax(0, 1fr) and a wrapping rule, so five labels share a 320 px card
+     instead of pushing the bar wider than it (A11Y-06). */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2);
   list-style: none;
   margin: 0 0 var(--space-4);
   padding: 0;
   font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 
 .stepper li::before {
@@ -625,8 +642,8 @@ dialog::backdrop {
 
 .map-pin {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 24px; /* WCAG 2.2 target size minimum (A11Y-09) */
+  height: 24px;
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
   background: var(--accent);
@@ -1082,4 +1099,37 @@ dialog.modal[aria-busy="true"] .modal-body {
 
 .picker-on .picker-options .chip:hover {
   background: var(--accent-tint);
+}
+
+/* "Someone else changed this while you were editing": their values beside yours. */
+.stale-warning > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--space-3) 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.compare-table th,
+.compare-table td {
+  border: 1px solid var(--border);
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+/* A region that scrolls sideways must be reachable by keyboard and show it. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }

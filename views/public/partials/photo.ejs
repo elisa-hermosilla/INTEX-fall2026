@@ -1,7 +1,9 @@
 <%#
-  One responsive photo, or a labeled placeholder when there is none.
+  One responsive photo, or a neutral branded tile when there is none (v0.4:
+  the tile has no caption; "Leading photo: community project" and "Story
+  photo" were drafting notes that visitors could read).
   Locals: photo ({ id, width, height, alt } from a consent-checked query, or null),
-          placeholder (caption for the placeholder box),
+          placeholder (ignored; kept so older includes still work),
           sizes (the CSS width the image is shown at, for srcset),
           eager (true only for the largest image above the fold),
           cls (CSS class, default "photo").
@@ -17,10 +19,10 @@
        alt="<%= photo.alt || '' %>"
        <% if (locals.eager) { %>fetchpriority="high"<% } else { %>loading="lazy" decoding="async"<% } %>>
 <% } else { %>
-  <div class="photo-placeholder <%= locals.cls === 'avatar' ? 'avatar' : '' %>">
+  <%# Decorative only: nothing to announce, so it is hidden from screen readers. %>
+  <div class="photo-placeholder <%= locals.cls === 'avatar' ? 'avatar' : '' %>" aria-hidden="true">
     <% if (locals.cls !== 'avatar') { %>
-      <%- icon('image', { size: 24 }) %>
-      <span><%= locals.placeholder || 'Photo to come' %></span>
+      <img src="/brand/icon-color.png" srcset="/brand/icon-color@2x.png 2x" alt="" width="40" height="40" loading="lazy" decoding="async">
     <% } %>
   </div>
 <% } %>

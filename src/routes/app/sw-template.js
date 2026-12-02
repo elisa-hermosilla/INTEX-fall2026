@@ -1,4 +1,5 @@
-// Service worker for the SR&C field app (scope: /app/).
+// Service worker for the SR&C field app (scope: /app, so both /app and
+// /app/... are covered; see registerWorker in public/app/js/app.js).
 // Hand-written, no build step and no Workbox.
 //
 // What it does:
@@ -48,8 +49,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/app/api/')) return; // sync API: always the network
 
-  // Opening the app (any address under /app/) always gets the cached shell.
-  if (request.mode === 'navigate' && url.pathname.startsWith('/app')) {
+  // The scope "/app" also matches addresses that merely start with those
+  // letters. Only the app's own addresses are ours.
+  const inApp = url.pathname === '/app' || url.pathname.startsWith('/app/');
+
+  // Opening the app (/app, /app/ or any address under it) always gets the
+  // cached shell, so it opens with no signal.
+  if (request.mode === 'navigate') {
+    if (!inApp) return;
     event.respondWith(caches.open(CACHE).then((cache) => cache.match('/app/')).then((hit) => hit || fetch(request)));
     return;
   }

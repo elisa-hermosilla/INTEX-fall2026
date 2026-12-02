@@ -15,34 +15,36 @@
     owner: sub ? sub.ownerId : contact.owner_user_id,
   };
   const p = locals.prefix || 't';
-  const err = (name) => errs[name] ? `<span class="field-error">${escapeHtml(errs[name])}</span>` : '';
+  // Shared error pattern (A11Y-07): ids are "<prefix>-<field>-error", tied to the control by aria-describedby.
+  const err = (name) => fieldError(errs, name, p + '-');
+  const aria = (name, opts) => fieldAria(errs, name, Object.assign({ prefix: p + '-' }, opts || {}));
 %>
 <div class="field <%= errs.type ? 'has-error' : '' %>">
   <label for="<%= p %>-type">Type</label>
-  <select id="<%= p %>-type" name="type" required>
-    <% types.forEach(function (t) { %><option value="<%= t.id %>" <%= current.type === t.id ? 'selected' : '' %>><%= t.label %><%= triage.suggested_inquiry_type_id === t.id ? ' (suggested)' : '' %></option><% }) %>
+  <select id="<%= p %>-type" name="type" required <%- aria('type') %>>
+    <% types.forEach(function (t) { %><option value="<%= t.id %>" <%= current.type === t.id ? 'selected' : '' %>><%= t.label %><%= t.is_active === false ? ' (deactivated)' : '' %><%= triage.suggested_inquiry_type_id === t.id ? ' (suggested)' : '' %></option><% }) %>
   </select>
   <%- err('type') %>
 </div>
 <div class="field <%= errs.pillar ? 'has-error' : '' %>">
   <label for="<%= p %>-pillar">Main pillar</label>
-  <select id="<%= p %>-pillar" name="pillar" required>
+  <select id="<%= p %>-pillar" name="pillar" required <%- aria('pillar') %>>
     <% allPillars.forEach(function (x) { %><option value="<%= x.id %>" <%= current.pillar === x.id ? 'selected' : '' %>><%= x.name %><%= triage.suggested_pillar_id === x.id ? ' (suggested)' : '' %></option><% }) %>
   </select>
   <%- err('pillar') %>
 </div>
 <div class="field <%= errs.likely_value ? 'has-error' : '' %>">
   <label for="<%= p %>-value">Likely value</label>
-  <select id="<%= p %>-value" name="likely_value" required>
+  <select id="<%= p %>-value" name="likely_value" required <%- aria('likely_value') %>>
     <% values.forEach(function (v) { %><option value="<%= v.id %>" <%= current.value === v.id ? 'selected' : '' %>><%= v.label %><%= triage.suggested_likely_value_id === v.id ? ' (suggested)' : '' %></option><% }) %>
   </select>
   <%- err('likely_value') %>
 </div>
 <div class="field <%= errs.owner ? 'has-error' : '' %>">
   <label for="<%= p %>-owner">Owner</label>
-  <select id="<%= p %>-owner" name="owner" aria-describedby="<%= p %>-owner-hint">
+  <select id="<%= p %>-owner" name="owner" <%- aria('owner', { hint: true }) %>>
     <option value="">Unassigned</option>
-    <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= current.owner === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %><%= triage.suggested_owner_user_id === o.id ? ' (suggested)' : '' %></option><% }) %>
+    <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= current.owner === o.id ? 'selected' : '' %>><%= fullName(o.first_name, o.last_name) %><%= o.deactivated ? ' (deactivated)' : '' %><%= triage.suggested_owner_user_id === o.id ? ' (suggested)' : '' %></option><% }) %>
   </select>
   <span class="hint" id="<%= p %>-owner-hint">A new owner is emailed.</span>
   <%- err('owner') %>

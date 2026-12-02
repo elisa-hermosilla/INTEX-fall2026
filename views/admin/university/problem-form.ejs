@@ -6,24 +6,27 @@
 
 <%# data-modal-form: the part shown in the pop-up when this page is opened from a data-modal link (public/js/admin-modal.js). The page itself is the no-JavaScript fallback. %>
 <div data-modal-form>
-<% if (Object.keys(errors).length) { %>
-  <div class="error-summary" role="alert">
-    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
-    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
-  </div>
-<% } %>
+<%- include('../../partials/form-errors', { errors }) %>
+<%- include('../partials/stale-warning') %>
 
 <form class="card form-narrow" method="post" action="<%= problem ? `/admin/university/problems/${problem.id}` : '/admin/university/problems' %>" novalidate data-once>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% if (problem) { %>
+    <%# What the problem looked like when the form opened: a save over someone else's newer save is stopped (src/services/stale.js). %>
+    <%- versionField(problem) %>
+  <% } else { %>
+    <%# Creating is acted on once however many times the form is sent. %>
+    <%- onceField() %>
+  <% } %>
   <div class="field <%= errors.title ? 'has-error' : '' %>">
     <label for="title">Title</label>
-    <input id="title" name="title" type="text" maxlength="200" value="<%= values.title %>" required>
+    <input id="title" name="title" type="text" maxlength="200" value="<%= values.title %>" required <%- fieldAria(errors, 'title') %>>
     <%- err('title') %>
   </div>
   <div class="form-grid">
     <div class="field <%= errors.pillar_id ? 'has-error' : '' %>">
       <label for="pillar_id">Pillar</label>
-      <select id="pillar_id" name="pillar_id" required>
+      <select id="pillar_id" name="pillar_id" required <%- fieldAria(errors, 'pillar_id') %>>
         <option value="">Choose a pillar</option>
         <% pillars.forEach(function (p) { %><option value="<%= p.id %>" <%= values.pillar_id === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %>
       </select>
@@ -31,7 +34,7 @@
     </div>
     <div class="field <%= errors.problem_status_id ? 'has-error' : '' %>">
       <label for="problem_status_id">Status</label>
-      <select id="problem_status_id" name="problem_status_id" required aria-describedby="status-hint">
+      <select id="problem_status_id" name="problem_status_id" required aria-describedby="status-hint<%= errors.problem_status_id ? ' problem_status_id-error' : '' %>" <%= errors.problem_status_id ? 'aria-invalid=true' : '' %>>
         <% statuses.forEach(function (s) { %><option value="<%= s.id %>" <%= values.problem_status_id === s.id ? 'selected' : '' %>><%= s.label %></option><% }) %>
       </select>
       <span class="hint" id="status-hint">Only Open problems appear on the public site and accept applications.</span>
@@ -47,7 +50,7 @@
       <button class="button button-outline button-small" type="button" data-md="list">Bulleted list</button>
       <button class="button button-outline button-small" type="button" data-md="preview">Preview</button>
     </div>
-    <textarea id="description" name="description" data-rich-editor rows="10" maxlength="10000" required aria-describedby="description-hint"><%= values.description %></textarea>
+    <textarea id="description" name="description" data-rich-editor rows="10" maxlength="10000" required aria-describedby="description-hint<%= errors.description ? ' description-error' : '' %>" <%= errors.description ? 'aria-invalid=true' : '' %>><%= forEditor(values.description) %></textarea>
     <span class="hint" id="description-hint">Markdown. Say what SR&amp;C needs, who will use the result, and the local conditions (low-cost phones, limited data).</span>
     <div class="md-preview prose" id="description-preview" hidden></div>
     <%- err('description') %>
@@ -65,7 +68,7 @@
     </div>
   </div>
   <div class="button-row">
-    <button class="button" type="submit"><%= problem ? 'Save changes' : 'Create problem' %></button>
+    <button class="button" type="submit"><%= problem ? 'Save' : 'Create Problem' %></button>
     <a class="button button-outline" href="<%= problem ? `/admin/university/problems/${problem.id}` : '/admin/university?tab=problems' %>" data-modal-cancel>Cancel</a>
   </div>
 </form>

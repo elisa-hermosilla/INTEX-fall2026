@@ -1,7 +1,14 @@
-<%# Summary of problems at the top of an edit form. Locals: errors ({ field: message }). %>
-<% if (Object.keys(errors).length) { %>
-  <div class="error-summary" role="alert">
-    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %>. Nothing was saved.</h2>
-    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
-  </div>
-<% } %>
+<%#
+  Summary of problems at the top of an edit form (the shared pattern, A11Y-07).
+  Locals: errors ({ field: message }), defs (the content fields, when the form
+  has them). A content field's input has the id "f_<name>" (a photo's link goes
+  to its description box); anything else keeps its own name as its id.
+%>
+<%
+  const seIds = {};
+  Object.keys(errors).forEach(function (k) {
+    const def = (locals.defs || []).find(function (d) { return d.name === k; });
+    seIds[k] = def ? (def.type === 'photo' ? k + '_alt' : 'f_' + k) : k;
+  });
+%>
+<%- include('../../partials/form-errors', { errors: errors, ids: seIds }) %>

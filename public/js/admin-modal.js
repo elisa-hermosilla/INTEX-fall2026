@@ -31,6 +31,19 @@
 //
 // After new content is put in a pop-up, the event "admin:content" is sent
 // from it, so other scripts (the visual editor, pickers) can set themselves up.
+//
+// Three v0.4 additions (Area D, CRM-05 and CRM-10):
+//   - A session that expired while a pop-up was open: Save used to jump to the
+//     sign-in page and the typed text was lost; after signing in the person
+//     landed on an address that only accepts POST. Now the typed text is kept
+//     in sessionStorage (this tab only, removed as soon as it is put back, and
+//     dropped after an hour), the person signs in and returns to the page the
+//     pop-up was opened from, and the same pop-up opens again with the text
+//     in it (see stashForm and restoreAfterSignIn).
+//   - A button with its own formaction (the reply form's "Draft with AI") posts
+//     to that address, as a browser would.
+//   - A link marked data-close-after (the two Export CSV choices, which start a
+//     download) closes the pop-up once clicked.
 
 (function () {
   'use strict';
@@ -142,6 +155,9 @@
 
   function focusFirst(dialog) {
     var content = dialog.querySelector('[data-modal-content]');
+    // The shared error pattern (A11Y-07): when the form came back with
+    // problems, focus goes to the summary that lists them (form-errors.js).
+    if (window.focusFormErrors && window.focusFormErrors(content)) return;
     var target =
       content.querySelector('[aria-invalid="true"]') ||
       content.querySelector('[autofocus]') ||
@@ -162,10 +178,13 @@
     content.insertBefore(box, content.firstChild);
   }
 
-  function openRemote(link) {
+  function openRemote(link, after) {
     var url = link.href;
     var dialog = sharedDialog();
     dialog.classList.toggle('modal-wide', link.getAttribute('data-modal-size') === 'wide');
+    // Remembered so an expired session can bring the same pop-up back after sign-in.
+    dialog.setAttribute('data-opened-from', url);
+    dialog.setAttribute('data-opened-size', link.getAttribute('data-modal-size') || '');
     link.setAttribute('aria-busy', 'true');
     fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
       .then(function (res) { return res.text(); })
@@ -173,6 +192,7 @@
         if (!fill(dialog, parse(html))) { window.location.href = url; return; }
         open(dialog);
         focusFirst(dialog);
+        if (after) after(dialog);
       })
       .catch(function () { window.location.href = url; }) // offline or blocked: let the browser show why
       .finally(function () { link.removeAttribute('aria-busy'); });
@@ -189,7 +209,9 @@
 
     // getAttribute, not form.action: a form with a button named "action"
     // (the reply form has one) makes form.action point at that button.
-    fetch(form.getAttribute('action') || window.location.href, {
+    // A button with its own formaction (Draft with AI) posts there instead.
+    var target = (submitter && submitter.getAttribute('formaction')) || form.getAttribute('action') || window.location.href;
+    fetch(target, {
       method: 'POST',
       credentials: 'same-origin',
       // X-Modal asks the server to answer a redirect as { redirect: url }
@@ -203,6 +225,13 @@
         if (type.indexOf('application/json') !== -1) {
           return res.json().then(function (answer) {
             if (!answer.redirect) throw new Error('unexpected answer');
+            // The session expired: keep what was typed, sign in, come back to this page.
+            if (answer.redirect.indexOf('/sign-in') === 0) {
+              stashForm(dialog, form);
+              dialog.removeAttribute('data-dirty');
+              window.location.assign('/sign-in?next=' + encodeURIComponent(window.location.pathname + window.location.search));
+              return;
+            }
             dialog.removeAttribute('data-dirty');
             var here = window.location.pathname + window.location.search;
             var there = answer.redirect.split('#')[0];
@@ -227,8 +256,66 @@
       .finally(function () { dialog.removeAttribute('aria-busy'); });
   }
 
+  // ---------------------------------------------------------------- expired session (CRM-05)
+  var STASH = 'srcAdminPopupDraft';
+  var STASH_MAX_AGE = 60 * 60 * 1000; // an hour: long enough to sign in again, short enough not to linger
+
+  // Keeps the visible things the person typed or chose. Hidden fields (tokens,
+  // versions, ids) are not kept: the pop-up is fetched again and brings new ones.
+  // Passwords and files are never kept.
+  function stashForm(dialog, form) {
+    try {
+      var fields = [];
+      Array.prototype.forEach.call(form.elements, function (el) {
+        var type = (el.type || '').toLowerCase();
+        if (!el.name || el.disabled || el.name.charAt(0) === '_') return;
+        if (['hidden', 'password', 'file', 'submit', 'button', 'image', 'reset'].indexOf(type) !== -1) return;
+        if (type === 'checkbox' || type === 'radio') fields.push({ name: el.name, value: el.value, checked: el.checked });
+        else fields.push({ name: el.name, value: el.value });
+      });
+      window.sessionStorage.setItem(STASH, JSON.stringify({
+        page: window.location.pathname + window.location.search,
+        formUrl: dialog.getAttribute('data-opened-from'),
+        size: dialog.getAttribute('data-opened-size') || '',
+        at: Date.now(),
+        fields: fields
+      }));
+    } catch (e) { /* storage blocked or full: the person simply signs in again */ }
+  }
+
+  function restoreAfterSignIn() {
+    var saved = null;
+    try {
+      var raw = window.sessionStorage.getItem(STASH);
+      if (!raw) return;
+      saved = JSON.parse(raw);
+      // Only on the page the pop-up was opened from; anywhere else it waits.
+      if (!saved || Date.now() - saved.at > STASH_MAX_AGE) { window.sessionStorage.removeItem(STASH); return; }
+      if (saved.page !== window.location.pathname + window.location.search) return;
+      window.sessionStorage.removeItem(STASH);
+    } catch (e) { return; }
+    if (!saved.formUrl || !('showModal' in HTMLDialogElement.prototype)) return;
+    var opener = document.createElement('a');
+    opener.href = saved.formUrl;
+    if (saved.size) opener.setAttribute('data-modal-size', saved.size);
+    openRemote(opener, function (dialog) {
+      var content = dialog.querySelector('[data-modal-content]');
+      saved.fields.forEach(function (f) {
+        Array.prototype.forEach.call(content.querySelectorAll('input, select, textarea'), function (el) {
+          if (el.name !== f.name) return;
+          var type = (el.type || '').toLowerCase();
+          if (type === 'checkbox' || type === 'radio') { if (el.value === f.value) el.checked = Boolean(f.checked); }
+          else if (type !== 'hidden') el.value = f.value;
+        });
+      });
+      dialog.setAttribute('data-dirty', ''); // closing it still asks first
+      showMessage(dialog, 'You were signed out while this window was open. You are signed in again and what you typed was put back. Check it, then save.');
+    });
+  }
+
   // ---------------------------------------------------------------- wiring
   document.querySelectorAll('dialog').forEach(upgrade);
+  restoreAfterSignIn();
 
   // Capture phase, so this runs before the older opener in admin.js.
   document.addEventListener('click', function (event) {
@@ -242,6 +329,14 @@
         event.stopPropagation();
         open(target);
       }
+      return;
+    }
+
+    // A link that starts a download: close the pop-up it is in, and let the click go through.
+    var after = event.target.closest('a[data-close-after]');
+    if (after && after.closest('dialog')) {
+      var holder = after.closest('dialog');
+      setTimeout(function () { holder.removeAttribute('data-dirty'); if (holder.open) holder.close(); }, 400);
       return;
     }
 

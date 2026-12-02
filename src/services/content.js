@@ -187,14 +187,50 @@ function draftIds(type) {
   return knex('content_version').where({ content_type: type, status: 'draft' }).pluck('record_id');
 }
 
+// ---------------------------------------------------------------- comparing values
+// JSON with keys in a fixed order, so two equal values always compare equal
+// whatever order their keys were built in.
+function stable(value) {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${stable(value[k])}`).join(',')}}`;
+  return JSON.stringify(value === undefined ? null : value);
+}
+const same = (a, b) => stable(a) === stable(b);
+
+/** The names of the fields in `data` whose value differs from `base`. */
+function changedFields(base, data) {
+  return Object.keys(data).filter((k) => !same((base || {})[k], data[k]));
+}
+
+// One save at a time per record. Without it, two people saving a never-edited
+// page at the same moment both tried to create "version 1" and one hit the
+// version_no unique constraint (a 500). The lock is released at the end of the
+// transaction.
+function lock(trx, type, id) {
+  return trx.raw('select pg_advisory_xact_lock(hashtext(?), ?)', [`content:${type}`, id]);
+}
+
 /**
  * Creates or updates the single draft for a record. The first time a
  * record is edited, its current published values are saved as version 1 so
  * the original can always be restored.
+ *
+ * Two ways to call it:
+ *   saveDraft(type, id, wholeSnapshot, req)                    replaces the draft (stories, restore)
+ *   saveDraft(type, id, fields, req, { overlay: true })        lays only these fields over the latest
+ *                                                              state, read inside the lock, so saving
+ *                                                              one section never undoes another
+ *                                                              person's save of a different section
+ * Returns false when an overlay changes nothing (no draft is written), else true.
+ *
+ * Each draft remembers the published values it started from (base_data) and,
+ * for every field, who last changed it and when (field_log): publishing needs
+ * the first, the confirm step and the banner need the second.
  */
-async function saveDraft(type, id, data, req, { action = 'update', note = 'Saved a draft of' } = {}) {
+async function saveDraft(type, id, data, req, { action = 'update', note = 'Saved a draft of', overlay = false } = {}) {
   const T = TYPES[type];
   return knex.transaction(async (trx) => {
+    await lock(trx, type, id);
     const existing = await versions(trx, type, id).orderBy('version_no');
     let nextNo = existing.length ? existing[existing.length - 1].version_no + 1 : 1;
     const published = T.isPublished ? await T.isPublished(trx, id) : true;
@@ -203,29 +239,51 @@ async function saveDraft(type, id, data, req, { action = 'update', note = 'Saved
       nextNo += 1;
     }
     const draft = existing.find((v) => v.status === 'draft');
+    const live = await T.live(trx, id);
+    const before = draft ? { ...live, ...draft.data } : live;
+    const after = overlay ? { ...before, ...data } : data;
+    if (overlay && same(before, after)) return false;
+
+    const now = new Date().toISOString();
+    const log = { ...(draft ? draft.field_log : {}) };
+    for (const key of changedFields(before, after)) log[key] = { by: req.user.id, at: now };
     if (draft) {
-      await trx('content_version').where({ id: draft.id }).update({ data: JSON.stringify(data), created_by: req.user.id, created_at: trx.fn.now() });
+      await trx('content_version').where({ id: draft.id }).update({ data: JSON.stringify(after), field_log: JSON.stringify(log), edit_no: draft.edit_no + 1, created_by: req.user.id, created_at: trx.fn.now() });
     } else {
-      await trx('content_version').insert({ content_type: type, record_id: id, version_no: nextNo, data: JSON.stringify(data), status: 'draft', created_by: req.user.id });
+      await trx('content_version').insert({ content_type: type, record_id: id, version_no: nextNo, data: JSON.stringify(after), base_data: JSON.stringify(live), field_log: JSON.stringify(log), status: 'draft', created_by: req.user.id });
     }
     await audit.log(req, { action, table: T.table, recordId: id, summary: `${note} ${await T.name(trx, id)}`, trx });
+    return true;
   });
 }
 
 /**
  * Publishes the draft: copies it into the live tables, marks it published
  * and archives the version it replaces. Returns false when there is no draft.
+ *
+ * Only the fields the draft CHANGED, compared with the published values it
+ * started from, are applied (v0.4, SITE-03). Before, the whole draft was laid
+ * over the live record, so publishing an old draft of a board member's
+ * biography put back the old title that someone had corrected in Manage Data
+ * in the meantime. A field changed elsewhere since the draft began is kept.
+ * (A draft made before v0.4 has no starting point recorded; it applies every
+ * field, as it always did.)
  */
 async function publish(type, id, req) {
   const T = TYPES[type];
   return knex.transaction(async (trx) => {
+    await lock(trx, type, id);
     const draft = await versions(trx, type, id).where({ status: 'draft' }).first();
     if (!draft) return false;
     const before = await T.live(trx, id);
-    const data = { ...before, ...draft.data };
+    const mine = draft.base_data ? changedFields(draft.base_data, draft.data) : Object.keys(draft.data);
+    const data = { ...before };
+    for (const key of mine) data[key] = draft.data[key];
     await T.apply(trx, id, data);
     await versions(trx, type, id).where({ status: 'published' }).update({ status: 'archived' });
-    await trx('content_version').where({ id: draft.id }).update({ status: 'published', published_by: req.user.id, published_at: trx.fn.now() });
+    // The version keeps what actually went live (the merge), so history and
+    // Restore show the truth.
+    await trx('content_version').where({ id: draft.id }).update({ status: 'published', data: JSON.stringify(data), published_by: req.user.id, published_at: trx.fn.now() });
     // Old and new values for the audit log (photos by id, lists joined).
     const flat = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, isPhoto(v) ? v.photo_id : Array.isArray(v) ? v.join(' | ') : v]));
     await audit.log(req, {
@@ -238,6 +296,29 @@ async function publish(type, id, req) {
     });
     return true;
   });
+}
+
+/**
+ * What publishing the draft would publish, field by field (v0.4, SITE-04):
+ * [{ name, by (staff id), byName (first name), at (Date) }], for the confirm
+ * step and the banner. Empty when there is no draft.
+ */
+async function draftChanges(type, id) {
+  const draft = await getDraft(type, id);
+  if (!draft) return { draft: null, fields: [] };
+  const names = draft.base_data ? changedFields(draft.base_data, draft.data) : Object.keys(draft.data);
+  const log = draft.field_log || {};
+  const ids = [...new Set(names.map((n) => (log[n] ? log[n].by : draft.created_by)))];
+  const people = ids.length ? await knex('staff_user').whereIn('id', ids).select('id', 'first_name') : [];
+  const firstName = Object.fromEntries(people.map((p) => [p.id, p.first_name]));
+  return {
+    draft,
+    fields: names.map((name) => {
+      const entry = log[name];
+      const by = entry ? entry.by : draft.created_by;
+      return { name, by, byName: firstName[by] || 'Someone', at: new Date(entry ? entry.at : draft.created_at) };
+    }),
+  };
 }
 
 /** Makes an old version the new draft. Returns false if the version does not belong to the record. */
@@ -266,4 +347,4 @@ function history(type, id) {
     .select('v.id', 'v.version_no', 'v.status', 'v.created_at', 'v.published_at', knex.raw("c.first_name || ' ' || left(c.last_name, 1) || '.' as created_name"), knex.raw("p.first_name || ' ' || left(p.last_name, 1) || '.' as published_name"));
 }
 
-module.exports = { getLive, getDraft, current, draftIds, saveDraft, publish, restore, discardDraft, history, focusSlug, isPhoto, photoValue };
+module.exports = { getLive, getDraft, current, draftIds, draftChanges, saveDraft, publish, restore, discardDraft, history, changedFields, same, stable, focusSlug, isPhoto, photoValue };

@@ -2,27 +2,19 @@
 // the list of photos staff may choose, and reading/validating an edit form
 // into a content snapshot (see src/services/content.js for the snapshot shape).
 
-const multer = require('multer');
+const { parseUpload } = require('../middleware/upload');
 const knex = require('../db/knex');
 const images = require('../services/images');
 const content = require('../services/content');
+const validation = require('../validation');
 
 const MAX_UPLOAD_MB = 12;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// Files are held in memory just long enough to hand them to the storage
-// module; nothing is written to the server's own disk.
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024, files: 6 } });
-
-/** Parses a multipart form. A failed upload is reported on the form, not as a crash. */
-function uploads(req, res, next) {
-  upload.any()(req, res, (err) => {
-    if (err) req.uploadError = err.code === 'LIMIT_FILE_SIZE' ? `That file is too large. The limit is ${MAX_UPLOAD_MB} MB.` : 'The upload did not work. Please try again.';
-    req.body = req.body || {};
-    req.files = req.files || [];
-    next();
-  });
-}
+// Reads a multipart form through the shared upload reader, which sets every
+// size limit and checks the form token (src/middleware/upload.js). A failed
+// upload is reported on the form (req.uploadError), not as a crash.
+const uploads = parseUpload({ maxFileMb: MAX_UPLOAD_MB, files: 6 });
 
 /**
  * Photos staff may put on public pages: only those the consent view allows
@@ -41,40 +33,68 @@ async function photoOptions({ entryId = null, limit = 36 } = {}) {
 
 /**
  * Reads the submitted form into a snapshot and checks it.
- * defs:    [{ name, label, type, required, max }] where type is
+ * defs:    [{ name, label, type, required, max, format }] where type is
  *          text | markdown | slug | photo | list | checkbox
+ *          and format (optional, for text) is 'email' or 'phone'
  * current: the snapshot being edited (used to keep an unchanged photo)
- * Returns { data, errors } with errors as { fieldName: message }.
+ * Returns { data, errors, droppedUploads } with errors as { fieldName: message }.
+ * droppedUploads lists photo fields whose chosen file was NOT stored because
+ * the form had other problems (see readPhoto).
  */
 async function readFields(defs, req, current, { allowedPhotos = null } = {}) {
   const body = req.body || {};
   const data = {};
   const errors = {};
+  const droppedUploads = [];
   if (req.uploadError) errors._upload = req.uploadError;
 
-  for (const def of defs) {
+  // Everything except photos first. A photo picked from the computer is stored
+  // (resized, saved as a row) the moment it is read, so it must be read only
+  // once the rest of the form is known to be good: a failed save used to leave
+  // an unused photo behind every time (SITE-09).
+  for (const def of defs.filter((d) => d.type !== 'photo')) {
     const raw = body[`f_${def.name}`];
     if (def.type === 'checkbox') {
       data[def.name] = raw === '1';
     } else if (def.type === 'list') {
-      const lines = String(raw || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      if (lines.some((l) => l.length > (def.max || 300))) errors[def.name] = `Keep each line of ${def.label.toLowerCase()} under ${def.max || 300} characters.`;
+      // A field sent as f_x[a]=... arrives as an object: plain text only (ERR-04).
+      if (raw !== undefined && typeof raw !== 'string') {
+        errors[def.name] = `Enter ${def.label.toLowerCase()} as plain text.`;
+        data[def.name] = [];
+        continue;
+      }
+      const lines = validation.stripControl(raw || '').split('\n').map((l) => l.trim()).filter(Boolean);
+      if (lines.some((l) => validation.length(l) > (def.max || 300))) errors[def.name] = `Keep each line of ${def.label.toLowerCase()} under ${def.max || 300} characters.`;
       if (def.required && lines.length === 0) errors[def.name] = `Enter at least one line for ${def.label.toLowerCase()}.`;
       data[def.name] = lines;
-    } else if (def.type === 'photo') {
-      data[def.name] = await readPhoto(def, req, current[def.name], errors, allowedPhotos);
     } else {
-      let value = String(raw === undefined ? '' : raw).replace(/\r\n/g, '\n').trim();
+      // text, slug, markdown. Over-long text is refused, never cut (ERR-05).
+      const checked = validation.text(raw, { max: def.max, required: def.required, label: def.label.toLowerCase(), multiline: def.type === 'markdown' });
+      let value = checked.value;
       if (def.type === 'slug') value = value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      if (def.required && !value) errors[def.name] = `Enter ${def.label.toLowerCase()}.`;
-      else if (def.max && value.length > def.max) errors[def.name] = `Keep ${def.label.toLowerCase()} under ${def.max} characters.`;
+      if (checked.error) errors[def.name] = checked.error;
+      else if (value && def.format === 'email' && !validation.isEmail(value)) errors[def.name] = `Enter ${def.label.toLowerCase()} as an address that can receive mail, for example office@example.org.`;
+      else if (value && def.format === 'phone' && !isPhone(value)) errors[def.name] = `Enter ${def.label.toLowerCase()} as a phone number, for example +677 715 0132.`;
       data[def.name] = value;
     }
   }
-  return { data, errors };
+
+  const photosOk = Object.keys(errors).length === 0;
+  for (const def of defs.filter((d) => d.type === 'photo')) {
+    data[def.name] = await readPhoto(def, req, current[def.name], errors, allowedPhotos, photosOk, droppedUploads);
+  }
+  return { data, errors, droppedUploads };
 }
 
-async function readPhoto(def, req, currentValue, errors, allowedPhotos) {
+// A phone number as people write it: optional +, digits, spaces, hyphens,
+// dots and brackets, with 7 to 15 digits in all.
+function isPhone(value) {
+  if (!/^\+?[0-9][0-9 ().-]*$/.test(value)) return false;
+  const digits = value.replace(/\D/g, '').length;
+  return digits >= 7 && digits <= 15;
+}
+
+async function readPhoto(def, req, currentValue, errors, allowedPhotos, mayStore = true, droppedUploads = []) {
   const body = req.body;
   const now = content.isPhoto(currentValue) ? currentValue : content.photoValue(null, '');
   const alt = String(body[`${def.name}_alt`] || '').trim().slice(0, 255);
@@ -88,6 +108,10 @@ async function readPhoto(def, req, currentValue, errors, allowedPhotos) {
   if (file && file.size > 0) {
     if (!alt) {
       errors[def.name] = `Describe the new ${def.label.toLowerCase()} in the alt text box, then choose the file again.`;
+    } else if (!mayStore) {
+      // The form has other problems, so nothing is saved and the file is not
+      // stored. A browser cannot keep a chosen file across a reload, so say so.
+      droppedUploads.push(def.name);
     } else {
       try {
         // Resized and compressed on upload, like every other photo.
@@ -112,4 +136,4 @@ async function readPhoto(def, req, currentValue, errors, allowedPhotos) {
   return content.photoValue(photoId, photoId ? alt : '');
 }
 
-module.exports = { uploads, photoOptions, readFields, MAX_UPLOAD_MB };
+module.exports = { uploads, photoOptions, readFields, isPhone, MAX_UPLOAD_MB };

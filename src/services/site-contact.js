@@ -4,6 +4,7 @@
 // for a minute so the footer does not cost a query on every page view.
 
 const knex = require('../db/knex');
+const validation = require('../validation');
 
 const CACHE_MS = 60 * 1000;
 
@@ -21,7 +22,9 @@ let loadedAt = 0;
 
 /** "+677 715 0132" -> "+6777150132" for a tel: link. */
 const telHref = (phone) => `tel:${String(phone).replace(/[^\d+]/g, '')}`;
-const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+// The same email rule as everywhere else (src/validation.js), so an address the
+// Site Management form refuses can never reach a footer or an email either.
+const looksLikeEmail = (value) => validation.isEmail(value);
 
 async function get() {
   if (Date.now() - loadedAt < CACHE_MS) return cached;
@@ -41,10 +44,20 @@ async function get() {
   return cached;
 }
 
+/**
+ * Forgets the kept copy so the next page view reads the database again. Called
+ * when Site Management publishes, so a new address or phone number shows in the
+ * footer and in emails at once instead of up to a minute later (SITE-06).
+ * (Only this process's copy: another running copy still waits out its minute.)
+ */
+function clear() {
+  loadedAt = 0;
+}
+
 /** Express middleware: makes the details available to every template as siteContact. */
 async function locals(req, res, next) {
   res.locals.siteContact = await get();
   next();
 }
 
-module.exports = { get, locals, telHref, DEFAULTS };
+module.exports = { get, clear, locals, telHref, DEFAULTS };

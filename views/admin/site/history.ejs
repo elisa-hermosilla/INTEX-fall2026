@@ -13,6 +13,9 @@
   </div>
 </div>
 
+<% if (draft) { %>
+  <%- include('_draft-banner', { record, base, pending, canEdit }) %>
+<% } %>
 <section class="card">
   <% if (history.length === 0) { %>
     <p class="muted">No changes yet. The first time someone saves a change, the version that was live is kept here so it can be restored.</p>
@@ -34,7 +37,7 @@
           <% if (canEdit && v.status === 'draft') { %>
             <form class="inline-form" method="post" action="<%= base %>/discard" data-confirm="Discard this draft? The published version stays as it is.">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="button button-outline button-small" type="submit">Discard draft</button>
+              <button class="button button-outline button-small" type="submit">Discard Draft</button>
             </form>
           <% } else if (canEdit && v.status !== 'published') { %>
             <form class="inline-form" method="post" action="<%= base %>/restore/<%= v.id %>" data-confirm="Restore version <%= v.version_no %> of <%= record.name %>? It becomes the draft; you still choose when to publish it.">
@@ -47,14 +50,5 @@
     <% }) %>
   </ul>
 </section>
-<% if (canEdit && draft) { %>
-  <%# After a restore the draft still has to be published. This publishes it exactly as saved. %>
-  <form method="post" action="<%= base %>/publish-draft" data-confirm="Publish the draft of <%= record.name %>? Visitors will see the changes straight away.">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <button class="button" type="submit"><%- icon('check') %> Publish the draft</button>
-    <span class="hint">Makes the draft of <%= record.name %> live on the public site.</span>
-  </form>
-<% } %>
-
 <%- include('_preview-dialog') %>
 <%- include('../partials/bottom') %>

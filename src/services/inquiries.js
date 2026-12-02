@@ -21,10 +21,11 @@ const ai = require('../ai');
 const email = require('../email');
 const { render: renderEmail } = require('../email/render');
 const audit = require('./audit');
+const navCounts = require('./nav-counts');
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const asArray = (v) => (v === undefined || v === null || v === '' ? [] : Array.isArray(v) ? v : [v]);
-const clean = (v, max) => String(v === undefined || v === null ? '' : v).trim().slice(0, max);
+const v = require('../validation');
+
+const { SMALLINT_MAX } = v;
 // Types that are asked for a giving range, and for an organization.
 const GIVING_TYPES = ['donor', 'funder'];
 const INDIVIDUAL_TYPES = ['donor', 'volunteer_mentor', 'question', 'other'];
@@ -47,58 +48,81 @@ async function formOptions() {
 
 /**
  * Checks a submitted form. "quick" is the Contact page's short message form
- * (name, email, message, consent only), which is saved as an "Ask a
- * question" inquiry. Choosing that type on the full form applies the same
- * short rules.
- * Returns { values, errors } where errors is { field: message }.
+ * (name, email, message, consent only), which is ALWAYS saved as an "Ask a
+ * question" inquiry: an inquiry_type sent with it is ignored (PUB-06), because
+ * the short form does not ask for the fields the other types require.
+ * Choosing that type on the full form applies the same short rules.
+ * Every field goes through src/validation.js (v0.4): text that is too long is
+ * refused with a message, never cut; line breaks count as one character; ids
+ * are plain digits; one strict email rule.
+ * Returns { values, errors, options } where errors is { field: message }.
  */
 async function validate(body, { quick = false } = {}) {
   const options = await formOptions();
   const errors = {};
-  const type = options.types.find((t) => t.code === body.inquiry_type) || (quick ? options.types.find((t) => t.code === SHORT_TYPE) || options.types.find((t) => t.code === 'other') : null);
+  body = body && typeof body === 'object' ? body : {};
+  const sent = typeof body.inquiry_type === 'string' ? body.inquiry_type : '';
+  const type = quick
+    ? options.types.find((t) => t.code === SHORT_TYPE) || options.types.find((t) => t.code === 'other')
+    : options.types.find((t) => t.code === sent) || null;
   const short = quick || (type && type.code === SHORT_TYPE);
 
-  const fullName = clean(body.name, 200);
+  // Reads one text field; the first problem for a field is the one shown.
+  const field = (name, input, rules) => {
+    const r = v.text(input, rules);
+    if (r.error && !errors[name]) errors[name] = r.error;
+    return r.value;
+  };
+  const fullName = field('name', body.name, { max: 200, required: true, label: 'your name' });
   const [firstName, ...rest] = fullName.split(/\s+/);
+  const emailResult = v.email(body.email, { label: 'your email address' });
+  if (emailResult.error) errors.email = emailResult.error;
+  const pillars = v.idList(body.pillars, { max: SMALLINT_MAX, label: 'a pillar' });
+  const support = v.idList(body.support, { max: SMALLINT_MAX, label: 'a type of support' });
+  const region = v.number(body.region, { min: 1, max: SMALLINT_MAX, label: 'your country or state' });
+  const giving = v.number(body.giving_range, { min: 1, max: SMALLINT_MAX, label: 'a giving range' });
+
   const values = {
     typeCode: type ? type.code : '',
     typeId: type ? type.id : null,
     name: fullName,
     firstName: (firstName || '').slice(0, 100),
-    // A single-word name is stored with an empty last name placeholder.
-    lastName: rest.join(' ').slice(0, 100) || '-',
-    email: clean(body.email, 254).toLowerCase(),
-    phone: clean(body.phone, 30),
-    organization: clean(body.organization, 200),
-    jobTitle: clean(body.job_title, 100),
-    regionId: Number(body.region) || null,
-    pillarIds: asArray(body.pillars).map(Number).filter((id) => options.pillars.some((p) => p.id === id)),
-    supportTypeIds: asArray(body.support).map(Number).filter((id) => options.supportTypes.some((s) => s.id === id)),
-    givingRangeId: Number(body.giving_range) || null,
-    academicProgram: clean(body.academic_program, 150),
-    message: clean(body.message, 5000),
-    consent: body.consent === 'yes',
-    newsletter: body.newsletter === 'yes',
-    sourcePage: clean(body.source_page, 255) || '/',
+    // A single-word name is stored with an EMPTY last name (v0.4, CRM-11),
+    // never a placeholder such as "-".
+    lastName: rest.join(' ').slice(0, 100),
+    email: emailResult.value,
+    phone: field('phone', body.phone, { max: 30, label: 'your phone number' }),
+    organization: field('organization', body.organization, { max: 200, label: 'your organization' }),
+    jobTitle: field('job_title', body.job_title, { max: 100, label: 'your job title' }),
+    regionId: region.value,
+    pillarIds: pillars.value.filter((id) => options.pillars.some((p) => p.id === id)), // repeats already removed by idList
+    supportTypeIds: support.value.filter((id) => options.supportTypes.some((s) => s.id === id)),
+    givingRangeId: giving.value,
+    academicProgram: field('academic_program', body.academic_program, { max: 150, label: 'your university program' }),
+    message: field('message', body.message, { max: 5000, required: true, label: 'your message', multiline: true }),
+    consent: v.isChecked(body.consent),
+    newsletter: v.isChecked(body.newsletter),
+    sourcePage: v.text(body.source_page, { max: 255 }).value || '/',
   };
+  if (pillars.error) errors.pillars = pillars.error;
+  if (support.error) errors.support = support.error;
 
   if (!type) errors.inquiry_type = 'Choose an inquiry type.';
-  if (!fullName) errors.name = 'Enter your name.';
-  if (!EMAIL.test(values.email)) errors.email = 'Enter a valid email address, like name@example.org.';
-  if (!values.message) errors.message = 'Enter a message.';
-  if (!values.consent) errors.consent = 'Tick the box to agree to be contacted about this inquiry.';
+  if (!values.consent) errors.consent = 'Check the box to agree to be contacted about this inquiry.';
 
   if (!short) {
     if (!values.regionId || !options.regions.some((r) => r.id === values.regionId)) errors.region = 'Choose your country or state.';
-    if (values.pillarIds.length === 0) errors.pillars = 'Choose at least one pillar of interest.';
-    if (values.supportTypeIds.length === 0) errors.support = 'Choose at least one type of support.';
-    if (type && !INDIVIDUAL_TYPES.includes(type.code) && !values.organization) errors.organization = 'Enter your organization.';
-    if (type && type.code === 'university' && !values.academicProgram) errors.academic_program = 'Enter your university program.';
+    if (!pillars.error && values.pillarIds.length === 0) errors.pillars = 'Choose at least one pillar of interest.';
+    if (!support.error && values.supportTypeIds.length === 0) errors.support = 'Choose at least one type of support.';
+    if (type && !INDIVIDUAL_TYPES.includes(type.code) && !values.organization && !errors.organization) errors.organization = 'Enter your organization.';
+    if (type && type.code === 'university' && !values.academicProgram && !errors.academic_program) errors.academic_program = 'Enter your university program.';
   } else {
     // Optional on the short form; anything that is not a real choice is dropped.
     if (quick || !options.regions.some((r) => r.id === values.regionId)) values.regionId = null;
     values.pillarIds = [];
     values.supportTypeIds = [];
+    delete errors.pillars;
+    delete errors.support;
   }
   // Fields that do not apply to the chosen type are dropped, not saved.
   if (!type || !GIVING_TYPES.includes(type.code) || !options.givingRanges.some((g) => g.id === values.givingRangeId)) values.givingRangeId = null;
@@ -107,29 +131,51 @@ async function validate(body, { quick = false } = {}) {
   return { values, errors, options };
 }
 
+// Identical inquiries from one address inside this window are one inquiry
+// (a double click, a retry, a second tab).
+const DUPLICATE_WINDOW_SECONDS = 60;
+
 /**
  * Saves an inquiry (and its contact) and starts the background steps.
- * Returns { inquiryId, contactId }.
+ * Returns { inquiryId, contactId, duplicate }.
+ *
+ * Several posts for the same new email address can arrive in the same
+ * moment (twenty were sent together in the deep test: 9 failed on the unique
+ * email index and 11 created inquiries). Three things make that safe:
+ *   - a transaction-level advisory lock on the address, so posts for one
+ *     address take turns (other addresses never wait for each other);
+ *   - the contact and the organization are created with INSERT ... ON
+ *     CONFLICT, so even without the lock nobody gets an error page;
+ *   - an identical inquiry (same type and message) from the same contact
+ *     inside the last 60 seconds is returned as the existing one.
+ * Everything inside the transaction uses trx, never the global knex.
+ *
+ * A new inquiry never changes an existing contact's newsletter opt-in,
+ * organization or role (SEC-14): anyone can type anyone's address, so what the
+ * form says must not rewrite what the contact already told us. The name typed
+ * on this form is kept on the inquiry (crm.inquiry.submitted_name).
  */
 async function create(values, req) {
   const result = await knex.transaction(async (trx) => {
+    // hashtext gives an int; the lock is released when the transaction ends.
+    await trx.raw('select pg_advisory_xact_lock(hashtext(?))', [`inquiry:${values.email}`]);
     const statuses = Object.fromEntries((await trx('contact_status').select('id', 'code')).map((s) => [s.code, s.id]));
 
+    // One organization per name (unique on lower(name), migration 20261204000700).
     let organizationId = null;
     if (values.organization) {
-      const org = await trx('organization').whereRaw('lower(name) = ?', [values.organization.toLowerCase()]).first('id');
-      organizationId = org ? org.id : (await trx('organization').insert({ name: values.organization }).returning('id'))[0].id;
+      const org = await trx.raw('insert into organization (name) values (?) on conflict (lower(name)) do update set name = organization.name returning id', [values.organization]);
+      organizationId = org.rows[0].id;
     }
 
     // One contact per email address.
     let contact = await trx('contact').whereRaw('lower(email) = ?', [values.email]).first();
     if (contact) {
       const update = {};
+      // Blank details may be filled in; the newsletter choice, the organization
+      // and the role are never changed by a new inquiry.
       if (!contact.phone && values.phone) update.phone = values.phone;
-      if (!contact.organization_id && organizationId) update.organization_id = organizationId;
-      if (!contact.job_title && values.jobTitle) update.job_title = values.jobTitle;
       if (!contact.region_id && values.regionId) update.region_id = values.regionId;
-      if (values.newsletter && !contact.newsletter_opt_in_at) update.newsletter_opt_in_at = trx.fn.now();
       // An archived contact who writes again becomes active again.
       if (contact.archived_at) Object.assign(update, { archived_at: null, archived_by: null });
       // A new inquiry from a Closed contact reopens them.
@@ -139,21 +185,23 @@ async function create(values, req) {
       }
       if (Object.keys(update).length) await trx('contact').where({ id: contact.id }).update(update);
     } else {
-      [contact] = await trx('contact')
-        .insert({
-          first_name: values.firstName,
-          last_name: values.lastName,
-          email: values.email,
-          phone: values.phone || null,
-          job_title: values.jobTitle || null,
-          organization_id: organizationId,
-          region_id: values.regionId,
-          contact_status_id: statuses.new,
-          newsletter_opt_in_at: values.newsletter ? trx.fn.now() : null,
-        })
-        .returning('*');
-      await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: null, to_status_id: statuses.new });
+      const inserted = await trx.raw(
+        `insert into contact (first_name, last_name, email, phone, job_title, organization_id, region_id, contact_status_id, newsletter_opt_in_at)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ${values.newsletter ? 'now()' : 'null'})
+         on conflict (lower(email)) do nothing returning *`,
+        [values.firstName, values.lastName, values.email, values.phone || null, values.jobTitle || null, organizationId, values.regionId, statuses.new]
+      );
+      contact = inserted.rows[0];
+      if (contact) await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: null, to_status_id: statuses.new });
+      else contact = await trx('contact').whereRaw('lower(email) = ?', [values.email]).first(); // created a moment ago by another request
     }
+
+    // The same inquiry again within a minute is the same inquiry.
+    const same = await trx('inquiry')
+      .where({ contact_id: contact.id, inquiry_type_id: values.typeId, message: values.message })
+      .whereRaw(`submitted_at > now() - interval '${DUPLICATE_WINDOW_SECONDS} seconds'`)
+      .first('id');
+    if (same) return { inquiryId: same.id, contactId: contact.id, duplicate: true };
 
     const [inquiry] = await trx('inquiry')
       .insert({
@@ -162,6 +210,7 @@ async function create(values, req) {
         giving_range_id: values.givingRangeId,
         academic_program: values.academicProgram || null,
         message: values.message,
+        submitted_name: values.name || null,
         source_page: values.sourcePage,
         contact_consent_at: trx.fn.now(),
       })
@@ -169,11 +218,12 @@ async function create(values, req) {
     if (values.pillarIds.length) await trx('inquiry_pillar').insert(values.pillarIds.map((pillar_id) => ({ inquiry_id: inquiry.id, pillar_id })));
     if (values.supportTypeIds.length) await trx('inquiry_support_type').insert(values.supportTypeIds.map((support_type_id) => ({ inquiry_id: inquiry.id, support_type_id })));
     await audit.log(req, { action: 'create', table: 'crm.inquiry', recordId: inquiry.id, userId: null, summary: `New inquiry from the public form (${values.sourcePage})`, trx });
-    return { inquiryId: inquiry.id, contactId: contact.id };
+    return { inquiryId: inquiry.id, contactId: contact.id, duplicate: false };
   });
 
   // Not awaited: the visitor gets their confirmation page straight away.
-  afterCreate(result.inquiryId).catch((err) => console.error(`Inquiry ${result.inquiryId} follow-up failed: ${err.message}`));
+  // A repeat of an inquiry that was just saved starts nothing: the first one already did.
+  if (!result.duplicate) track(afterCreate(result.inquiryId), result.inquiryId);
   return result;
 }
 
@@ -264,6 +314,8 @@ async function runTriage(inquiryId, triggeredBy = null) {
 
 /** Sets a contact's owner and emails them. Pass req for the audit log (null for automatic assignment). */
 async function assignOwner(contactId, ownerId, req, { inquiryId = null, automatic = false } = {}) {
+  // The new owner's sidebar badge changes (LOAD-08).
+  navCounts.clear();
   const contact = await knex('contact').where({ id: contactId }).first();
   if (!contact) return;
   const owner = ownerId ? await knex('staff_user').where({ id: ownerId, is_active: true }).first() : null;
@@ -281,25 +333,47 @@ async function assignOwner(contactId, ownerId, req, { inquiryId = null, automati
 
 async function notifyOwner(owner, contact, inquiryId, subject) {
   const link = inquiryId ? `${config.appBaseUrl}/admin/inquiries/${inquiryId}` : `${config.appBaseUrl}/admin/contacts/${contact.id}`;
-  const message = await renderEmail('owner_notification', { heading: subject, ownerFirstName: owner.first_name, contactName: `${contact.first_name} ${contact.last_name}`, link });
+  // A contact staff added by hand never sent an inquiry, so the notice says who
+  // added them instead (v0.4, CRM-11). A contact that did write in keeps the usual wording.
+  const adder = !inquiryId && contact.created_by ? await knex('staff_user').where({ id: contact.created_by }).first('first_name', 'last_name') : null;
+  const message = await renderEmail('owner_notification', {
+    heading: adder ? 'A contact was assigned to you' : subject,
+    ownerFirstName: owner.first_name,
+    contactName: [contact.first_name, contact.last_name].filter(Boolean).join(' '),
+    addedBy: adder ? [adder.first_name, adder.last_name].filter(Boolean).join(' ') : null,
+    link,
+  });
   await email.send({ to: owner.email, ...message, contactId: contact.id, inquiryId });
   await knex('contact_note').insert({ contact_id: contact.id, author_user_id: null, body: `${owner.first_name} ${owner.last_name} was notified by email.` });
 }
 
 // The background steps after an inquiry is saved.
-async function afterCreate(inquiryId) {
-  const triage = await runTriage(inquiryId);
+//
+// reuseTriage: true is for "This is not spam" (v0.4, CRM-09). The inquiry was
+// triaged when it arrived and its follow-up was skipped because it was
+// flagged as spam; now staff cleared the flag, so the skipped steps run
+// without asking the AI again (which could flag it as spam a second time).
+// Each step is skipped if its email already went out, so clearing the flag
+// twice never sends a second auto-reply or a second owner notice.
+async function afterCreate(inquiryId, { reuseTriage = false } = {}) {
+  const triage = reuseTriage ? await knex('ai_triage').where({ inquiry_id: inquiryId }).first() : await runTriage(inquiryId);
   const inquiry = await loadInquiry(inquiryId);
   if (!inquiry || inquiry.is_spam) return; // no auto-reply and no owner email for spam
+  const alreadySent = async (type) => reuseTriage && Boolean(await knex('email_message').where({ inquiry_id: inquiryId, email_type: type }).whereNot({ status: 'failed' }).first('id'));
 
-  const receipt = await renderEmail('auto_reply', { firstName: inquiry.first_name, message: inquiry.message });
-  await email.send({ to: inquiry.email, ...receipt, contactId: inquiry.contact_id, inquiryId });
-  await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: 'Auto-reply sent to submitter.' });
+  // The reply does not quote the message back (SEC-14): it says only that we
+  // received it. It is skipped when it already went out (CRM-09: the
+  // follow-up can run again after "This is not spam").
+  if (!(await alreadySent('auto_reply'))) {
+    const receipt = await renderEmail('auto_reply', { firstName: inquiry.first_name });
+    await email.send({ to: inquiry.email, ...receipt, contactId: inquiry.contact_id, inquiryId });
+    await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: 'Auto-reply sent to submitter.' });
+  }
 
   const contact = await knex('contact').where({ id: inquiry.contact_id }).first();
   if (contact.owner_user_id) {
     const owner = await knex('staff_user').where({ id: contact.owner_user_id, is_active: true }).first();
-    if (owner) await notifyOwner(owner, contact, inquiryId, 'New inquiry from one of your contacts');
+    if (owner && !(await alreadySent('owner_notification'))) await notifyOwner(owner, contact, inquiryId, 'New inquiry from one of your contacts');
     return;
   }
   const candidates = (await ownerCandidates()).map((o) => o.id);
@@ -426,13 +500,95 @@ async function recordTriageOverride(inquiryId, override, userId) {
   await knex('ai_triage').where({ id: triage.id }).update(update);
 }
 
+// ---- Follow-ups that survive a restart (v0.4, LOAD-13) ----
+//
+// The follow-up runs after the visitor already has their confirmation page.
+// If the app stopped in that moment, the inquiry stayed with no triage, no
+// auto-reply and no owner, and nothing ever came back for it. Two guards:
+//   1. shutdown waits for the follow-ups that are running (settle);
+//   2. on start and every 10 minutes, any recent inquiry that was missed is
+//      picked up (recoverMissed).
+
+const inFlight = new Set();
+
+/** Remembers a running follow-up until it ends, and logs (never throws) if it fails. */
+function track(promise, inquiryId) {
+  const tracked = promise
+    .catch((err) => console.error(`Inquiry ${inquiryId} follow-up failed: ${err.message}`))
+    .finally(() => inFlight.delete(tracked));
+  inFlight.add(tracked);
+  return tracked;
+}
+
+/** Waits for the running follow-ups, but never longer than the limit (20 seconds at shutdown). */
+async function settle(limitMs = 20000) {
+  if (!inFlight.size) return;
+  let timer;
+  const limit = new Promise((resolve) => { timer = setTimeout(resolve, limitMs); });
+  await Promise.race([Promise.allSettled([...inFlight]), limit]);
+  clearTimeout(timer);
+}
+
+/**
+ * Runs the follow-up for inquiries from the last 24 hours that never got
+ * one: no triage at all, or (not spam) no auto-reply ever attempted.
+ *
+ * - Inquiries younger than two minutes are left alone: their own follow-up
+ *   is probably still running.
+ * - An auto-reply that was tried and FAILED is not retried here; the note on
+ *   the contact says "Auto-reply failed" and staff decide. Retrying every 10
+ *   minutes would fill the email log while the mail service is down.
+ * - With more than one copy of the app running, a database lock per inquiry
+ *   makes sure only one copy picks each inquiry up, so nobody gets two replies.
+ */
+async function recoverMissed() {
+  const missed = await knex('inquiry as i')
+    .join('contact as c', 'c.id', 'i.contact_id')
+    .leftJoin('ai_triage as t', 't.inquiry_id', 'i.id')
+    .whereRaw("i.submitted_at > now() - interval '24 hours'")
+    .whereRaw("i.submitted_at < now() - interval '2 minutes'")
+    .whereNull('c.erased_at')
+    .whereNull('c.archived_at')
+    .where((w) => {
+      w.whereNull('t.id').orWhere((x) => x.where('i.is_spam', false).whereNotExists(
+        knex('email_message as m').whereRaw('m.inquiry_id = i.id').where('m.email_type', 'auto_reply').select(knex.raw('1')),
+      ));
+    })
+    .orderBy('i.id')
+    .limit(50)
+    .select('i.id', knex.raw('t.id is not null as triaged'));
+  let done = 0;
+  for (const row of missed) {
+    // The lock lasts as long as this transaction, which stays open while the follow-up runs.
+    await knex.transaction(async (trx) => {
+      const lock = await trx.raw('select pg_try_advisory_xact_lock(?, ?) as mine', [RECOVERY_LOCK, row.id]);
+      if (!lock.rows[0].mine) return;
+      // Looked at again under the lock: another copy may have just finished it.
+      const now = await trx.raw(`select (select count(*) from ai_triage t where t.inquiry_id = ?)::int as triaged,
+                                        (select count(*) from email_message m where m.inquiry_id = ? and m.email_type = 'auto_reply')::int as replied`, [row.id, row.id]);
+      const { triaged, replied } = now.rows[0];
+      if (triaged && replied) return;
+      // A triaged inquiry keeps its triage (the AI is not asked twice); each email step is skipped if it already went out.
+      await afterCreate(row.id, { reuseTriage: Boolean(triaged) });
+      done += 1;
+    }).catch((err) => console.error(`Inquiry ${row.id} recovery failed: ${err.message}`));
+  }
+  if (done) console.log(`Ran the follow-up for ${done} inquir${done === 1 ? 'y' : 'ies'} that had been missed.`);
+  return done;
+}
+// Any fixed number: it only has to differ from other advisory locks the app takes.
+const RECOVERY_LOCK = 40413;
+
 module.exports = {
+  settle,
+  recoverMissed,
   formOptions,
   validate,
   create,
   runTriage,
   assignOwner,
   ownerCandidates,
+  afterCreate,
   loadInquiry,
   businessDaysSince,
   acceptTriage,

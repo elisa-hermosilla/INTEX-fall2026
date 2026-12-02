@@ -14,7 +14,7 @@
       <div class="section-head">
         <div>
           <h1 class="page-title">Stories</h1>
-          <p class="lead"><%= page.intro.text %></p>
+          <div class="prose lead"><%- md(page.intro.text) %></div>
         </div>
         <%# An ordinary GET form, so a search can be bookmarked and works without JavaScript. %>
         <form class="search" method="get" action="/stories" role="search">
@@ -36,17 +36,18 @@
       <div class="grid grid-3" id="story-list" data-reveal-group>
         <% stories.forEach(function (s) { %>
           <%# data-item is how load-more.js tells which cards it already has. %>
-          <article class="card story-card" data-item="<%= s.id %>">
+          <%# id: the no-JavaScript "Load more" link points at the first new card, so the page does not jump to the top (PUB-06). %>
+          <article class="card story-card" id="story-<%= s.id %>" data-item="<%= s.id %>">
             <%- include('partials/photo', { photo: s.photo, placeholder: 'Story photo', sizes: '(min-width: 860px) 33vw, (min-width: 640px) 50vw, 100vw' }) %>
             <p class="eyebrow"><%= s.pillar_name %> &middot; <%= fmtDate(s.published_at) %></p>
             <h2 class="card-title"><%= s.title %></h2>
             <p><%= excerpt(s.body, 150) %></p>
-            <p class="pill-row card-foot"><a class="pill-link" href="/stories/<%= s.slug %>">Read this story<span class="visually-hidden">: <%= s.title %></span></a></p>
+            <p class="pill-row card-foot"><a class="pill-link" href="<%= storyPath(s) %>">Read this story<span class="visually-hidden">: <%= s.title %></span></a></p>
           </article>
         <% }) %>
       </div>
       <% if (moreUrl) { %>
-        <p class="load-more-row"><a class="pill-link" href="<%= moreUrl %>" data-load-more="#story-list">Load more stories</a></p>
+        <p class="load-more-row"><a class="pill-link" href="<%= moreUrl %>" data-load-more="#story-list">Load More Stories</a></p>
       <% } %>
       <%# Tells screen reader users when more stories have been added. %>
       <p class="visually-hidden" role="status" data-load-more-status></p>

@@ -24,3 +24,6 @@ Thumbs.db
 
 # Test output
 /test-results/
+
+# Working copies for parallel work (git worktrees); each is its own branch
+/.claude/worktrees/

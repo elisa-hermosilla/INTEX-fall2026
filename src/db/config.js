@@ -19,6 +19,10 @@ function sslOption() {
 const connection = {
   connectionString: config.db.url,
   ssl: sslOption(),
+  // No query may run longer than 10 seconds. Without a limit, one blocked or
+  // runaway query holds its connection until it finishes, and with a small
+  // pool a handful of those stops every page on the site (v0.4, LOAD-06).
+  statement_timeout: 10000,
 };
 
 module.exports = {
@@ -30,6 +34,9 @@ module.exports = {
   // One small pool per app process. The Supabase session pooler has a low
   // connection limit, so keep max modest.
   pool: { min: 0, max: config.db.poolMax },
+  // When every connection is busy, a request waits at most 5 seconds for one
+  // and then fails with an error page, rather than hanging for a minute.
+  acquireConnectionTimeout: 5000,
   migrations: {
     directory: path.join(__dirname, 'migrations'),
     // Keep Knex's bookkeeping tables out of the app schemas.

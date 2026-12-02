@@ -1,6 +1,11 @@
-<%# Tells a staff member an inquiry is theirs. Locals: heading, ownerFirstName, contactName, link. %>
+<%# Tells a staff member a contact is theirs. Locals: heading, ownerFirstName, contactName, link, addedBy (a staff name when the contact was added by hand, else null). %>
 <h1 style="<%= S.h1 %>"><%= heading %></h1>
 <p style="<%= S.p %>">Hello <%= ownerFirstName %>,</p>
+<% if (locals.addedBy) { %>
+<p style="<%= S.p %>"><strong><%= contactName %></strong> was added by <%= addedBy %> and you are the owner.</p>
+<%- button('Open the contact', link) %>
+<% } else { %>
 <p style="<%= S.p %>"><strong><%= contactName %></strong> has sent SR&amp;C an inquiry and you are the owner.</p>
 <%- button('Open the inquiry', link) %>
 <p style="<%= S.small %>">Please reply within 5 business days.</p>
+<% } %>

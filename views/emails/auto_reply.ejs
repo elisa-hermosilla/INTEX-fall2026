@@ -1,6 +1,4 @@
-<%# Receipt for a public inquiry. Locals: firstName, message (the person's own words, shown back as plain text). %>
+<%# Receipt for a public inquiry. Locals: firstName. It does not quote the message back (v0.4, SEC-14): the address was typed by a stranger, so SR&C must not relay anyone's words from its own sender address. %>
 <h1 style="<%= S.h1 %>">We received your message</h1>
 <p style="<%= S.p %>">Dear <%= firstName %>,</p>
-<p style="<%= S.p %>">Thank you for contacting Solomon Rise &amp; Care Association. A member of our team will read your message and reply within 5 business days.</p>
-<h2 style="<%= S.h2 %>">Your message</h2>
-<div class="box" style="<%= S.quote %>white-space:pre-wrap;"><%= message %></div>
+<p style="<%= S.p %>">Thank you for contacting Solomon Rise &amp; Care Association. We received your message. A member of our team will read it and reply within 5 business days.</p>

@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/vendor/toastui/toastui-editor.min.css">
   <link rel="stylesheet" href="/css/admin-editor.css">
   <script src="/vendor/toastui/toastui-editor-all.min.js" defer></script>
+  <script src="/js/md-sanitize.js" defer></script>
   <script src="/js/admin-editor.js" defer></script>
 <% } %>
 <% const off = canEdit ? '' : 'disabled'; %>
@@ -23,7 +24,7 @@
   <% if (def.type === 'text' || def.type === 'slug') { %>
     <div class="field <%= error ? 'has-error' : '' %>">
       <label for="<%= id %>"><%= def.label %> <% if (!def.required) { %><span class="opt">(optional)</span><% } %></label>
-      <input type="text" id="<%= id %>" name="<%= id %>" value="<%= value || '' %>" <% if (def.max) { %>maxlength="<%= def.max %>"<% } %> <% if (def.required) { %>required<% } %> <% if (describedBy) { %>aria-describedby="<%= describedBy %>"<% } %> <%= off %>>
+      <input type="text" id="<%= id %>" name="<%= id %>" value="<%= value || '' %>" <% if (def.max) { %>maxlength="<%= def.max %>"<% } %> <% if (def.required) { %>required<% } %> <% if (describedBy) { %>aria-describedby="<%= describedBy %>"<% } %> <% if (error) { %>aria-invalid="true"<% } %> <%= off %>>
       <% if (def.hint) { %><span class="hint" id="<%= id %>-hint"><%= def.hint %></span><% } %>
       <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
     </div>
@@ -39,7 +40,7 @@
         <button type="button" class="button button-outline button-small" data-md="list" <%= off %>>Bulleted list</button>
         <button type="button" class="button button-outline button-small" data-md="preview">Preview</button>
       </div>
-      <textarea id="<%= id %>" name="<%= id %>" rows="<%= (def.max || 0) > 3000 ? 12 : 5 %>" <% if (def.max) { %>maxlength="<%= def.max %>"<% } %> <% if (def.required) { %>required<% } %> aria-describedby="<%= id %>-md <%= describedBy %>" data-rich-editor <%= off %>><%= value || '' %></textarea>
+      <textarea id="<%= id %>" name="<%= id %>" rows="<%= (def.max || 0) > 3000 ? 12 : 5 %>" <% if (def.max) { %>maxlength="<%= def.max %>"<% } %> <% if (def.required) { %>required<% } %> aria-describedby="<%= id %>-md <%= describedBy %>" <% if (error) { %>aria-invalid="true"<% } %> data-rich-editor <%= off %>><%= locals.forEditor ? forEditor(value) : (value || '') %></textarea>
       <span class="hint" id="<%= id %>-md" data-md-hint>Markdown: **bold**, *italic*, [link text](https://address), and lines starting with "- " for a list.</span>
       <% if (def.hint) { %><span class="hint" id="<%= id %>-hint"><%= def.hint %></span><% } %>
       <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
@@ -49,15 +50,16 @@
   <% } else if (def.type === 'list') { %>
     <div class="field <%= error ? 'has-error' : '' %>">
       <label for="<%= id %>"><%= def.label %></label>
-      <textarea id="<%= id %>" name="<%= id %>" rows="6" <% if (describedBy) { %>aria-describedby="<%= describedBy %>"<% } %> <%= off %>><%= (value || []).join('\n') %></textarea>
+      <textarea id="<%= id %>" name="<%= id %>" rows="6" <% if (describedBy) { %>aria-describedby="<%= describedBy %>"<% } %> <% if (error) { %>aria-invalid="true"<% } %> <%= off %>><%= (value || []).join('\n') %></textarea>
       <% if (def.hint) { %><span class="hint" id="<%= id %>-hint"><%= def.hint %></span><% } %>
       <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
     </div>
 
   <% } else if (def.type === 'checkbox') { %>
     <div class="field">
-      <label class="check"><input type="checkbox" name="<%= id %>" value="1" <%= value ? 'checked' : '' %> <%= off %>> <span><%= def.label %></span></label>
+      <label class="check"><input type="checkbox" id="<%= id %>" name="<%= id %>" value="1" <%= value ? 'checked' : '' %> <% if (error) { %>aria-invalid="true" aria-describedby="<%= id %>-error"<% } %> <%= off %>> <span><%= def.label %></span></label>
       <% if (def.hint) { %><span class="hint"><%= def.hint %></span><% } %>
+      <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
     </div>
 
   <% } else if (def.type === 'photo') {
@@ -74,7 +76,7 @@
       <input type="hidden" name="<%= n %>_current" value="<%= photo.photo_id || '' %>">
       <% if (canEdit) { %>
         <details class="photo-chooser">
-          <summary><span class="button button-outline button-small"><%- icon('image') %> Choose photo</span></summary>
+          <summary><span class="button button-outline button-small"><%- icon('image') %> Choose Photo</span></summary>
           <div class="photo-options">
             <label class="check"><input type="radio" name="<%= n %>_id" value="keep" checked> <span>Keep the current <%= photo.photo_id ? 'photo' : 'choice (no photo)' %></span></label>
             <% if (photo.photo_id) { %><label class="check"><input type="radio" name="<%= n %>_id" value="none"> <span>No photo</span></label><% } %>
@@ -97,7 +99,7 @@
         <span class="hint">Only photos with consent can be chosen. Resized and compressed on upload.</span>
       <% } %>
       <label for="<%= n %>_alt">Photo alt text</label>
-      <input type="text" id="<%= n %>_alt" name="<%= n %>_alt" value="<%= photo.alt || '' %>" maxlength="255" aria-describedby="<%= n %>-alt-hint <%= error ? id + '-error' : '' %>" <%= off %>>
+      <input type="text" id="<%= n %>_alt" name="<%= n %>_alt" value="<%= photo.alt || '' %>" maxlength="255" aria-describedby="<%= n %>-alt-hint <%= error ? id + '-error' : '' %>" <% if (error) { %>aria-invalid="true"<% } %> <%= off %>>
       <span class="hint" id="<%= n %>-alt-hint">Describe the photo for people who cannot see it. Required when a photo is set.</span>
       <% if (error) { %><span class="field-error" id="<%= id %>-error"><%= error %></span><% } %>
     </fieldset>

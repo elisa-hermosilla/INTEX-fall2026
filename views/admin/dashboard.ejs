@@ -3,7 +3,7 @@
   const row = (i) => `
     <li>
       <a class="item" href="/admin/inquiries/${i.id}">
-        <span class="item-title"><span>${escapeHtml(i.first_name)} ${escapeHtml(i.last_name)}</span><span class="small muted">${escapeHtml(fmtDate(i.submitted_at, { year: false }))}</span></span>
+        <span class="item-title"><span>${escapeHtml(fullName(i.first_name, i.last_name))}</span><span class="small muted">${escapeHtml(fmtDate(i.submitted_at, { year: false }))}</span></span>
         <span class="small muted">${escapeHtml(i.type_label)}</span>
         ${i.business_days_waiting ? `<span class="overdue">${icon('flag', { size: 16 })} Overdue: ${i.business_days_waiting} business days, no reply</span>` : ''}
       </a>
@@ -17,14 +17,15 @@
 </div>
 
 <div class="stat-grid">
-  <a class="stat" href="/admin/inquiries?tab=all">
+  <%# Each number is the number of rows of the list its card opens (one shared definition: src/db/queries/crm.js). %>
+  <a class="stat" href="/admin/inquiries?tab=all&amp;show=open">
     <b>Open inquiries</b>
-    <span class="figure"><%= fmtNumber(metrics.open) %></span>
-    <small>Still being worked</small>
+    <span class="figure" data-metric="open"><%= fmtNumber(metrics.open) %></span>
+    <small>New, contacted or in conversation</small>
   </a>
   <a class="stat" href="/admin/inquiries?tab=all&amp;show=overdue">
     <b>Overdue inquiries</b>
-    <span class="figure <%= metrics.overdue ? 'figure-danger' : '' %>"><%= fmtNumber(metrics.overdue) %></span>
+    <span class="figure <%= metrics.overdue ? 'figure-danger' : '' %>" data-metric="overdue"><%= fmtNumber(metrics.overdue) %></span>
     <small>No reply after 5 business days</small>
   </a>
   <a class="stat" href="/admin/entries">
@@ -42,20 +43,26 @@
 <%# The three widgets sit side by side whenever there is room (v0.2), and stack on a phone. %>
 <div class="dash-grid">
   <section class="card dash-card">
-    <h2>Assigned to me</h2>
-    <% if (assignedToMe.length === 0) { %>
-      <p class="muted dash-empty">No inquiries are waiting for your reply.</p>
+    <h2>Assigned to me <span class="tab-count" data-metric="mine"><%= fmtNumber(assignedToMe.total) %></span></h2>
+    <% if (assignedToMe.rows.length === 0) { %>
+      <p class="muted dash-empty">No open inquiries are assigned to you.</p>
     <% } %>
-    <ul class="item-list"><%- assignedToMe.map(row).join('') %></ul>
-    <p class="dash-more"><a href="/admin/inquiries?tab=mine">All inquiries assigned to me</a></p>
+    <ul class="item-list"><%- assignedToMe.rows.map(row).join('') %></ul>
+    <p class="dash-more">
+      <% if (assignedToMe.total > assignedToMe.rows.length) { %><span class="small muted">Showing <%= fmtNumber(assignedToMe.rows.length) %> of <%= fmtNumber(assignedToMe.total) %>.</span> <% } %>
+      <a href="/admin/inquiries?tab=mine">All inquiries assigned to me</a>
+    </p>
   </section>
   <section class="card dash-card">
-    <h2>Unassigned</h2>
-    <% if (unassigned.length === 0) { %>
-      <p class="muted dash-empty">Every inquiry has an owner.</p>
+    <h2>Unassigned <span class="tab-count" data-metric="unassigned"><%= fmtNumber(unassigned.total) %></span></h2>
+    <% if (unassigned.rows.length === 0) { %>
+      <p class="muted dash-empty">Every open inquiry has an owner.</p>
     <% } %>
-    <ul class="item-list"><%- unassigned.map(row).join('') %></ul>
-    <p class="dash-more"><a href="/admin/inquiries?tab=unassigned">All unassigned inquiries</a></p>
+    <ul class="item-list"><%- unassigned.rows.map(row).join('') %></ul>
+    <p class="dash-more">
+      <% if (unassigned.total > unassigned.rows.length) { %><span class="small muted">Showing <%= fmtNumber(unassigned.rows.length) %> of <%= fmtNumber(unassigned.total) %>.</span> <% } %>
+      <a href="/admin/inquiries?tab=unassigned">All unassigned inquiries</a>
+    </p>
   </section>
   <section class="card dash-chart">
     <%- chart %>

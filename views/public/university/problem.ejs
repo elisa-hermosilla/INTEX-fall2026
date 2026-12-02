@@ -1,11 +1,7 @@
 <%# One open problem and its application form. Locals: problem, descriptionHtml, values, errors. %>
-<%- include('../../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
+<%- include('../../partials/head', { title: errorTitle(title, errors), description: description, styles: ['/css/public.css', '/css/university.css', '/css/public-info.css'] }) %>
 <%- include('../../partials/public-header', { active: 'info' }) %>
-<%
-  const errorKeys = Object.keys(errors);
-  const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : '';
-  const describe = (name, hint) => `aria-describedby="${[hint, errors[name] ? `${name}-error` : ''].filter(Boolean).join(' ')}"`;
-%>
+<%# The shared error pattern (A11Y-07): fieldAria / fieldError, a summary that takes focus, "Error:" in the title. %>
 <main id="main">
   <div class="container section">
     <p class="back-row"><a class="pill-link" href="/university-projects">&larr; University Projects</a></p>
@@ -22,7 +18,7 @@
           <div><dt class="small muted">How funding works</dt><dd>Funding released at milestones, after a short progress report for each one.</dd></div>
           <% if (problem.posted_at) { %><div><dt class="small muted">Posted</dt><dd><%= fmtDate(problem.posted_at) %></dd></div><% } %>
         </dl>
-        <p><a class="button" href="#apply">Apply with your team</a></p>
+        <p><a class="button" href="#apply">Apply with Your Team</a></p>
       </div>
     </div>
   </div>
@@ -41,17 +37,14 @@
 
   <div class="band" id="apply">
     <div class="container">
-      <form class="card form-card" method="post" action="/university-projects/<%= problem.id %>/apply#apply" novalidate>
+      <form class="card form-card" method="post" action="/university-projects/<%= problem.id %>/apply#apply" novalidate data-once>
         <% if (csrfToken) { %><input type="hidden" name="_csrf" value="<%= csrfToken %>"><% } %>
+        <%# One-time token: a double click, or the same team sending twice, applies once (PUB-03). %>
+        <%- onceField() %>
         <h2>Apply with your team</h2>
         <p class="muted">We ask only for what we need to review your application. We do not collect a list of students.</p>
 
-        <% if (errorKeys.length) { %>
-          <div class="error-summary" role="alert" tabindex="-1">
-            <h2>Please fix <%= errorKeys.length === 1 ? 'this problem' : 'these problems' %></h2>
-            <ul><% errorKeys.forEach(function (k) { %><li><a href="#<%= k %>"><%= errors[k] %></a></li><% }) %></ul>
-          </div>
-        <% } %>
+        <%- include('../../partials/form-errors', { errors: errors }) %>
 
         <%# Honeypot: hidden from people, tempting to bots. %>
         <div class="hp-field" aria-hidden="true">
@@ -62,18 +55,18 @@
         <div class="form-grid">
           <div class="field <%= errors.team_name ? 'has-error' : '' %>">
             <label for="team_name">Team name <span class="req">(required)</span></label>
-            <input id="team_name" name="team_name" type="text" maxlength="150" value="<%= values.team_name %>" required <%- errors.team_name ? describe('team_name', '') : '' %>>
-            <%- err('team_name') %>
+            <input id="team_name" name="team_name" type="text" maxlength="150" value="<%= values.team_name %>" required <%- fieldAria(errors, 'team_name') %>>
+            <%- fieldError(errors, 'team_name') %>
           </div>
           <div class="field <%= errors.team_size ? 'has-error' : '' %>">
             <label for="team_size">Number of students <span class="req">(required)</span></label>
-            <input id="team_size" name="team_size" type="number" inputmode="numeric" min="1" max="50" value="<%= values.team_size %>" required <%- errors.team_size ? describe('team_size', '') : '' %>>
-            <%- err('team_size') %>
+            <input id="team_size" name="team_size" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="<%= values.team_size %>" required <%- fieldAria(errors, 'team_size') %>>
+            <%- fieldError(errors, 'team_size') %>
           </div>
           <div class="field <%= errors.university ? 'has-error' : '' %>">
             <label for="university">University <span class="req">(required)</span></label>
-            <input id="university" name="university" type="text" maxlength="150" value="<%= values.university %>" autocomplete="organization" required <%- errors.university ? describe('university', '') : '' %>>
-            <%- err('university') %>
+            <input id="university" name="university" type="text" maxlength="150" value="<%= values.university %>" autocomplete="organization" required <%- fieldAria(errors, 'university') %>>
+            <%- fieldError(errors, 'university') %>
           </div>
           <div class="field">
             <label for="program">Program or course <span class="opt">(optional)</span></label>
@@ -81,30 +74,30 @@
           </div>
           <div class="field <%= errors.lead_name ? 'has-error' : '' %>">
             <label for="lead_name">Team lead name <span class="req">(required)</span></label>
-            <input id="lead_name" name="lead_name" type="text" maxlength="200" value="<%= values.lead_name %>" autocomplete="name" required <%- errors.lead_name ? describe('lead_name', '') : '' %>>
-            <%- err('lead_name') %>
+            <input id="lead_name" name="lead_name" type="text" maxlength="200" value="<%= values.lead_name %>" autocomplete="name" required <%- fieldAria(errors, 'lead_name') %>>
+            <%- fieldError(errors, 'lead_name') %>
           </div>
           <div class="field <%= errors.lead_email ? 'has-error' : '' %>">
             <label for="lead_email">Team lead email <span class="req">(required)</span></label>
-            <input id="lead_email" name="lead_email" type="email" maxlength="254" value="<%= values.lead_email %>" autocomplete="email" required <%- describe('lead_email', 'lead_email-hint') %>>
+            <input id="lead_email" name="lead_email" type="email" maxlength="254" value="<%= values.lead_email %>" autocomplete="email" required <%- fieldAria(errors, 'lead_email', { hint: true }) %>>
             <span class="hint" id="lead_email-hint">We send the result, and the private progress-report link, to this address.</span>
-            <%- err('lead_email') %>
+            <%- fieldError(errors, 'lead_email') %>
           </div>
           <div class="field full <%= errors.proposal ? 'has-error' : '' %>">
             <label for="proposal">Your proposal <span class="req">(required)</span></label>
-            <textarea id="proposal" name="proposal" rows="8" maxlength="8000" required <%- describe('proposal', 'proposal-hint') %>><%= values.proposal %></textarea>
+            <textarea id="proposal" name="proposal" rows="8" maxlength="8000" required <%- fieldAria(errors, 'proposal', { hint: true }) %>><%= values.proposal %></textarea>
             <span class="hint" id="proposal-hint">What you would build or do, how you would test it with SR&amp;C staff, your timeline, and what SR&amp;C keeps when you finish.</span>
-            <%- err('proposal') %>
+            <%- fieldError(errors, 'proposal') %>
           </div>
         </div>
 
         <div class="field <%= errors.consent ? 'has-error' : '' %>">
-          <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" <%= values.consent ? 'checked' : '' %> required <%- errors.consent ? describe('consent', '') : '' %>> <span>I agree to be contacted by SR&amp;C about this application. <span class="req">(required)</span></span></label>
-          <%- err('consent') %>
+          <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" <%= values.consent ? 'checked' : '' %> required <%- fieldAria(errors, 'consent') %>> <span>I agree to be contacted by SR&amp;C about this application. <span class="req">(required)</span></span></label>
+          <%- fieldError(errors, 'consent') %>
         </div>
 
         <div class="button-row">
-          <button class="button" type="submit">Send application</button>
+          <button class="button" type="submit">Send Application</button>
           <span class="small muted">You will get an email confirmation. <a href="/privacy">Privacy policy</a></span>
         </div>
       </form>
