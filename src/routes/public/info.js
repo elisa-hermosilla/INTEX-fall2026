@@ -58,7 +58,7 @@ function mapPoint(p) {
 router.get('/impact', async (req, res) => {
   // The pins come from report.v_map_points (LOAD-02): one pass over the
   // approved entries, not a set of subqueries for every project.
-  const [page, pillars, projects, key, completedPeople, headline] = await Promise.all([q.pageBlocks('info'), q.pillars(), q.mapPoints(), q.keyResults(), q.completedProjectsPeopleServed(), q.headline()]);
+  const [page, pillars, projects, key] = await Promise.all([q.pageBlocks('info'), q.pillars(), q.mapPoints(), q.keyResults()]);
   // ?project=<id> comes from the map-pin buttons on project and business
   // cards: the map opens with that pin selected. It wins over a pillar filter,
   // which could otherwise hide the very pin that was asked for.
@@ -77,6 +77,8 @@ router.get('/impact', async (req, res) => {
 
   const shown = mapPillar ? projects.filter((p) => p.pillar_code === mapPillar.code) : projects;
   const points = shown.filter((p) => p.latitude !== null && p.longitude !== null).map(mapPoint);
+  // For the chosen pillar only when the map is filtered, so the line matches the pins shown.
+  const completedPeople = await q.completedProjectsPeopleServed({ pillarCode: mapPillar ? mapPillar.code : null });
   res.render('public/impact', {
     title: 'Impact & Results',
     description: page.intro.text,
@@ -87,7 +89,6 @@ router.get('/impact', async (req, res) => {
     // "Includes N people served by completed projects": those projects are history
     // and stay in the totals, but have no pin, so this reconciles the pins with the headline.
     completedPeople,
-    totalPeople: Number(headline.people_served) || 0,
     projectsLink: mapPillar ? `/projects?pillar=${mapPillar.code}` : '/projects',
     // Put in the page as a JSON data block (not a script that runs). "<" is
     // written as \u003c so no project name can close the block early.

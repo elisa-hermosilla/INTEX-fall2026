@@ -120,8 +120,13 @@ function mapPoints() {
  * because they are history, but those projects have no pin on the map, so the
  * Impact page says how many of the people in the headline they account for.
  */
-async function completedProjectsPeopleServed() {
-  const row = await knex('v_approved_entry as a').join('project as p', 'p.id', 'a.project_id').where('p.is_active', false).sum({ n: 'a.people_served' }).first();
+async function completedProjectsPeopleServed({ pillarCode = null } = {}) {
+  const row = await knex('v_approved_entry as a')
+    .join('project as p', 'p.id', 'a.project_id')
+    .where('p.is_active', false)
+    .modify((query) => pillarCode && query.where('a.pillar_code', pillarCode))
+    .sum({ n: 'a.people_served' })
+    .first();
   return Number(row && row.n) || 0;
 }
 

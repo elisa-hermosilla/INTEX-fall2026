@@ -65,7 +65,9 @@ router.get('/sitemap.xml', async (req, res) => {
 });
 
 router.get('/favicon.ico', (req, res, next) => {
-  res.sendFile(path.join(__dirname, '..', '..', '..', 'public', 'brand', 'favicon.ico'), { maxAge: '7d' }, (err) => {
+  // "root" (not a joined path) so a project folder with a dot in its path, such as a
+  // git worktree under .claude, is not refused as a hidden file.
+  res.sendFile('brand/favicon.ico', { root: path.join(__dirname, '..', '..', '..', 'public'), maxAge: '7d' }, (err) => {
     if (err) next(err);
   });
 });

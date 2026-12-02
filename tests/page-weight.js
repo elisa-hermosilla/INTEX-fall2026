@@ -9,7 +9,7 @@ const { startApp, launch, knex } = require('./helpers');
 
 const BUDGET = 1024 * 1024;
 // The story and business addresses are filled in from the demo data at run time.
-const DEFAULT_PATHS = ['/app/', '/', '/about', '/get-involved', '/contact', '/impact', '/stories', '/projects', '/documents', '/university-projects', '/pillars/education', '/pillars/basic-human-needs', 'STORY', 'BUSINESS'];
+const DEFAULT_PATHS = ['/app/', '/', '/about', '/get-involved', '/contact', '/impact', '/stories', '/projects', '/documents', '/university-projects', '/privacy', '/projects?tab=businesses', '/pillars/education', '/pillars/basic-human-needs', 'STORY', 'BUSINESS'];
 
 async function measure(browser, url) {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
