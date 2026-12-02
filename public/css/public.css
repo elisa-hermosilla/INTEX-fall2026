@@ -100,6 +100,22 @@ main [tabindex] {
   flex: none;
 }
 
+/* On the teal bands the color logo sits on a small white chip (v0.5 review):
+   its dark lettering cannot be read on teal, and the team wanted the colored
+   logo there, not the black-and-white one. */
+.logo-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  line-height: 0;
+}
+
+.logo-chip .logo-full {
+  width: 150px;
+}
+
 .main-nav {
   margin-left: auto; /* pushes the items fully to the right */
 }
@@ -1679,12 +1695,15 @@ main .prose a:focus-visible {
 
 .hero-media {
   position: relative;
-  aspect-ratio: 3 / 2; /* phones: the space is reserved before the photo loads */
+  aspect-ratio: 3 / 2; /* the space is reserved before the photo loads */
+  margin: 0 var(--space-4) var(--space-6);
+  border-radius: var(--radius-card);
+  overflow: hidden; /* the rounded corners clip the photo */
   background: var(--placeholder);
   animation: hero-fade 600ms var(--ease) 250ms both;
 }
 
-/* The photo fills its box: no border, no rounded corners. */
+/* The photo fills its rounded box. */
 .hero-media > img,
 .hero-media > .photo-placeholder {
   position: absolute;
@@ -1696,6 +1715,18 @@ main .prose a:focus-visible {
   object-fit: cover;
   border: 0;
   border-radius: 0;
+}
+
+/* A picture marked data-fade-on-load fades in when its file has arrived
+   (reveal.js adds is-loaded). Only while reveal-on is set: with JavaScript
+   off, or reduced motion, the picture is simply shown. */
+.reveal-on img[data-fade-on-load] {
+  opacity: 0;
+  transition: opacity 600ms var(--ease);
+}
+
+.reveal-on img[data-fade-on-load].is-loaded {
+  opacity: 1;
 }
 
 @keyframes hero-in {
@@ -1718,24 +1749,30 @@ main .prose a:focus-visible {
     min-height: clamp(30rem, calc(100svh - var(--header-h)), 62rem);
   }
 
+  /* The text lines up with the page's usual left edge (the 72rem container,
+     so it sits under the logo). The photo side is the larger one and may
+     reach a little further right than the container, which is what makes the
+     photo big; it always keeps a margin from the window edge. */
   .hero-grid {
     display: grid;
     flex: 1;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+    gap: var(--space-7);
     width: 100%;
+    padding: var(--space-6) max(var(--space-6), calc((100vw - 84rem) / 2)) var(--space-6) max(var(--space-4), calc((100vw - 72rem) / 2 + var(--space-4)));
   }
 
-  /* The text lines up with the page's usual left edge (the 72rem container). */
   .hero-text {
-    align-self: center;
-    padding: var(--space-7) var(--space-6) var(--space-7) max(var(--space-4), calc((100vw - 72rem) / 2 + var(--space-4)));
+    padding: 0;
   }
 
-  /* The photo runs to the right edge of the window; a slight diagonal splits it from the text. */
+  /* A large rounded rectangle, never taller than most of the window. */
   .hero-media {
-    aspect-ratio: auto;
-    clip-path: polygon(4rem 0, 100% 0, 100% 100%, 0 100%);
+    aspect-ratio: 4 / 3;
+    max-height: 72vh;
+    max-height: 72svh;
+    margin: 0;
   }
 }
 

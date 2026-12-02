@@ -47,9 +47,19 @@
 
 /* The horizontal logo picture in the sidebar (v0.5), and the small word
    after it that says which site this is. */
+/* The color logo on a white chip, as in the public top bar. */
+.logo-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  line-height: 0;
+}
+
 .sidebar-brand .logo-full {
   display: block;
-  width: 176px;
+  width: 150px;
   max-width: 100%;
   height: auto;
 }

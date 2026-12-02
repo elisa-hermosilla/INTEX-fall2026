@@ -17,10 +17,12 @@
   <%#
     Header (v0.5): fills one laptop screen on its own (public.css sets the
     height from the window height minus the top bar), so nothing from "What
-    guides us" shows below it. Wide screens: text on the left, the photo on
-    the right running to the window edge, split by a slight diagonal. Phones:
-    stacked, text first. The text and then the photo fade in (CSS only, so
-    the content is always there with JavaScript off).
+    guides us" shows below it. Wide screens: text on the left and a large
+    photo on the right, a rectangle with rounded corners inside the page's
+    usual width (the diagonal, full-bleed version was tried and dropped after
+    review). Phones: stacked, text first. The text fades in first; the photo
+    fades in when its file has arrived. With JavaScript off everything is
+    simply there.
   %>
   <section class="hero">
     <div class="hero-grid">
@@ -39,7 +41,7 @@
       <%# The photo's box is sized by the header, not by the image, so nothing moves when it arrives.
           The largest image above the fold loads straight away; everything below is lazy. %>
       <div class="hero-media">
-        <%- include('partials/photo', { photo: home.hero_photo.photo, cls: 'photo hero-photo', placeholder: 'Leading photo: community project', eager: true, sizes: '(min-width: 860px) 50vw, 100vw' }) %>
+        <%- include('partials/photo', { photo: home.hero_photo.photo, cls: 'photo hero-photo', placeholder: 'Leading photo: community project', eager: true, fade: true, sizes: '(min-width: 1152px) 620px, (min-width: 860px) 55vw, 100vw' }) %>
       </div>
     </div>
   </section>

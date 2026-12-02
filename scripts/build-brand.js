@@ -37,9 +37,10 @@ const WHITE = '#FFFFFF';
 
 // [source file, output name, width in CSS pixels]. Each is written at 1x and 2x.
 const SIZES = [
-  // The horizontal logo, white: public top bar and footer, admin sidebar (teal bands).
-  ['full-logos/transparent/full-rounded-white.png', 'logo-full-white', 176],
-  // The horizontal logo, color: light backgrounds (Site Management preview).
+  // The horizontal logo, color. On the teal bands (public top bar and footer,
+  // admin sidebar, Site Management preview) it sits on a small white chip:
+  // after review the team chose the colored logo over the white one, and its
+  // dark lettering cannot be read on teal without the chip.
   ['full-logos/transparent/full-rounded-color.png', 'logo-full-color', 176],
   // The horizontal logo on a white panel: HTML emails (readable in dark mode).
   ['full-logos/white-background/full-rounded-color.png', 'logo-email', 220],

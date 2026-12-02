@@ -319,7 +319,7 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 
 ### Logo files (version 0.5)
 
-`npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the team's corrected brand set in `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. The old folder with the misspelled horizontal logo is never read, and the build stops if a needed file is missing. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the copy with its own white background. `views/partials/logo.ejs` is the one place a page includes the logo.
+`npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the team's corrected brand set in `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. The old folder with the misspelled horizontal logo is never read, and the build stops if a needed file is missing. On the teal bands (public top bar and footer, admin sidebar) the color horizontal logo sits on a small white chip (`.logo-chip`), because its dark lettering cannot be read on teal. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the copy with its own white background. `views/partials/logo.ejs` is the one place a page includes the logo.
 
 ### Add text to the field app
 

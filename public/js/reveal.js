@@ -20,8 +20,19 @@
 //      no inset);
 //   2. an element taller than the window is never hidden at all: it is shown
 //      at once, because it cannot "enter" in the way the animation assumes;
-//   3. a fallback shows everything 1.5 seconds after the page is ready, in case
-//      anything else goes wrong (a script error, an observer that never fires).
+//   3. a safety net shows anything that is on screen (or above it) and still
+//      hidden, in case the observer never fires. It runs 1.5 seconds after the
+//      page is ready and again whenever the page is scrolled or resized.
+//
+// v0.5 (review). Rule 3 used to show EVERYTHING after 1.5 seconds, including
+// sections far below. Nothing could stay blank, but nothing was left to fade
+// in when the reader scrolled down either: the whole page had "loaded in" at
+// once. The safety net now only shows what the reader has reached, so sections
+// below still fade in as they come into view.
+//
+// The home header photo fades in when its file has arrived (it used to just
+// appear): see fadeInWhenLoaded below and ".reveal-on [data-fade-on-load]"
+// in public.css.
 
 (function () {
   'use strict';
@@ -33,7 +44,7 @@
   root.classList.add('reveal-on');
 
   var STEP_MS = 160; // gap between one item of a group and the next
-  var FALLBACK_MS = 1500; // everything is shown this long after the page is ready
+  var FALLBACK_MS = 1500; // the first safety-net check, this long after the page is ready
 
   function show(el, delay) {
     setTimeout(function () {
@@ -49,19 +60,53 @@
     return el.offsetHeight > (window.innerHeight || document.documentElement.clientHeight);
   }
 
+  // What is still waiting to be shown: single elements, and groups whose
+  // children appear one at a time.
+  var waiting = [];
+
+  function reveal(el) {
+    var at = waiting.indexOf(el);
+    if (at === -1) return; // already shown
+    waiting.splice(at, 1);
+    if (el.hasAttribute('data-reveal-group')) {
+      // If the group sits inside a revealing section, let that fade start first.
+      var base = el.closest('[data-reveal]') ? 250 : 0;
+      var step = 0;
+      Array.prototype.forEach.call(el.children, function (child) {
+        if (child.classList.contains('is-visible')) return;
+        show(child, base + step * STEP_MS);
+        step += 1;
+      });
+    } else {
+      show(el, 0);
+    }
+  }
+
+  // The safety net (rule 3): anything whose top edge is above the bottom of
+  // the window has been reached by the reader, so it must be visible.
+  function showWhatIsReached() {
+    var bottom = window.innerHeight || document.documentElement.clientHeight;
+    waiting.slice().forEach(function (el) {
+      if (el.getBoundingClientRect().top < bottom) reveal(el);
+    });
+  }
+
+  // A picture that fades in when its file has arrived (the home header photo).
+  function fadeInWhenLoaded(img) {
+    function done() { img.classList.add('is-loaded'); }
+    if (img.complete) done();
+    else {
+      img.addEventListener('load', done);
+      img.addEventListener('error', done); // a broken picture must not stay hidden either
+    }
+  }
+
   function start() {
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
-        var el = entry.target;
-        observer.unobserve(el);
-        if (el.hasAttribute('data-reveal-group')) {
-          // If the group sits inside a revealing section, let that fade start first.
-          var base = el.closest('[data-reveal]') ? 250 : 0;
-          Array.prototype.forEach.call(el.children, function (child, i) { show(child, base + i * STEP_MS); });
-        } else {
-          show(el, 0);
-        }
+        observer.unobserve(entry.target);
+        reveal(entry.target);
       });
     // Any part of the element in the window counts (threshold 0), and the
     // window is not inset: both used to make elements wait for more than they should.
@@ -92,13 +137,23 @@
         show(el, 0);
         return;
       }
+      waiting.push(el);
       observer.observe(el);
     });
 
-    // Safety net: whatever is still hidden after a short while is shown, so a
-    // page can never stay blank (A11Y-02). Removing the class lifts every rule
-    // that hides anything.
-    setTimeout(function () { root.classList.remove('reveal-on'); }, FALLBACK_MS);
+    document.querySelectorAll('img[data-fade-on-load]').forEach(fadeInWhenLoaded);
+
+    // Safety net (A11Y-02): a page can never stay blank where the reader is.
+    setTimeout(showWhatIsReached, FALLBACK_MS);
+    var queued = false;
+    function soon() {
+      if (queued) return;
+      queued = true;
+      setTimeout(function () { queued = false; showWhatIsReached(); }, 200);
+    }
+    window.addEventListener('scroll', soon, { passive: true });
+    window.addEventListener('resize', soon);
+    // On paper everything is shown: removing the class lifts every rule that hides anything.
     window.addEventListener('beforeprint', function () { root.classList.remove('reveal-on'); });
   }
 

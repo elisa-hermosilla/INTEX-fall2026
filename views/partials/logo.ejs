@@ -4,8 +4,11 @@
   public/brand/.
 
   Locals:
-    variant  'white'   the horizontal logo in white (teal bands: public top bar
-                       and footer, admin sidebar)
+    variant  'white'   for teal bands (public top bar and footer, admin
+                       sidebar): the COLOR horizontal logo on a small white
+                       chip. The name is kept from when this was the white
+                       logo; after review the team wanted the colored logo
+                       here, and its dark lettering needs the white chip.
              'color'   the horizontal logo in color (light backgrounds)
              'stacked' the color logo with the icon above the name (sign-in pages)
              'icon'    the icon alone; add tone: 'white' on teal
@@ -22,4 +25,4 @@
   const logoVariant = locals.variant || (locals.onDark ? 'white' : 'color');
   const logoSize = locals.size || 40;
   const LOGO_ALT = 'Solomon Rise & Care Association';
-%><% if (logoVariant === 'stacked') { %><img class="logo-stacked" src="/brand/logo-stacked-color.png" srcset="/brand/logo-stacked-color@2x.png 2x" alt="<%= LOGO_ALT %>" width="168" height="121"><% } else if (logoVariant === 'icon') { const tone = locals.tone === 'white' ? 'white' : 'color'; %><img class="logo-mark" src="/brand/icon-<%= tone %>.png" srcset="/brand/icon-<%= tone %>@2x.png 2x" alt="<%= LOGO_ALT %>" width="<%= logoSize %>" height="<%= logoSize %>"><% } else { const tone = logoVariant === 'white' ? 'white' : 'color'; %><img class="logo-full" src="/brand/logo-full-<%= tone %>.png" srcset="/brand/logo-full-<%= tone %>@2x.png 2x" alt="<%= LOGO_ALT %>" width="176" height="40"><% if (locals.label) { %><span class="brand-label"><%= label %></span><% } %><% } %>
+%><% if (logoVariant === 'stacked') { %><img class="logo-stacked" src="/brand/logo-stacked-color.png" srcset="/brand/logo-stacked-color@2x.png 2x" alt="<%= LOGO_ALT %>" width="168" height="121"><% } else if (logoVariant === 'icon') { const tone = locals.tone === 'white' ? 'white' : 'color'; %><img class="logo-mark" src="/brand/icon-<%= tone %>.png" srcset="/brand/icon-<%= tone %>@2x.png 2x" alt="<%= LOGO_ALT %>" width="<%= logoSize %>" height="<%= logoSize %>"><% } else { %><% if (logoVariant === 'white') { %><span class="logo-chip"><% } %><img class="logo-full" src="/brand/logo-full-color.png" srcset="/brand/logo-full-color@2x.png 2x" alt="<%= LOGO_ALT %>" width="176" height="40"><% if (logoVariant === 'white') { %></span><% } %><% if (locals.label) { %><span class="brand-label"><%= label %></span><% } %><% } %>

@@ -54,14 +54,14 @@ The `a11y-02-reveal` test failed by chance in v0.4 full runs. The cause was in t
 ### Logo and brand
 
 - `scripts/build-brand.js` reads only `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. If a needed file is missing it stops; it never falls back to the old misspelled files. All files were present.
-- The horizontal white logo (`full-rounded-white`) is in the public top bar, the public footer and the admin sidebar (with a small "Admin" label). The icon-plus-text workaround in `views/partials/logo.ejs` is gone; the picture's alt text is the full name.
+- The horizontal color logo (`full-rounded-color`) sits on a small white chip in the public top bar, the public footer and the admin sidebar (with a small "Admin" label). This was changed after review; see "After review". The icon-plus-text workaround in `views/partials/logo.ejs` is gone; the picture's alt text is the full name.
 - Sign-in pages keep the stacked logo (`compact-rounded-color`). Error pages use the same top bar as the page they replace.
 - Emails use `full-rounded-color` from `white-background/`.
 - Tab icon: the 32 px transparent rounded icon, plus 16 and 48 px copies in `favicon.ico`.
 - Field app manifest: 192 and 512 rounded (`any`), 512 square (`maskable`). Apple touch icon: square, 180 px.
-- Site Management preview shows the same white logo on the same teal band as the live top bar.
+- Site Management preview shows the same logo chip on the same teal band as the live top bar.
 - The field app's service worker cache version is a hash of its files, so it changed by itself when the icons changed.
-- Checked in the browser at 390 and 1440 px: top bar, footer, admin sidebar (open and as the phone menu bar), sign-in, the 404 page. The white logo is readable on each teal band.
+- Checked in the browser at 390 and 1440 px: top bar, footer, admin sidebar (open and as the phone menu bar), sign-in, the 404 page. The logo is readable on each teal band.
 
 ### Answers to the v0.4 build report
 
@@ -74,9 +74,9 @@ The `a11y-02-reveal` test failed by chance in v0.4 full runs. The cause was in t
 
 ### Public site
 
-- **Home header:** fills the window height minus the top bar (minimum 30rem, maximum 62rem). Measured at 1366x768, 1440x900, 1920x1080 and 1280x600: "What guides us" starts exactly below. Text left; photo right to the window edge with a diagonal split; stacked with text first on phones. The buttons sit lower, with clear space.
+- **Home header:** fills the window height minus the top bar (minimum 30rem, maximum 62rem). Measured at 1366x768, 1440x900, 1920x1080 and 1280x600: "What guides us" starts exactly below. Text left; a large photo on the right, a rectangle with rounded corners (the diagonal split was dropped after review); stacked with text first on phones. The buttons sit lower, with clear space.
 - **Donate breathing:** three times on load, three more each time it scrolls back into view or the pointer rests on it; a 3% size change and a faint shadow; none with reduced motion.
-- **Fade-in:** text and buttons first, then the photo, whose space is reserved. Sections below fade in with one timing. Nothing is hidden without JavaScript.
+- **Fade-in:** text and buttons first, then the photo, which fades in when its file has arrived and whose space is reserved. Sections below fade in as you scroll to them, with one timing. Nothing is hidden without JavaScript.
 - **Other pages:** pause icon button on Current partners (named, `aria-pressed`, tooltip); larger "There's a place for you" text and button; centered board cards; "Read Bio" chip opening a modal; shorter map help text; "Key results" button removed; "View Project List"; story footer note removed.
 - **Continue Reading:** on the home success story (now a button), story cards, the story page's "More stories" and pillar pages.
 - **Vision and Values:** one block, vision first and then the value cards; Mission separate. Only the template changed; the Site Management fields are the same.
@@ -103,6 +103,19 @@ The `a11y-02-reveal` test failed by chance in v0.4 full runs. The cause was in t
 
 Each front end now scrolls an inner area inside the rounded box (public and field app) or keeps a short, rounded scrollbar clear of the corners (admin).
 
+## After review
+
+Jared looked at the first v0.5 build and asked for three changes. All three are done (commit `REVIEW_COMMIT`).
+
+1. **Home header photo.** The diagonal, full-bleed photo is gone. The photo is a rectangle with rounded corners again, and larger: about 680 by 510 px on a 1366 px laptop, wider than the text column. The text still lines up under the logo, and the header still fills one laptop screen.
+2. **Fade-ins on Home and About.** Everything used to fade in at once when the page loaded. The cause was the v0.4 safety net for A11Y-02: 1.5 seconds after load it showed the whole page, so nothing was left to fade in on scroll. The safety net now shows only what the reader has reached (anything whose top is above the bottom of the window), on a timer and on every scroll. A page still cannot stay blank, and sections below now fade in when you scroll to them. This applies to every public page, not only Home and About.
+3. **Header photo fade.** The photo used to pop in when its file finished loading. It now fades in at that moment.
+4. **Logo on teal.** The top bar, footer and admin sidebar showed the black-and-white version. They now show the unchanged color logo on a small white rounded chip (Jared's choice; the color logo's dark lettering cannot be read on teal). The unused white logo files were removed from `public/brand/`.
+
+New test: `tests/regressions/v05-home-header-fades.test.js` (24 checks: the header on two laptop sizes and a phone, fade on scroll on Home and About, the safety net with the observer switched off, the photo fade, and nothing hidden with JavaScript off or reduced motion). `a11y-02-reveal` was updated for the new safety net.
+
+Tests after these changes: the full regression suite gave **1,659 checks passed, 0 failed, in 65 test files**. `handoff` passed 6 of 6 and `switch-apps` 13 of 13. Home is 41 KB and About 43 KB on first load. These figures replace the ones under "Test results" for the regression suite.
+
 ## Decisions to review
 
 1. **Placeholders.** Until the team supplies real details, the public site shows marked placeholders, not invented facts:
@@ -124,7 +137,7 @@ Each front end now scrolls an inner area inside the rounded box (public and fiel
 - **Wording sweep:** every string key exists in English and Pijin, no old label is left, and every image has alt text. Nine buttons were not in Title Case and are fixed. Not changed: the field app's first-run link "Go to the admin site" (a sentence-style link, not the new control).
 - **Reject notes** still answer with a message at the top of the page (A11Y-07). Known limit, as agreed.
 - **The cleanup schedule** in production is still to be decided (`docs/runbook.md`).
-- **The home header photo** could not be seen with a real picture: the demo data has no home photo, so the placeholder tile shows. Choose one in Site Management and look at the diagonal edge.
+- **The home header photo:** the demo data has no home photo, so the live demo shows the placeholder tile until one is chosen in Site Management. The tests put a photo there and check its size and fade.
 
 ## Known limits
 

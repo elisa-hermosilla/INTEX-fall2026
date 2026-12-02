@@ -66,12 +66,22 @@ t.run(async ({ launch, base, knex }) => {
     }
   }
 
-  // --- the 1.5-second fallback on its own: no scrolling at all, a very short window
+  // --- the safety net on its own: no scrolling at all, a very short window.
+  // v0.5: the safety net shows what the reader has REACHED (everything whose top
+  // is above the bottom of the window), not the whole page, so sections further
+  // down still fade in on scroll (tests/regressions/v05-home-header-fades.test.js).
   const context = await browser.newContext({ viewport: { width: 320, height: 256 } });
   const page = await context.newPage();
   await page.goto(`${base}/projects`, { waitUntil: 'load' });
-  await page.waitForTimeout(2300);
-  t.check('with no scrolling at all, everything is visible 1.5 seconds after the page is ready', (await page.evaluate(hiddenOnes)).length === 0);
+  await page.waitForTimeout(2600);
+  const reachedButHidden = await page.evaluate(() => {
+    const els = new Set([...document.querySelectorAll('[data-reveal]'), ...document.querySelectorAll('[data-reveal-group] > *')]);
+    return [...els].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.height > 0 && (el.textContent || '').trim() && r.top < window.innerHeight && Number(getComputedStyle(el).opacity) < 0.99;
+    }).length;
+  });
+  t.check('with no scrolling at all, everything the reader can see is visible 1.5 seconds after the page is ready', reachedButHidden === 0, `${reachedButHidden} hidden`);
   await context.close();
 
   // --- with reduced motion nothing is ever hidden
