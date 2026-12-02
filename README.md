@@ -6,7 +6,7 @@ Web app for Solomon Rise & Care Association (SR&C). One Express app serves three
 - the **admin site** for SR&C staff (`/admin`)
 - the **field app**, an offline-first installable web app for field staff (`/app/`)
 
-BYU INTEX, Fall 2026. This is version 0.4, the fourth draft. See [docs/BUILD-REPORT-v0.4.md](docs/BUILD-REPORT-v0.4.md) for what changed, what is finished and what the team still needs to decide; [docs/BUILD-REPORT-v0.3.md](docs/BUILD-REPORT-v0.3.md), [docs/BUILD-REPORT-v0.2.md](docs/BUILD-REPORT-v0.2.md) and [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) cover the earlier drafts.
+BYU INTEX, Fall 2026. This is version 0.5, the fifth draft. See [docs/BUILD-REPORT-v0.5.md](docs/BUILD-REPORT-v0.5.md) for what changed, what is finished and what the team still needs to decide; [docs/BUILD-REPORT-v0.3.md](docs/BUILD-REPORT-v0.3.md), [docs/BUILD-REPORT-v0.2.md](docs/BUILD-REPORT-v0.2.md) and [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) cover the earlier drafts.
 
 ## Stack
 
@@ -20,7 +20,7 @@ From nothing to a running app. You need [Node.js 24](https://nodejs.org) and Git
    ```
    git clone https://github.com/elisa-hermosilla/INTEX-fall2026.git
    cd INTEX-fall2026
-   git checkout v0.4
+   git checkout v0.5
    ```
 2. **Install packages:**
    ```

@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 2, 2026. Updated for version 0.4.
+December 2, 2026. Updated for version 0.5.
 
 Check against the finished build before publishing.
 
@@ -123,6 +123,8 @@ Long forms still open as full pages: Site Management sections, stories, a Donor 
 After you save, a message such as "Changes saved." appears at the top of the page. Select the **X** on it to dismiss it. It is gone anyway when you move to another page.
 
 ## 4. Inquiries and contacts
+
+**Assigning inquiries (version 0.5).** On the Inquiries page every row has **Open**. A row with no owner also has **Assign**: it shows a short preview of the inquiry and a list of people, with the AI's suggested owner already chosen. Pick someone and press **Save**. On the **Unassigned** tab, **Assign All** lists every unassigned inquiry that matches your search and filters (the oldest 100 if there are more). Use **Set all to** to fill every row at once, change any row you like, and press **Save**. Rows left on "Leave unassigned" stay unassigned. If a colleague assigned one while you were looking, it is skipped and named in the message. Each new owner gets one email listing everything they received. A person with two unassigned inquiries appears as one row, because the owner belongs to the contact.
 
 Everyone who sends a form on the public site becomes a **contact**. Each form they send is an **inquiry**. A person who writes twice with the same email is one contact with two inquiries.
 
@@ -294,6 +296,8 @@ To remove a person from a photo (admins only): if someone was linked to a photo 
 
 ## 7. Site Management
 
+**Version 0.5:** the page shows one card for each page of the public site. Click a card to see that page's sections; opening one closes the other. Home is open when you arrive.
+
 Open **Site Management**. The page lists every part of the public site you can edit, grouped under the page it belongs to (Home, About, Get Involved and so on).
 
 1. Select a section. Only that section's fields open.
@@ -352,6 +356,8 @@ A story disappears from the public site automatically if anyone in it withdraws 
 If someone else saved the same story while you had it open, your save is not applied. You see "Someone else changed this while you were editing" with their values beside yours. Check them, then save again.
 
 ## 9. Donor Newsletter
+
+**Version 0.5:** the list has a search box for the title and a status filter. They work together, and the address in the browser keeps them, so you can share or reload the view. The list shows 25 newsletters a page.
 
 1. Open **Donor Newsletter**, select **New newsletter** and choose a first and last day.
 2. Select **Create draft**. The system calculates the figures from approved entries in that period and the AI writes a draft around them. This takes a few seconds: the button shows "Drafting…" and pressing it twice makes one newsletter. Figures that are zero are left out.

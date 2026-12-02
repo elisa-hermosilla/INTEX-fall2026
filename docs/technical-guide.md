@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 2, 2026. Updated for version 0.4.
+December 2, 2026. Updated for version 0.5.
 
 Check against the finished build before publishing.
 
@@ -259,6 +259,7 @@ No tables were added in version 0.3.
 | `20261204000600_v04_site` | `cms.content_version.base_data`, `field_log`, `edit_no`; `uni.application_score.max_points` (filled by a trigger when not given); `updated_at` and its trigger on the tables Manage Data edits that lacked one |
 | `20261204000700_v04_public` | Rebuilt views `v_business_latest_metrics`, `v_business_monthly_revenue`, `v_headline_results`, `v_pillar_results` (new last column `active_businesses`), `v_public_story` (a story dated in the future is not public yet); new view `report.v_people_employed_by_month`; indexes for the public photo lookup and story paging; `crm.organization` unique on lower-case name (duplicates merged); `uni.application` one per team per problem; `crm.inquiry.submitted_name`; Home mission text |
 | `20261204000800_v04_overdue_and_audit_protection` | Function `core.business_days_after(date, date)` and a faster `report.v_overdue_inquiry` (same columns and meaning); index `inquiry_unanswered_idx`; audit log triggers `audit_log_append_only` and `audit_log_no_truncate` |
+| `20261205000100_v05_text` (version 0.5) | Stored text only: `cms.document_type` label "Use of Funds" (code `where_money_goes` unchanged), document title, Documents intro, privacy retention sentence, placeholder board members and partners. No tables or columns. |
 
 Check `src/db/migrations/` for the full list.
 
@@ -316,6 +317,10 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 2. Write `up` and `down`. Use schema-qualified names in raw SQL.
 3. Run `npm run migrate`. Tell anyone sharing the development database first.
 
+### Logo files (version 0.5)
+
+`npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the team's corrected brand set in `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. The old folder with the misspelled horizontal logo is never read, and the build stops if a needed file is missing. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the copy with its own white background. `views/partials/logo.ejs` is the one place a page includes the logo.
+
 ### Add text to the field app
 
 1. Add the key and English text to `public/app/strings/en.js`.
@@ -351,4 +356,4 @@ In `EMAIL_MODE=dev` the sign-in code is printed to the server console and saved 
 - **Audit log size.** Each load of the Audit Log page scans the whole table three times: about 0.3 seconds at 500,000 rows, and a search 1.1 to 1.5 seconds. That is acceptable for this project. Add an index or a summary table before the log grows far beyond that.
 - **Password hashing** stays on `bcryptjs`. The sign-in rate limit bounds the cost, and a native module complicates deployment.
 
-See `docs/BUILD-REPORT.md` (first draft), `docs/BUILD-REPORT-v0.2.md` (version 0.2) and `docs/BUILD-REPORT-v0.3.md` (version 0.3) and `docs/BUILD-REPORT-v0.4.md` (version 0.4) for what is finished, what is not, and every `TODO:` left in the code.
+See `docs/BUILD-REPORT.md` (first draft), `docs/BUILD-REPORT-v0.2.md` (version 0.2) and `docs/BUILD-REPORT-v0.3.md` (version 0.3) `docs/BUILD-REPORT-v0.4.md` (version 0.4) and `docs/BUILD-REPORT-v0.5.md` (version 0.5) for what is finished, what is not, and every `TODO:` left in the code.
