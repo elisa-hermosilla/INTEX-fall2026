@@ -49,14 +49,29 @@
     </div>
   </section>
 
-<% } else if (part.view === 'guides') { %>
+<% } else if (part.view === 'guides') {
+     // Mirrors views/public/home.ejs (v0.3 layout): Mission, Vision and Values are
+     // stacked blocks, and a Values text written as "- **Name**: text" lines
+     // shows as small value cards. (v0.4, SITE-09: this used to be three columns.)
+     const valueLines = text(d.values).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+     const valueMatches = valueLines.map((l) => l.match(/^[-*]\s+\*\*(.+?)\*\*:?\s*(.*)$/));
+     const valueCards = valueLines.length && valueMatches.every(Boolean) ? valueMatches.map((m) => ({ name: m[1].replace(/:$/, ''), text: m[2] })) : []; %>
   <section class="band">
     <div class="container">
       <h2>What guides us</h2>
-      <div class="grid grid-3">
-        <article class="card card-flat"><h3 class="eyebrow">Mission</h3><div class="prose"><%- md(text(d.mission)) %></div></article>
-        <article class="card card-flat"><h3 class="eyebrow">Vision</h3><div class="prose"><%- md(text(d.vision)) %></div></article>
-        <article class="card card-flat"><h3 class="eyebrow">Values</h3><div class="prose"><%- md(text(d.values)) %></div></article>
+      <div class="guide-stack">
+        <article class="card card-flat card-static guide-block"><h3 class="guide-label">Mission</h3><div class="prose"><%- md(text(d.mission)) %></div></article>
+        <article class="card card-flat card-static guide-block"><h3 class="guide-label">Vision</h3><div class="prose"><%- md(text(d.vision)) %></div></article>
+        <article class="card card-flat card-static guide-block">
+          <h3 class="guide-label">Values</h3>
+          <% if (valueCards.length) { %>
+            <ul class="value-cards">
+              <% valueCards.forEach(function (v) { %><li class="value-card"><strong><%= v.name %></strong><% if (v.text) { %><span><%= v.text %></span><% } %></li><% }) %>
+            </ul>
+          <% } else { %>
+            <div class="prose"><%- md(text(d.values)) %></div>
+          <% } %>
+        </article>
       </div>
     </div>
   </section>

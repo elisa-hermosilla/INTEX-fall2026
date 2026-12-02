@@ -50,6 +50,19 @@
   </table>
 </div>
 
+<%# Paged at 50 rows (LOAD-09); the search and filters are kept when moving between pages. %>
+<%
+  const keep = { tab: tab, q: search, pillar: pillar, province: province, status: status };
+  const pageLink = (n) => '/admin/projects' + qs(Object.assign({}, keep, { page: n }));
+%>
+<div class="pagination">
+  <span>Showing <%= rows.length %> of <%= fmtNumber(total) %><%= pages > 1 ? ' · page ' + page + ' of ' + pages : '' %></span>
+  <span class="button-row">
+    <% if (page > 1) { %><a class="button button-outline button-small" href="<%= pageLink(page - 1) %>">Previous</a><% } %>
+    <% if (page < pages) { %><a class="button button-outline button-small" href="<%= pageLink(page + 1) %>">Next</a><% } %>
+  </span>
+</div>
+
 <%# One pop-up per row, opened by the row's link (admin.js handles data-open-dialog). %>
 <% rows.forEach(function (p) { %>
   <dialog id="project-<%= p.id %>" class="project-dialog" aria-labelledby="project-<%= p.id %>-title">

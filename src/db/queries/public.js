@@ -149,6 +149,8 @@ function documents() {
   return knex('document as d')
     .join('document_type as dt', 'dt.id', 'd.document_type_id')
     .whereNotNull('d.published_at')
+    // A document dated in the future is not public until that date (v0.4, PUB-06).
+    .where('d.published_at', '<=', knex.fn.now())
     .whereNull('d.archived_at')
     .orderBy([{ column: 'dt.sort_order' }, { column: 'd.year', order: 'desc' }])
     .select('d.id', 'd.title', 'd.year', 'dt.label as type_label');

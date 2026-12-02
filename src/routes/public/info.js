@@ -16,6 +16,7 @@ const express = require('express');
 const q = require('../../db/queries/public');
 const charts = require('../../services/charts');
 const exchangeRate = require('../../services/exchange-rate');
+const markdown = require('../../services/markdown');
 
 const router = express.Router();
 
@@ -73,7 +74,7 @@ router.get('/impact', async (req, res) => {
   const points = shown.filter((p) => p.latitude !== null && p.longitude !== null).map(mapPoint);
   res.render('public/impact', {
     title: 'Impact & Results',
-    description: page.intro.text,
+    description: markdown.excerpt(page.intro.text, 160),
     page, pillars, mapPillar, chartHtml, selected,
     pointCount: points.length,
     // Put in the page as a JSON data block (not a script that runs). "<" is
@@ -98,7 +99,7 @@ router.get('/stories', async (req, res) => {
   if (search) params.set('q', search);
   params.set('page', String(pageNo + 1));
   res.render('public/stories', {
-    title: 'Stories', description: page.intro.text, page, search,
+    title: 'Stories', description: markdown.excerpt(page.intro.text, 160), page, search,
     stories: rows.slice(0, pageNo * size),
     moreUrl: hasMore ? `/stories?${params}` : null,
   });
@@ -127,7 +128,7 @@ router.get('/projects', async (req, res) => {
 // The files themselves are served by /documents/:id/file (routes/media.js).
 router.get('/documents', async (req, res) => {
   const [page, documents] = await Promise.all([q.pageBlocks('documents'), q.documents()]);
-  res.render('public/documents', { title: 'Documents', description: page.intro.text, page, documents });
+  res.render('public/documents', { title: 'Documents', description: markdown.excerpt(page.intro.text, 160), page, documents });
 });
 
 // ---------------------------------------------------------------- University Projects
@@ -136,7 +137,7 @@ router.get('/documents', async (req, res) => {
 // in routes/public/university.js.
 router.get('/university-projects', async (req, res) => {
   const [page, problems, rubric] = await Promise.all([q.pageBlocks('university-projects'), q.openProblems(), q.rubricCriteria()]);
-  res.render('public/university-projects', { title: 'University Projects', description: page.intro.text, page, problems, rubric });
+  res.render('public/university-projects', { title: 'University Projects', description: markdown.excerpt(page.intro.text, 160), page, problems, rubric });
 });
 
 // ---------------------------------------------------------------- old addresses

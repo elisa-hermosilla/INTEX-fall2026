@@ -26,7 +26,13 @@
   </dl>
 
   <h3>Description</h3>
-  <% if (p.description) { %><div class="prose"><%- p.descriptionHtml %></div><% } else { %><p class="muted">No description yet.</p><% } %>
+  <% if (p.descriptionHtml) { %>
+    <div class="prose"><%- p.descriptionHtml %></div>
+  <% } else if (p.descriptionStart) { %>
+    <%# The list pop-up carries only the start of the description (LOAD-09); the full text is on the project's page. %>
+    <p><%= p.descriptionStart %></p>
+    <p><a href="/admin/projects/<%= p.id %>">Read the full description</a></p>
+  <% } else { %><p class="muted">No description yet.</p><% } %>
 
   <h3>Assigned staff</h3>
   <% if (p.staff.length === 0) { %>

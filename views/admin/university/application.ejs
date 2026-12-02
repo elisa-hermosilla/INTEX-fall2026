@@ -41,10 +41,10 @@
               <tr><th>Criterion</th><th class="num">Max</th><% reviewers.forEach(function (r) { %><th class="num"><%= r.name %></th><% }) %></tr>
             </thead>
             <tbody>
-              <% criteria.forEach(function (c) { %>
+              <% rubricRows.forEach(function (c) { %>
                 <tr>
                   <td><%= c.name %></td>
-                  <td class="num"><%= c.max_points %></td>
+                  <td class="num"><%= c.max %></td>
                   <% reviewers.forEach(function (r) { const s = r.byCriterion[c.id]; %>
                     <td class="num"><%= s ? s.score : '' %><% if (s && s.comment) { %><br><span class="small muted"><%= s.comment %></span><% } %></td>
                   <% }) %>
@@ -53,7 +53,7 @@
               <tr>
                 <th scope="row">Total</th>
                 <td class="num"><strong><%= maxScore %></strong></td>
-                <% reviewers.forEach(function (r) { %><td class="num"><strong><%= r.total %></strong></td><% }) %>
+                <% reviewers.forEach(function (r) { %><td class="num"><strong><%= r.total %></strong><% if (r.max !== maxScore) { %> <span class="small muted">of <%= r.max %></span><% } %></td><% }) %>
               </tr>
             </tbody>
           </table>
@@ -61,6 +61,9 @@
         <p>Average of <%= reviewers.length %> reviewer<%= reviewers.length === 1 ? '' : 's' %>: <strong><%= average %> of <%= maxScore %></strong></p>
       <% } %>
 
+      <% if (canWrite && !undecided) { %>
+        <p class="hint">A decision has been made, so these scores can no longer be changed. Totals use the points each criterion was worth when the application was scored.</p>
+      <% } %>
       <% if (canWrite && undecided) { %>
         <h3><%= hasScored ? 'Change your scores' : 'Score this application' %></h3>
         <% if (scoreErrorKeys.length) { %>
@@ -129,11 +132,13 @@
 
             <% if (canWrite && !m.released_at) { %>
               <div class="button-row">
-                <form method="post" action="/admin/university/milestones/<%= m.id %>/release" data-confirm="Mark <%= fmtMoney(m.amount) %> as released for this milestone? This cannot be undone.">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <button class="button button-small" type="submit" <%= m.hasAcceptedReport ? '' : 'disabled aria-describedby=release-hint-' + m.id %>>Release funds</button>
-                </form>
-                <% if (!m.hasAcceptedReport) { %><span class="small muted" id="release-hint-<%= m.id %>">Accept the progress report first.</span><% } %>
+                <%# "Release funds" appears only once a report is accepted (SITE-09); before that, only the reason. %>
+                <% if (m.hasAcceptedReport) { %>
+                  <form method="post" action="/admin/university/milestones/<%= m.id %>/release" data-confirm="Mark <%= fmtMoney(m.amount) %> as released for this milestone? This cannot be undone.">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="button button-small" type="submit">Release funds</button>
+                  </form>
+                <% } else { %><span class="small muted">Funds can be released after the progress report is accepted.</span><% } %>
                 <% if (m.reports.length === 0) { %>
                   <form method="post" action="/admin/university/milestones/<%= m.id %>/delete" data-confirm="Remove this milestone? It has no report and no funds released.">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -155,6 +160,7 @@
           <% } %>
           <form method="post" action="/admin/university/applications/<%= application.id %>/milestones" novalidate data-once>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <%- onceField() %>
             <div class="field <%= milestoneErrors.title ? 'has-error' : '' %>">
               <label for="m-title">Title</label>
               <input id="m-title" name="title" type="text" maxlength="200" value="<%= milestoneValues.title %>" required>
@@ -200,11 +206,13 @@
           <div class="button-row">
             <form method="post" action="/admin/university/applications/<%= application.id %>/decision" data-confirm="Approve team <%= application.team_name %>? The team lead will be emailed their private progress-report link.">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <%- onceField() %>
               <input type="hidden" name="decision" value="approve">
               <button class="button" type="submit" <%= reviewers.length ? '' : 'disabled' %>><%- icon('check') %> Approve</button>
             </form>
             <form method="post" action="/admin/university/applications/<%= application.id %>/decision" data-confirm="Decline team <%= application.team_name %>? No email is sent automatically.">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <%- onceField() %>
               <input type="hidden" name="decision" value="decline">
               <button class="button button-danger" type="submit"><%- icon('x') %> Decline</button>
             </form>

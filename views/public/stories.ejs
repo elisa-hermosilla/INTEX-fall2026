@@ -14,7 +14,7 @@
       <div class="section-head">
         <div>
           <h1 class="page-title">Stories</h1>
-          <p class="lead"><%= page.intro.text %></p>
+          <div class="prose lead"><%- md(page.intro.text) %></div>
         </div>
         <%# An ordinary GET form, so a search can be bookmarked and works without JavaScript. %>
         <form class="search" method="get" action="/stories" role="search">
