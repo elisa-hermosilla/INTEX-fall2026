@@ -36,6 +36,9 @@ t.run(async ({ launch, base, sql }) => {
   const messageFor = async (handler) => {
     await page.unroute('**/get-involved').catch(() => {});
     await page.route('**/get-involved', (route) => (route.request().method() === 'POST' ? handler(route) : route.continue()));
+    // The message element stays after a failure, so remove the last one first: otherwise
+    // the wait below would succeed at once and read the PREVIOUS case's text.
+    await page.evaluate(() => { const old = document.querySelector('[data-send-error]'); if (old) old.remove(); });
     await page.click('#inquiry-dialog button[type=submit]');
     await page.waitForSelector('[data-send-error]');
     const text = await page.textContent('[data-send-error]');
