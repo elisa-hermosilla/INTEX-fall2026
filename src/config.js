@@ -35,6 +35,17 @@ const port = Number(process.env.PORT) || 3000;
 // Production must set its own.
 const sessionSecret = isProduction ? required('SESSION_SECRET') : process.env.SESSION_SECRET || 'dev-only-secret-change-me';
 
+// EMAIL_FROM is a bare address since v0.3. Older .env files hold the
+// "Name <address>" form, so that is still understood: the address is taken
+// from inside the angle brackets and the name is used unless
+// EMAIL_FROM_NAME says otherwise.
+function parseFrom(value) {
+  const match = /^\s*"?([^"<]*?)"?\s*<([^<>\s]+)>\s*$/.exec(value || '');
+  if (match) return { name: match[1].trim() || null, address: match[2] };
+  return { name: null, address: (value || '').trim() || 'no-reply@example.org' };
+}
+const emailFrom = parseFrom(process.env.EMAIL_FROM);
+
 module.exports = {
   nodeEnv,
   isProduction,
@@ -58,7 +69,13 @@ module.exports = {
   },
   email: {
     mode: oneOf('EMAIL_MODE', ['dev', 'ses'], 'dev'),
-    from: process.env.EMAIL_FROM || 'Solomon Rise & Care Association <no-reply@example.org>',
+    // The address and the name people see are separate settings, so the
+    // email module can build a correctly quoted "Name" <address> itself.
+    from: emailFrom.address,
+    fromName: process.env.EMAIL_FROM_NAME || emailFrom.name || 'Solomon Rise & Care Association',
+    // Where replies go, when that is not the From address (for example a
+    // no-reply sender with the office inbox for replies). Optional.
+    replyTo: process.env.EMAIL_REPLY_TO || null,
   },
   ai: {
     mode: oneOf('AI_MODE', ['mock', 'claude'], 'mock'),

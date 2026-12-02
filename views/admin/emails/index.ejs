@@ -1,0 +1,57 @@
+<%#
+  Email templates (admins only). Locals: list [{ name, label }], current,
+  subject, text, emailMode, fromHeader, replyTo.
+  Each template is shown with made-up sample data. The HTML version sits in
+  an <iframe> because it is a complete document with its own styles; the
+  sandbox attribute means nothing inside it can run scripts or send forms.
+%>
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Email templates</h1>
+    <p>Every email the app sends, shown with made-up sample data. Looking at them sends nothing.</p>
+  </div>
+</div>
+
+<div class="email-layout">
+  <nav class="card email-list" aria-label="Email templates">
+    <ul>
+      <% list.forEach(function (t) { %>
+        <li><a href="/admin/email-templates?t=<%= t.name %>" <% if (t.name === current.name) { %>aria-current="page"<% } %>><%= t.label %></a></li>
+      <% }) %>
+    </ul>
+  </nav>
+
+  <div class="email-preview">
+    <section class="card" aria-labelledby="email-name">
+      <h2 id="email-name"><%= current.label %></h2>
+      <dl class="kv-grid">
+        <dt>Subject</dt><dd><%= subject %></dd>
+        <dt>From</dt><dd><%= fromHeader %></dd>
+        <% if (replyTo) { %><dt>Replies go to</dt><dd><%= replyTo %></dd><% } %>
+        <dt>Email mode</dt>
+        <dd><%= emailMode === 'ses' ? 'Amazon SES: test emails are really sent.' : 'Dev: nothing is really sent. Emails are printed in the terminal and saved in storage/dev-emails/.' %></dd>
+      </dl>
+      <form method="post" action="/admin/email-templates/<%= current.name %>/send">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="button" type="submit"><%- icon('send') %> Send test email to me</button>
+        <p class="hint">Sends this template, with the sample data, to <%= user.email %>.</p>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="email-html">
+      <h2 id="email-html">HTML version</h2>
+      <p class="hint">What most people see. The frame is 600 pixels wide, like the email; drag its corner to try a phone width.</p>
+      <div class="email-frame-wrap">
+        <iframe class="email-frame" title="HTML version of the <%= current.label %> email" src="/admin/email-templates/<%= current.name %>/html" sandbox loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="email-text">
+      <h2 id="email-text">Plain-text version</h2>
+      <p class="hint">Sent with every email, for mail programs that do not show HTML. This is also what is saved in the email log.</p>
+      <pre class="email-text" tabindex="0"><%= text %></pre>
+    </section>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

@@ -18,6 +18,7 @@ const config = require('../config');
 const knex = require('../db/knex');
 const ai = require('../ai');
 const email = require('../email');
+const { render: renderEmail } = require('../email/render');
 const markdown = require('./markdown');
 const { fmtNumber, fmtDate, escapeHtml } = require('../view-helpers');
 
@@ -273,21 +274,32 @@ function recipients() {
   return knex('contact').whereNotNull('newsletter_opt_in_at').whereNull('archived_at').whereNull('erased_at').orderBy('id').select('id', 'first_name', 'last_name', 'email');
 }
 
-function emailText(update, figures, firstName, unsubscribeLink) {
-  // The update text carries its own greeting and sign-off, so none is added.
-  const body = toPlainText(fillPlaceholders(update.body, figures));
-  return `${body}\n\n--\nYou are receiving this because you asked for the SR&C donor newsletter.\nUnsubscribe with one click: ${unsubscribeLink}`;
-}
-
-/** Sends the update to one address. contact is null for "Send test to me". */
-function sendOne(update, figures, { to, firstName, contactId = null, sentBy, test = false }) {
+/**
+ * Sends the update to one address. contactId is null for "Send test to me".
+ *
+ * The newsletter text carries its own greeting and sign-off, so the email
+ * adds only the branded layout and, in the footer, the unsubscribe link.
+ *
+ * Two extra headers go with it. Gmail, Yahoo and Outlook use them to show
+ * their own "Unsubscribe" button beside the sender's name, and expect them
+ * from anyone who sends newsletters:
+ *   List-Unsubscribe       where to unsubscribe
+ *   List-Unsubscribe-Post  says that address accepts a one-click POST
+ *                          (handled in src/routes/public/updates.js)
+ */
+async function sendOne(update, figures, { to, contactId = null, sentBy, test = false }) {
+  // A test send has no subscriber, so its link points nowhere real.
+  const unsubscribe = contactId ? unsubscribeUrl(contactId) : `${config.appBaseUrl}/unsubscribe/0/test-link`;
+  const message = await renderEmail('donor_update', { title: update.title, body: fillPlaceholders(update.body, figures), test, unsubscribeUrl: unsubscribe });
   return email.send({
     to,
-    type: 'donor_update',
+    ...message,
     contactId,
     sentByUserId: sentBy,
-    subject: `${test ? '[TEST] ' : ''}${update.title}`,
-    text: emailText(update, figures, firstName, contactId ? unsubscribeUrl(contactId) : `${config.appBaseUrl}/unsubscribe/0/test-link`),
+    headers: [
+      { name: 'List-Unsubscribe', value: `<${unsubscribe}>` },
+      { name: 'List-Unsubscribe-Post', value: 'List-Unsubscribe=One-Click' },
+    ],
   });
 }
 

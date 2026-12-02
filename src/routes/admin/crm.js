@@ -13,6 +13,7 @@ const express = require('express');
 const knex = require('../../db/knex');
 const ai = require('../../ai');
 const email = require('../../email');
+const { render: renderEmail } = require('../../email/render');
 const audit = require('../../services/audit');
 const inquiries = require('../../services/inquiries');
 const crm = require('../../db/queries/crm');
@@ -296,15 +297,9 @@ router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
   }
 
   if (contact.erased_at) return fail('This contact was erased, so there is nobody to reply to.');
-  const sent = await email.send({
-    to: contact.email,
-    type: 'staff_reply',
-    contactId: contact.id,
-    inquiryId: inquiry.id,
-    sentByUserId: req.user.id,
-    subject: 'Re: your message to Solomon Rise & Care Association',
-    text: body,
-  });
+  // The staff member's text (Markdown) is placed inside the branded layout.
+  const message = await renderEmail('staff_reply', { body });
+  const sent = await email.send({ to: contact.email, ...message, contactId: contact.id, inquiryId: inquiry.id, sentByUserId: req.user.id });
   if (!sent.ok) return fail('The email could not be sent. Your text is still here; please try again.');
 
   await knex.transaction(async (trx) => {

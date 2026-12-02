@@ -1,0 +1,4 @@
+<%# Donor Newsletter. Locals: title, body (Markdown with the figures already filled in), test. The unsubscribe link is in the layout's footer. %>
+<% if (test) { %><p class="box" style="<%= S.notice %>"><strong>Test send.</strong> Only you received this. Subscribers have not been emailed.</p><% } %>
+<h1 style="<%= S.h1 %>"><%= title %></h1>
+<%- markdownHtml(body) %>

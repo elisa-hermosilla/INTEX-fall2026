@@ -1,0 +1,8 @@
+<%# Approval with the team's private progress-report link. Locals: firstName, teamName, problemTitle, reportUrl. %>
+<h1 style="<%= S.h1 %>">Your team was approved</h1>
+<p style="<%= S.p %>">Dear <%= firstName %>,</p>
+<p style="<%= S.p %>">Good news: team <strong><%= teamName %></strong> has been approved to work on <strong>&ldquo;<%= problemTitle %>&rdquo;</strong>.</p>
+<p style="<%= S.p %>">Funding is released at milestones. After each milestone, use your team's private link to send a short progress report.</p>
+<%- button('Open the progress-report page', reportUrl) %>
+<p class="box" style="<%= S.notice %>"><strong>Keep this link safe.</strong> Anyone who has it can send a report for your team, so share it only with your team.</p>
+<p style="<%= S.p %>">We will be in touch about the milestones and dates.</p>

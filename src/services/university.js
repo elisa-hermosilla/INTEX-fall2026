@@ -14,6 +14,7 @@
 const config = require('../config');
 const knex = require('../db/knex');
 const email = require('../email');
+const { render: renderEmail } = require('../email/render');
 const accounts = require('./accounts');
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -98,14 +99,8 @@ async function createApplication(problem, values) {
   });
 
   // A short receipt. Not awaited: the team sees their confirmation page at once.
-  email
-    .send({
-      to: values.lead_email,
-      type: 'university',
-      contactId: result.contactId,
-      subject: `We received your application: ${problem.title}`,
-      text: `Dear ${values.lead_name.split(/\s+/)[0]},\n\nThank you for applying to work on "${problem.title}" with Solomon Rise & Care Association. Reviewers score every application against the same rubric, and we will email you with the result.${email.SIGNATURE}`,
-    })
+  renderEmail('university_received', { firstName: values.lead_name.split(/\s+/)[0], problemTitle: problem.title })
+    .then((message) => email.send({ to: values.lead_email, ...message, contactId: result.contactId }))
     .catch(() => {});
   return result;
 }
@@ -121,13 +116,12 @@ async function sendReportLink(applicationId, sentByUserId) {
   const app = await knex('application as a').join('contact as c', 'c.id', 'a.contact_id').join('open_problem as p', 'p.id', 'a.problem_id').where('a.id', applicationId).first('a.id', 'a.team_name', 'a.contact_id', 'c.first_name', 'c.email', 'p.title');
   const token = accounts.randomToken();
   await knex('application').where({ id: applicationId }).update({ report_token_hash: accounts.hash(token) });
+  const message = await renderEmail('university_approved', { firstName: app.first_name, teamName: app.team_name, problemTitle: app.title, reportUrl: reportUrl(token) });
   return email.send({
     to: app.email,
-    type: 'university',
+    ...message,
     contactId: app.contact_id,
     sentByUserId,
-    subject: `Your team was approved: ${app.title}`,
-    text: `Dear ${app.first_name},\n\nGood news: team ${app.team_name} has been approved to work on "${app.title}".\n\nFunding is released at milestones. After each milestone, use your team's private link to send a short progress report. Keep this link safe and share it only with your team:\n\n${reportUrl(token)}\n\nWe will be in touch about the milestones and dates.${email.SIGNATURE}`,
     // The link is a credential, so it is not kept in the email log in production.
     storedBody: 'Approval email with the private progress-report link (link not stored).',
   });

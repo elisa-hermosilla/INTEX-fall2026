@@ -1,0 +1,6 @@
+<%# Receipt for a public inquiry. Locals: firstName, message (the person's own words, shown back as plain text). %>
+<h1 style="<%= S.h1 %>">We received your message</h1>
+<p style="<%= S.p %>">Dear <%= firstName %>,</p>
+<p style="<%= S.p %>">Thank you for contacting Solomon Rise &amp; Care Association. A member of our team will read your message and reply within 5 business days.</p>
+<h2 style="<%= S.h2 %>">Your message</h2>
+<div class="box" style="<%= S.quote %>white-space:pre-wrap;"><%= message %></div>

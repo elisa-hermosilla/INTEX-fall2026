@@ -7,6 +7,8 @@ const bcrypt = require('bcryptjs');
 const config = require('../config');
 const knex = require('../db/knex');
 const email = require('../email');
+// Builds the HTML and text versions of an email from one set of values.
+const { render: renderEmail } = require('../email/render');
 const audit = require('./audit');
 const { ADMIN_IDLE_MS, FIELD_SESSION_MS } = require('../middleware/session');
 
@@ -57,10 +59,14 @@ async function logFailure(req, userId, outcome, app) {
   });
 }
 
-/** True when the account has 5 failed passwords in the last 15 minutes with no success since. */
+/**
+ * True when the account has 5 failed passwords in the last 15 minutes with no
+ * success since. A password reset counts like a success: it writes a
+ * 'password_reset' marker row, which is how a reset lifts a lockout.
+ */
 async function isLocked(userId) {
   const since = new Date(Date.now() - LOCK_WINDOW_MS);
-  const lastSuccess = await knex('sign_in').where({ user_id: userId, outcome: 'success' }).max('started_at as at').first();
+  const lastSuccess = await knex('sign_in').where({ user_id: userId }).whereIn('outcome', ['success', 'password_reset']).max('started_at as at').first();
   const from = lastSuccess.at && new Date(lastSuccess.at) > since ? lastSuccess.at : since;
   const row = await knex('sign_in').where({ user_id: userId, outcome: 'bad_password' }).andWhere('started_at', '>', from).count('* as n').first();
   return Number(row.n) >= LOCK_AFTER_FAILURES;
@@ -76,13 +82,8 @@ async function sendMfaCode(user) {
     sent_to: user.email,
     expires_at: new Date(Date.now() + MFA_TTL_MS),
   });
-  await email.send({
-    to: user.email,
-    type: 'mfa_code',
-    subject: `${code} is your SR&C sign-in code`,
-    text: `Your sign-in code is ${code}\n\nIt expires in 10 minutes. If you did not try to sign in, tell an SR&C admin.${email.SIGNATURE}`,
-    storedBody: 'Sign-in code (not stored).',
-  });
+  const message = await renderEmail('mfa_code', { code, minutes: Math.round(MFA_TTL_MS / 60000) });
+  await email.send({ to: user.email, ...message, storedBody: 'Sign-in code (not stored).' });
 }
 
 /** Seconds until another code may be sent (0 = now). */
@@ -174,30 +175,20 @@ async function sendInvite(user, createdBy) {
   const token = randomToken();
   await knex('user_invite').insert({ user_id: user.id, token_hash: hash(token), expires_at: new Date(Date.now() + INVITE_MS), created_by: createdBy });
   const link = `${config.appBaseUrl}/invite/${token}`;
-  return email.send({
-    to: user.email,
-    type: 'invite',
-    sentByUserId: createdBy,
-    subject: 'Set your password for Solomon Rise & Care Association',
-    text: `Hello ${user.first_name},\n\nAn SR&C admin has created an account for you. Open this link to choose your password. The link works once and expires in 72 hours.\n\n${link}${email.SIGNATURE}`,
-    storedBody: 'Invite link (not stored).',
-  });
+  const message = await renderEmail('invite', { firstName: user.first_name, link, hours: Math.round(INVITE_MS / 3600000) });
+  return email.send({ to: user.email, ...message, sentByUserId: createdBy, storedBody: 'Invite link (not stored).' });
 }
 
 async function findInvite(token) {
   if (!token) return null;
-  return knex('user_invite').where({ token_hash: hash(token) }).whereNull('used_at').andWhere('expires_at', '>', knex.fn.now()).first();
+  return knex('user_invite').where({ token_hash: hash(token), purpose: 'invite' }).whereNull('used_at').andWhere('expires_at', '>', knex.fn.now()).first();
 }
 
 async function sendAccountReady(user) {
   const adminRole = await knex('user_role').join('role', 'role.id', 'user_role.role_id').where({ user_id: user.id }).whereIn('role.code', ['admin', 'editor', 'viewer']).first('role.id');
   const where = adminRole ? `${config.appBaseUrl}/admin` : `${config.appBaseUrl}/app/`;
-  return email.send({
-    to: user.email,
-    type: 'account_ready',
-    subject: 'Your SR&C account is ready',
-    text: `Hello ${user.first_name},\n\nYour account is ready. Sign in here:\n\n${where}\n\nEach time you sign in on a new device we email you a 6-digit code.${email.SIGNATURE}`,
-  });
+  const message = await renderEmail('account_ready', { firstName: user.first_name, link: where, fieldOnly: !adminRole });
+  return email.send({ to: user.email, ...message });
 }
 
 module.exports = {
@@ -220,4 +211,7 @@ module.exports = {
   sendAccountReady,
   readCookie,
   MIN_PASSWORD,
+  // Shared with services/password-reset.js, so reset links are hashed the same way as invites.
+  hashToken: hash,
+  randomToken,
 };

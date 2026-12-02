@@ -1,0 +1,10 @@
+<%# The frame around every plain-text email: the body, then the same footer as the HTML version. Nothing here is HTML, so nothing is HTML-escaped (see render.js). %><%- body %>
+
+--
+<%- siteName %>
+<%- office.address %>
+<%- office.email %>
+
+<%- reason %>
+<% if (unsubscribeUrl) { %>Unsubscribe with one click: <%- unsubscribeUrl %>
+<% } %>
