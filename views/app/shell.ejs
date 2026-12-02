@@ -27,7 +27,11 @@
     <span class="net-pill" id="net-pill" role="status"></span>
   </header>
 
-  <p class="toast" id="toast" role="status" hidden></p>
+  <%# Short messages. app.js adds a close button for the ones that must stay until read. %>
+  <div class="toast" id="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button type="button" class="icon-btn toast-close" id="toast-close" hidden><%- icon('x') %></button>
+  </div>
   <main id="screen" tabindex="-1"></main>
 
   <nav class="field-nav" id="tabs" hidden>
@@ -47,6 +51,8 @@
       <img class="app-logo" src="/brand/icon-color-lg.png" srcset="/brand/icon-color-lg@2x.png 2x" alt="" width="72" height="72">
       <h1 tabindex="-1" data-t="setup.heading"></h1>
       <p data-t="setup.text"></p>
+      <%# Why the worker is back on this screen (for example an admin ended their sign-in). %>
+      <p class="banner banner-warn" data-slot="notice" role="status" hidden></p>
       <p class="banner banner-info" data-slot="loading" role="status" hidden><%- icon('refresh') %> <span data-t="setup.loading"></span></p>
       <p class="banner banner-warn" data-slot="offline" role="alert" hidden><%- icon('wifi-off') %> <span data-t="setup.offline"></span></p>
       <a class="btn btn-primary btn-big" data-slot="signIn" href="/sign-in?next=%2Fapp%2F" hidden data-t="setup.signIn"></a>
@@ -58,6 +64,20 @@
       </div>
       <button type="button" class="btn btn-outline btn-big" data-slot="retry" hidden data-t="setup.retry"></button>
       <div data-slot="install"></div>
+    </section>
+  </template>
+
+  <%#
+    Shown to someone who signs in on a phone that still holds another
+    worker's entries that have not uploaded. They cannot work here.
+  %>
+  <template id="tpl-locked">
+    <section class="screen">
+      <img class="app-logo" src="/brand/icon-color-lg.png" srcset="/brand/icon-color-lg@2x.png 2x" alt="" width="72" height="72">
+      <h1 tabindex="-1" data-t="locked.title"></h1>
+      <p class="banner banner-warn" data-slot="text"></p>
+      <button type="button" class="btn btn-primary btn-big" data-slot="signOut" data-t="settings.signOut"></button>
+      <p class="banner banner-warn" data-slot="message" role="alert" hidden></p>
     </section>
   </template>
 
@@ -179,18 +199,19 @@
       <a class="back" data-slot="back" href="#/home"><%- icon('chevron-left') %> <span data-t="form.cancel"></span></a>
       <h1 tabindex="-1" data-slot="title"></h1>
       <p data-slot="intro" hidden></p>
+      <%# The error summary: app.js fills it with a heading and a link to each field with a problem. %>
       <div class="errors" data-slot="errors" role="alert" tabindex="-1" hidden></div>
       <form novalidate data-slot="form">
         <div class="field">
           <label for="f-project" data-t="form.project"></label>
-          <select id="f-project"></select>
+          <select id="f-project" aria-required="true"></select>
         </div>
         <p class="pillar-line" data-slot="pillarLine" hidden><span data-t="form.pillar"></span>: <strong data-slot="pillar"></strong> <span class="hint">(<span data-t="form.pillarHint"></span>)</span></p>
 
         <fieldset class="field" data-slot="typeField">
           <legend data-t="form.type"></legend>
           <div class="radio-grid">
-            <label class="radio-card" data-type="visit"><input type="radio" name="f-type" value="visit"> <span data-t="type.visit"></span></label>
+            <label class="radio-card" data-type="visit"><input type="radio" name="f-type" value="visit" id="f-type-visit"> <span data-t="type.visit"></span></label>
             <label class="radio-card" data-type="people_served"><input type="radio" name="f-type" value="people_served"> <span data-t="type.people_served"></span></label>
             <label class="radio-card" data-type="business_metrics"><input type="radio" name="f-type" value="business_metrics"> <span data-t="type.business_metrics"></span></label>
             <label class="radio-card" data-type="story"><input type="radio" name="f-type" value="story"> <span data-t="type.story"></span></label>
@@ -200,7 +221,7 @@
 
         <div class="field">
           <label for="f-date" data-t="form.date"></label>
-          <input id="f-date" type="date">
+          <input id="f-date" type="date" aria-required="true">
         </div>
 
         <div class="field" data-number="peopleServed">
@@ -229,7 +250,7 @@
 
         <div class="field" data-slot="reasonField" hidden>
           <label for="f-reason" data-t="form.reason"></label>
-          <textarea id="f-reason" rows="3" maxlength="2000"></textarea>
+          <textarea id="f-reason" rows="3" maxlength="2000" aria-required="true"></textarea>
         </div>
 
         <div class="gps" data-slot="gps" role="status" hidden>
@@ -247,9 +268,14 @@
         <section data-slot="photoSection">
           <h2 data-t="form.photosTitle"></h2>
           <div data-slot="photos"></div>
-          <%# A label styled as a button: tapping it opens the camera or gallery. %>
-          <label class="btn btn-outline" for="f-photos"><%- icon('camera') %> <span data-t="form.addPhoto"></span></label>
+          <%#
+            A label styled as a button: tapping it opens the camera or gallery.
+            The hidden file input comes first so that, when the keyboard
+            reaches it, the label after it can show the focus outline.
+          %>
           <input class="visually-hidden" id="f-photos" type="file" accept="image/*" multiple>
+          <label class="btn btn-outline" for="f-photos" data-slot="photoAdd"><%- icon('camera') %> <span data-t="form.addPhoto"></span></label>
+          <p class="hint" data-slot="photoFull" role="status" hidden></p>
           <p class="hint" data-t="form.photoHint"></p>
         </section>
 
@@ -300,7 +326,11 @@
       <h1 tabindex="-1" data-t="entries.title"></h1>
       <div data-slot="banners"></div>
       <button type="button" class="btn btn-primary" data-slot="sync"><%- icon('refresh') %> <span data-t="entries.syncNow"></span></button>
-      <p class="hint" data-slot="syncMessage" role="status"></p>
+      <%# What the last "Sync now" did. It stays until the worker dismisses it. %>
+      <div class="banner sync-note" data-slot="syncNote" role="status" hidden>
+        <span data-slot="syncMessage"></span>
+        <button type="button" class="btn btn-small" data-slot="syncDismiss" data-t="toast.close"></button>
+      </div>
       <h2 data-slot="waitingTitle"></h2>
       <ul class="rows card" data-slot="waiting"></ul>
       <p class="hint" data-slot="waitingEmpty" data-t="entries.none" hidden></p>
@@ -356,11 +386,16 @@
           <div><dt data-t="settings.storage"></dt><dd data-slot="storage"></dd></div>
           <div><dt data-t="settings.waiting"></dt><dd data-slot="waiting"></dd></div>
           <div><dt data-t="settings.lastSync"></dt><dd data-slot="lastSync"></dd></div>
+          <%# Always shown: is the app saved on this phone, so it opens with no signal? %>
+          <div><dt data-t="settings.offline"></dt><dd data-slot="offlineReady"></dd></div>
         </dl>
         <p class="banner banner-warn" data-slot="lowSpace" data-t="banner.lowSpace" hidden></p>
       </section>
       <button type="button" class="btn btn-primary btn-big" data-slot="sync"><%- icon('refresh') %> <span data-t="settings.syncNow"></span></button>
-      <p class="hint center" data-slot="syncMessage" role="status"></p>
+      <div class="banner sync-note" data-slot="syncNote" role="status" hidden>
+        <span data-slot="syncMessage"></span>
+        <button type="button" class="btn btn-small" data-slot="syncDismiss" data-t="toast.close"></button>
+      </div>
       <div data-slot="install"></div>
       <button type="button" class="btn btn-outline btn-big" data-slot="signOut" data-t="settings.signOut"></button>
       <p class="banner banner-warn" data-slot="signOutMessage" role="alert" hidden></p>
