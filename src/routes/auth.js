@@ -11,7 +11,7 @@ const accounts = require('../services/accounts');
 const passwordReset = require('../services/password-reset');
 const audit = require('../services/audit');
 const { findUser } = require('../middleware/auth');
-const { signInLimit, resetRequestLimit, resetEmailLimit, anonymousCsrfToken, anonymousCsrfValid } = require('../middleware/security');
+const { signInLimit, resetPageLimit, resetRequestLimit, resetEmailLimit } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -228,18 +228,18 @@ const RESET_SENT = {
 };
 const resetSent = (req, res) => res.render('auth/message', RESET_SENT);
 
-const EXPIRED_FORM = (res) =>
-  res.status(403).render('auth/message', { heading: 'This form has expired', message: 'For your security the form could not be sent. Please try again.', linkHref: '/forgot-password', linkText: 'Start again' });
-
-router.get('/forgot-password', (req, res) => page(res, 'forgot-password', { email: '', csrf: anonymousCsrfToken(req) }));
+// The form token for these signed-out pages is a signed cookie, checked for
+// every POST by csrfProtect (src/middleware/security.js) before any route or
+// rate limit runs, so a post this app rejects never uses up the real person's
+// per-address allowance.
+router.get('/forgot-password', resetPageLimit, (req, res) => page(res, 'forgot-password', { email: '' }));
 
 // Order matters: the per-address limit answers with the same "check your
 // email" page (and sends nothing), so being limited reveals nothing either.
 router.post('/forgot-password', resetRequestLimit, resetEmailLimit(resetSent), async (req, res) => {
-  if (!anonymousCsrfValid(req)) return EXPIRED_FORM(res);
   const emailAddress = String(req.body.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddress) || emailAddress.length > 254) {
-    return res.status(400).render('auth/forgot-password', { email: emailAddress, csrf: anonymousCsrfToken(req), error: 'Enter your work email address, for example name@example.org.' });
+    return res.status(400).render('auth/forgot-password', { email: emailAddress, notice: null, error: 'Enter your work email address, for example name@example.org.' });
   }
   await passwordReset.request(req, emailAddress);
   return resetSent(req, res);
@@ -261,7 +261,6 @@ const resetForm = (req, res, extra = {}) =>
     intro: extra.error ? '' : 'Choose a new password for your SR&C account. You will be signed out everywhere else.',
     action: `/reset-password/${req.params.token}`,
     minLength: accounts.MIN_PASSWORD,
-    csrf: anonymousCsrfToken(req),
     error: null,
     ...extra,
   });
@@ -280,7 +279,6 @@ router.get('/reset-password/:token', signInLimit, async (req, res) => {
 });
 
 router.post('/reset-password/:token', signInLimit, async (req, res) => {
-  if (!anonymousCsrfValid(req)) return EXPIRED_FORM(res);
   const found = await passwordReset.find(req.params.token);
   if (!found) {
     await passwordReset.logBadLink(req);

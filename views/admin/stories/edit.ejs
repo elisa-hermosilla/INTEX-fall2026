@@ -19,7 +19,7 @@
     <% if (draft && story.published_at) { %><span class="pill pill-pending">Draft changes &middot; saved <%= fmtDateTime(draft.created_at) %></span><% } %>
     <% if (canEdit) { %>
       <button class="button button-outline" type="submit" form="edit-form">Save draft</button>
-      <button class="button" type="submit" form="edit-form" formaction="<%= base %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish this story? It appears on the public site if everyone in it has given consent."><%- icon('check') %> Publish</button>
+      <button class="button" type="submit" form="edit-form" formaction="<%= base %>/publish" data-confirm="Publish this story? It appears on the public site if everyone in it has given consent."><%- icon('check') %> Publish</button>
     <% } %>
   </div>
 </div>
@@ -41,12 +41,14 @@
 
 <div class="cols cols-main-rail">
   <div class="stack">
-    <form class="card" id="edit-form" method="post" action="<%= base %>/draft?_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate>
+    <form class="card" id="edit-form" method="post" action="<%= base %>/draft" enctype="multipart/form-data" novalidate>
+      <%# The form token is a hidden field, read by the upload reader once the form is parsed (never in the address). %>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <%- include('../site/_fields') %>
       <% if (canEdit) { %>
         <div class="button-row">
           <button class="button button-outline" type="submit">Save draft</button>
-          <button class="button" type="submit" formaction="<%= base %>/publish?_csrf=<%= csrfToken %>" data-confirm="Publish this story? It appears on the public site if everyone in it has given consent.">Publish</button>
+          <button class="button" type="submit" formaction="<%= base %>/publish" data-confirm="Publish this story? It appears on the public site if everyone in it has given consent.">Publish</button>
         </div>
         <p class="hint">Saving a draft changes nothing on the public site. Publishing makes it live.</p>
       <% } %>

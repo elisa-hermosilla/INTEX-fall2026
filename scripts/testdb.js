@@ -17,8 +17,9 @@
 //   start            start the private server (creates it on first use)
 //   build            (re)build the template database; done automatically when
 //                    the baseline, a migration or the seed has changed
-//   clone <name>     drop and re-create database srandc_<name> from the template
-//   url <name>       print the connection string for srandc_<name>
+//   clone <name>     drop and re-create the database <name> from the template
+//   migrate <name>   apply new migration files to <name>, keeping its data
+//   url <name>       print the connection string for <name>
 //   stop             stop the private server
 //   destroy          stop it and delete its files
 //
@@ -36,11 +37,20 @@ const HOST = '127.0.0.1';
 // Outside the project on purpose: not in Git, and not synced by OneDrive.
 const HOME = path.join(os.tmpdir(), 'srandc-testdb');
 const DATA = path.join(HOME, 'data');
-const STORAGE = path.join(HOME, 'storage');
-const STAMP = path.join(HOME, 'template.stamp');
-const TEMPLATE = 'srandc_template';
+// Every copy of the project (the main folder, a git worktree, a fresh clone)
+// gets its own set of databases on the one private server, named after a
+// short fingerprint of the folder's path. Two copies with different
+// migrations can then be tested side by side without rebuilding each other's
+// template.
+const COPY = crypto.createHash('sha1').update(ROOT.toLowerCase()).digest('hex').slice(0, 6);
+const STORAGE = path.join(HOME, `storage-${COPY}`);
+const STAMP = path.join(HOME, `template-${COPY}.stamp`);
+const TEMPLATE = `srandc_${COPY}_template`;
 
-const url = (name) => `postgresql://postgres@${HOST}:${PORT}/${name === TEMPLATE ? TEMPLATE : `srandc_${name}`}`;
+const dbName = (name) => (name === TEMPLATE ? TEMPLATE : `srandc_${COPY}_${name}`);
+const url = (name) => `postgresql://postgres@${HOST}:${PORT}/${dbName(name)}`;
+/** The short name back from a connection string made by url(). */
+const nameFromUrl = (value) => new URL(value).pathname.replace(`/srandc_${COPY}_`, '');
 
 // ---------------------------------------------------------------- finding PostgreSQL
 function findBin() {
@@ -143,7 +153,7 @@ function build({ force = false } = {}) {
   // The baseline script is the same file "npm run db:setup" uses, but here it
   // can only reach this private server.
   pg('psql', [...CONNECT, '-d', TEMPLATE, '-q', '-v', 'ON_ERROR_STOP=1', '-f', path.join(ROOT, 'db', 'srandc_database.sql')]);
-  node([path.join(ROOT, 'node_modules', 'knex', 'bin', 'cli.js'), 'migrate:latest'], TEMPLATE);
+  node([require.resolve('knex/bin/cli.js'), 'migrate:latest'], TEMPLATE);
   node([path.join(ROOT, 'src', 'db', 'seed.js')], TEMPLATE);
   fs.writeFileSync(STAMP, want);
   return true;
@@ -153,7 +163,7 @@ function build({ force = false } = {}) {
 function clone(name) {
   if (!/^[a-z0-9_]{1,40}$/.test(name)) throw new Error('Database names are lower-case letters, digits and underscores.');
   build();
-  const db = `srandc_${name}`;
+  const db = dbName(name);
   pg('psql', [...CONNECT, '-d', 'postgres', '-q', '-c', `drop database if exists ${db} with (force)`]);
   pg('createdb', [...CONNECT, '-T', TEMPLATE, db]);
   // Each copy gets its own copy of the seeded files too.
@@ -164,12 +174,18 @@ function clone(name) {
   return url(name);
 }
 
+/** Applies any new migration files to an existing copy (keeps its data). */
+function migrate(name) {
+  start();
+  return node([require.resolve('knex/bin/cli.js'), 'migrate:latest'], name);
+}
+
 function destroy() {
   stop();
   fs.rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }
 
-module.exports = { start, stop, build, clone, destroy, url, envFor, isRunning, PORT, HOST };
+module.exports = { start, stop, build, clone, migrate, destroy, url, nameFromUrl, envFor, isRunning, PORT, HOST };
 
 if (require.main === module) {
   const [command, name] = process.argv.slice(2);
@@ -178,9 +194,10 @@ if (require.main === module) {
     else if (command === 'build') { build({ force: true }); console.log('Template database built.'); }
     else if (command === 'clone') { console.log(clone(name || 'dev')); }
     else if (command === 'url') { console.log(url(name || 'dev')); }
+    else if (command === 'migrate') { console.log(migrate(name || 'dev').trim()); }
     else if (command === 'stop') { stop(); console.log('Stopped.'); }
     else if (command === 'destroy') { destroy(); console.log('Stopped and deleted.'); }
-    else console.log('Usage: npm run testdb -- start | build | clone <name> | url <name> | stop | destroy');
+    else console.log('Usage: npm run testdb -- start | build | clone <name> | migrate <name> | url <name> | stop | destroy');
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;

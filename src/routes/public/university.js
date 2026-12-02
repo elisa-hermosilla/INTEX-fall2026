@@ -8,26 +8,31 @@
 
 const crypto = require('node:crypto');
 const express = require('express');
-const multer = require('multer');
 const knex = require('../../db/knex');
 const storage = require('../../storage');
 const audit = require('../../services/audit');
 const markdown = require('../../services/markdown');
 const university = require('../../services/university');
 const { publicFormLimit } = require('../../middleware/security');
+const { parseUpload } = require('../../middleware/upload');
 
 const router = express.Router();
 
-// Progress report files are held in memory just long enough to hand to the
-// storage module. One PDF of up to 5 MB.
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
-function receiveFile(req, res, next) {
-  upload.single('file')(req, res, (err) => {
-    // Too large (or otherwise refused): carry on and report it beside the field.
-    if (err) req.uploadError = err.code === 'LIMIT_FILE_SIZE' ? 'The file is larger than 5 MB. Send a smaller PDF.' : 'The file could not be read. Try again.';
-    next();
-  });
-}
+// Progress report files: one PDF of up to 5 MB. The link's token is checked
+// BEFORE the upload is read, so someone without a real link cannot make the
+// server parse (and hold in memory) a large body at all.
+const receiveFile = parseUpload({
+  maxFileMb: 5,
+  files: 1,
+  fields: 20,
+  fieldKb: 64,
+  check: async (req, res) => {
+    const application = await university.findByReportToken(req.params.token);
+    if (!application) { notFound(res); return false; }
+    req.reportApplication = application;
+    return true;
+  },
+});
 
 function notFound(res) {
   return res.status(404).render('error', { title: 'Page not found', heading: 'Page not found', message: 'That link does not match a page on this site. Check that the whole link was copied.' });
@@ -56,9 +61,8 @@ async function reportPage(req, res, { values = { summary: '' }, errors = {}, sta
 
 router.get('/university-projects/report/:token', (req, res) => reportPage(req, res));
 
-router.post('/university-projects/report/:token', publicFormLimit, receiveFile, async (req, res) => {
-  const application = await university.findByReportToken(req.params.token);
-  if (!application) return notFound(res);
+router.post('/university-projects/report/:token', publicFormLimit('report'), receiveFile, async (req, res) => {
+  const application = req.reportApplication;
   // Honeypot: real people never see or fill this field.
   if (req.body.website) return res.redirect(`/university-projects/report/${req.params.token}?sent=1`);
 
@@ -106,7 +110,7 @@ router.get('/university-projects/:id', (req, res, next) => {
   return problemPage(req, res, next);
 });
 
-router.post('/university-projects/:id/apply', publicFormLimit, async (req, res, next) => {
+router.post('/university-projects/:id/apply', publicFormLimit('apply'), async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
   const problem = await university.findOpenProblem(req.params.id);
   if (!problem) return next();

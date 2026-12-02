@@ -37,7 +37,7 @@ const fromDialog = (req) => req.get('x-requested-with') === 'srca-inquiry-dialog
 const STEPS = ['You will get an email confirming we received it.', 'Someone from the SR&C office reads every inquiry.', 'We reply within 5 business days.'];
 
 // ---------------------------------------------------------------- inquiry form
-router.post('/get-involved', publicFormLimit, async (req, res) => {
+router.post('/get-involved', publicFormLimit('inquiry'), async (req, res) => {
   const body = req.body || {};
   const done = () => (fromDialog(req) ? res.render('public/partials/inquiry-thanks', { steps: STEPS }) : res.redirect(303, '/get-involved/thanks'));
   if (isBot(body)) return done();
@@ -82,7 +82,7 @@ router.post('/get-involved', publicFormLimit, async (req, res) => {
 // ---------------------------------------------------------------- contact quick message
 // Creates an "Ask a question" inquiry (v0.2), so it is triaged and answered
 // like every other inquiry.
-router.post('/contact', publicFormLimit, async (req, res) => {
+router.post('/contact', publicFormLimit('contact'), async (req, res) => {
   const body = req.body || {};
   if (isBot(body)) return res.redirect(303, '/contact/thanks');
 

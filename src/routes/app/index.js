@@ -207,34 +207,81 @@ api.put('/entries/:id', async (req, res) => {
 });
 
 // ---------------------------------------------------------------- photos
-// One photo per request, sent as the raw JPEG body and keyed by its UUID.
+// One photo per request, sent as the raw image body and keyed by its UUID.
 // An interrupted upload simply starts again; a completed one is never re-sent.
+//
+// The rules (v0.4, SEC-01 and SEC-02):
+//   - The entry must be the signed-in worker's own.
+//   - A photo id that already exists is accepted only when that photo belongs
+//     to this same entry. Anything else is refused: a worker can never touch,
+//     or attach people to, a photo they do not own.
+//   - People can be linked to a photo only when they are recorded on the
+//     same entry, and only while the photo has not been reviewed.
+//   - At most MAX_PHOTOS photos per entry.
+//   - A photo that arrives after the entry was approved is stored but marked
+//     "needs review": it is not public until a reviewer accepts it.
+//   - Every upload and every people link is written to the audit log.
+const MAX_PHOTOS = 10;
+
 api.put('/photos/:id', express.raw({ type: ['image/*', 'application/octet-stream'], limit: '8mb' }), async (req, res) => {
-  const id = req.params.id.toLowerCase();
-  const entryId = String(req.query.entry || '').toLowerCase();
+  const id = String(req.params.id).toLowerCase();
+  const entryId = typeof req.query.entry === 'string' ? req.query.entry.toLowerCase() : '';
   if (!isUuid(id) || !isUuid(entryId)) return res.status(400).json({ error: 'bad_id' });
 
-  const entry = await knex('field_entry').where({ id: entryId }).first('recorded_by');
+  const entry = await knex('field_entry as e')
+    .join('review_status as rs', 'rs.id', 'e.review_status_id')
+    .where({ 'e.id': entryId })
+    .first('e.recorded_by', 'rs.code as status');
   // The entry text is always sent first. If it is not here yet, ask the phone to retry.
   if (!entry) return res.status(409).json({ error: 'entry_missing' });
   if (entry.recorded_by !== req.user.id) return res.status(403).json({ error: 'not_yours' });
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(422).json({ error: 'empty' });
 
+  const existing = await knex('photo').where({ id }).first('id', 'entry_id', 'upload_status', 'needs_review');
+  if (existing && existing.entry_id !== entryId) return res.status(403).json({ error: 'not_yours' });
+  if (!existing) {
+    const count = await knex('photo').where({ entry_id: entryId }).count('* as n').first();
+    if (Number(count.n) >= MAX_PHOTOS) return res.status(422).json({ error: 'too_many_photos', max: MAX_PHOTOS });
+  }
+
+  // After approval, a new photo waits for a reviewer before it can be public.
+  const late = entry.status === 'approved';
+  let photo;
   try {
     // The server resizes again whatever the phone sent.
-    await images.storePhoto({ buffer: req.body, id, entryId, source: 'field', uploadedBy: req.user.id });
+    photo = await images.storePhoto({ buffer: req.body, id, entryId, source: 'field', uploadedBy: req.user.id, needsReview: late });
   } catch (err) {
+    if (err.code === 'NOT_YOURS') return res.status(403).json({ error: 'not_yours' });
+    // 422 tells the phone this photo itself is the problem (damaged, or not a
+    // photo), so it is flagged for the worker instead of retried forever.
     if (err.userMessage) return res.status(422).json({ error: 'not_an_image' });
     throw err;
   }
+  const isNew = !photo.alreadyStored;
 
-  // Who is in the photo. Only people recorded on the same entry are accepted.
-  const wanted = String(req.query.people || '').split(',').map((s) => s.toLowerCase()).filter(isUuid);
-  if (wanted.length) {
+  // Who is in the photo. Only people recorded on the same entry are accepted,
+  // and only for a photo that is new in this request or still waiting for
+  // review: links on an already public photo change only through a reviewer.
+  const wanted = (typeof req.query.people === 'string' ? req.query.people : '').split(',').map((s) => s.toLowerCase()).filter(isUuid);
+  let linked = 0;
+  if (wanted.length && (isNew || photo.needs_review || !late)) {
     const valid = await knex('entry_person').where({ entry_id: entryId }).whereIn('id', wanted).select('id');
-    if (valid.length) await knex('photo_person').insert(valid.map((p) => ({ photo_id: id, person_id: p.id }))).onConflict(['photo_id', 'person_id']).ignore();
+    if (valid.length) {
+      const rows = await knex('photo_person').insert(valid.map((p) => ({ photo_id: id, person_id: p.id }))).onConflict(['photo_id', 'person_id']).ignore().returning('person_id');
+      linked = rows.length;
+    }
   }
-  return res.json({ ok: true });
+
+  if (isNew || linked) {
+    await audit.log(req, {
+      action: isNew ? 'create' : 'update',
+      table: 'core.photo',
+      recordId: id,
+      summary: `${isNew ? `Uploaded a photo from the field app${late ? ' after the entry was approved (waiting for review)' : ''}` : 'Linked people to a photo from the field app'}${linked ? `; ${linked} ${linked === 1 ? 'person' : 'people'} linked` : ''}`,
+      changes: { entry_id: [null, entryId], ...(linked ? { people_linked: [0, linked] } : {}) },
+    });
+  }
+  return res.json({ ok: true, ...(late && isNew ? { needs_review: true } : {}) });
 });
 
 // ---------------------------------------------------------------- change requests

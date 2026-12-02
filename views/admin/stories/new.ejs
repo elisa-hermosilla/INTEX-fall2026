@@ -11,7 +11,9 @@
 <%- include('../site/_errors') %>
 
 <div class="cols cols-main-rail">
-  <form class="card" method="post" action="/admin/stories?entry=<%= entry.id %>&amp;_csrf=<%= csrfToken %>" enctype="multipart/form-data" novalidate data-once>
+  <form class="card" method="post" action="/admin/stories?entry=<%= entry.id %>" enctype="multipart/form-data" novalidate data-once>
+    <%# The form token is a hidden field, read by the upload reader once the form is parsed (never in the address). %>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <%- include('../site/_fields') %>
     <div class="button-row">
       <button class="button" type="submit">Create draft</button>

@@ -11,6 +11,7 @@
       <div class="alert alert-success" role="status"><%= notice %></div>
     <% } %>
     <form method="post" action="/sign-in/verify" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="field">
         <label for="code">6-digit code</label>
         <%# One field (not six boxes) so paste, autofill and screen readers all work. %>
@@ -20,6 +21,7 @@
       <button class="button button-block" type="submit">Verify and sign in</button>
     </form>
     <form method="post" action="/sign-in/resend">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <p class="hint">
         Did not get it?
         <% if (wait > 0) { %>

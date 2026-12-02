@@ -3,6 +3,10 @@
 
 // Inline SVG icons: one request-free, tiny set drawn in the current text
 // color. Paths are simple 24x24 line drawings.
+const config = require('./config');
+const submitOnce = require('./services/submit-once');
+const stale = require('./services/stale');
+
 const ICONS = {
   filter: '<path d="M4 5h16l-6 7.500V19l-4-2v-4.500z"/>',
   'arrow-left': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
@@ -65,20 +69,53 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-// Dates. Date-only columns arrive as JS Dates at local midnight, so format
-// them in the server's zone; timestamps are shown in US Mountain time, where
-// SR&C's US staff work. TODO: make the display time zone a setting.
-const TZ = 'America/Denver';
+// Dates and times are shown in ONE time zone everywhere (admin pages, emails,
+// the CSV export): DISPLAY_TIMEZONE, by default US Mountain time, where SR&C's
+// office staff work. Before v0.4 some screens used the server's own zone, so
+// on a server running in UTC the list said "Dec 2" and the detail page
+// "Dec 1" for the same moment.
+//
+// Two kinds of value arrive here:
+//   - a date with no time (an entry date, a due date). PostgreSQL hands these
+//     over as a Date at midnight in the SERVER's zone, and they must be shown
+//     as that calendar day, untouched by any zone conversion;
+//   - a moment in time (when something was submitted or approved), which is
+//     converted to the display zone.
+const TZ = config.displayTimeZone;
 const asDate = (v) => (v instanceof Date ? v : new Date(v));
+const isDateOnlyString = (v) => typeof v === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v);
+// Midnight in the server's own zone, to the millisecond: a date-only column.
+const isLocalMidnight = (d) => d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0;
 
 function fmtDate(value, { year = true } = {}) {
   if (!value) return '';
-  return asDate(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+  const options = { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) };
+  if (isDateOnlyString(value)) {
+    const [y, m, d] = value.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', options);
+  }
+  const d = asDate(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', isLocalMidnight(d) ? options : { ...options, timeZone: TZ });
 }
 
 function fmtDateTime(value) {
   if (!value) return '';
   return asDate(value).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: TZ });
+}
+
+/**
+ * The calendar day of a moment in the display time zone, as YYYY-MM-DD.
+ * For file names and export columns, so they agree with what the screens show.
+ */
+function localDay(value = new Date()) {
+  const d = asDate(value);
+  if (Number.isNaN(d.getTime())) return '';
+  if (isLocalMidnight(d) && value !== undefined && !(arguments.length === 0)) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  // en-CA formats as YYYY-MM-DD.
+  return d.toLocaleDateString('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 }
 
 /** Value for <input type="date">. */
@@ -123,4 +160,40 @@ function qs(params) {
   return s ? `?${s}` : '';
 }
 
-module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, isoDate, fmtNumber, fmtMoney, pillClass, qs };
+// ---------------------------------------------------------------- forms
+// The shared error pattern (views/partials/form-errors.ejs). `errors` is the
+// { fieldName: message } object every form route builds.
+
+/** The message under one field, tied to it by id. Empty when the field is fine. */
+function fieldError(errors, name, prefix = '') {
+  if (!errors || !errors[name]) return '';
+  return `<span class="field-error" id="${prefix}${name}-error">${escapeHtml(errors[name])}</span>`;
+}
+
+/**
+ * Attributes for one input: aria-invalid when it has an error, and
+ * aria-describedby naming its error and (when hint is true) its hint,
+ * whose id must be "<name>-hint".
+ */
+function fieldAria(errors, name, { hint = false, prefix = '' } = {}) {
+  const bad = Boolean(errors && errors[name]);
+  const ids = [hint ? `${prefix}${name}-hint` : '', bad ? `${prefix}${name}-error` : ''].filter(Boolean).join(' ');
+  return `${bad ? 'aria-invalid="true" ' : ''}${ids ? `aria-describedby="${ids}"` : ''}`.trim();
+}
+
+/** Page title with "Error: " in front when the form has problems. */
+function errorTitle(title, errors) {
+  return errors && Object.keys(errors).length ? `Error: ${title}` : title;
+}
+
+/** Hidden field that makes a form count once, however often it is sent (src/services/submit-once.js). */
+function onceField() {
+  return `<input type="hidden" name="_once" value="${submitOnce.issue()}">`;
+}
+
+/** Hidden field carrying the version of the record being edited (src/services/stale.js). */
+function versionField(row) {
+  return `<input type="hidden" name="_version" value="${escapeHtml(stale.versionOf(row))}">`;
+}
+
+module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, localDay, isoDate, fmtNumber, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, onceField, versionField };

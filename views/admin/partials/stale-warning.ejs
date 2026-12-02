@@ -1,0 +1,30 @@
+<%#
+  Shown at the top of an edit form when the record was changed by someone
+  else after this form was opened (see src/services/stale.js).
+  Locals: stale = [{ label, theirs, yours }], who (optional name), when (optional date).
+  role="alert" announces it; the form below still holds what this person typed.
+%>
+<% if (locals.stale) { %>
+  <div class="alert alert-warning stale-warning" role="alert" data-keep>
+    <div>
+      <p><strong>Someone else changed this while you were editing.</strong>
+        <% if (locals.who) { %><%= who %> saved it<% if (locals.when) { %> on <%= fmtDateTime(when) %><% } %>.<% } %>
+        Nothing was saved yet. Your version is still in the form below.</p>
+      <% if (stale.length) { %>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="What differs">
+          <table class="compare-table">
+            <thead><tr><th scope="col">Field</th><th scope="col">Saved by them</th><th scope="col">In your form</th></tr></thead>
+            <tbody>
+              <% stale.forEach(function (row) { %>
+                <tr><th scope="row"><%= row.label %></th><td><%= row.theirs || '(empty)' %></td><td><%= row.yours || '(empty)' %></td></tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <p>The fields in this form match what they saved, so it is safe to save again.</p>
+      <% } %>
+      <p>Check the differences, change the form if needed, then save again to keep your version.</p>
+    </div>
+  </div>
+<% } %>

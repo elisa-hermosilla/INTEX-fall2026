@@ -136,7 +136,9 @@ const TEMPLATES = {
   mfa_code: {
     type: 'mfa_code',
     label: 'Sign-in code',
-    subject: (d) => `${d.code} is your SR&C sign-in code`,
+    // No code in the subject: subjects are saved in the email log, and a
+    // working code must never be stored anywhere readable (v0.4, SEC-06).
+    subject: () => 'Your SR&C sign-in code',
     preheader: (d) => `Your sign-in code expires in ${d.minutes} minutes.`,
     reason: 'You received this email because someone signed in to an SR&C account with this address.',
     sample: { code: '482913', minutes: 10 },

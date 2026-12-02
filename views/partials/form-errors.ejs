@@ -1,0 +1,39 @@
+<%#
+  The one error pattern for every form (v0.4, A11Y-07), copied from the public
+  inquiry form: a summary at the top that takes focus and links to each field
+  with a problem. Use it together with the helpers from src/view-helpers.js:
+
+    <%- include('../partials/form-errors', { errors }) %>          (path as needed)
+    <label for="email">Email</label>
+    <input id="email" name="email" <%- fieldAria(errors, 'email') %>>
+    <%- fieldError(errors, 'email') %>
+
+  and put errorTitle(title, errors) in the page title, so a screen reader
+  user hears "Error:" as soon as the page loads.
+
+  Locals:
+    errors   { fieldName: message }
+    prefix   id prefix when the same form can be on the page twice (pop-ups)
+    ids      { fieldName: 'id of its input' } when an input's id is not its name
+    heading  'h2' (default) or 'h3'
+  public/js/form-errors.js moves focus to the summary; without JavaScript the
+  summary is simply the first thing in the form.
+%>
+<%
+  const feErrors = locals.errors || {};
+  const feKeys = Object.keys(feErrors);
+  const fePrefix = locals.prefix || '';
+  const feIds = locals.ids || {};
+  const feTag = locals.heading === 'h3' ? 'h3' : 'h2';
+%>
+<% if (feKeys.length) { %>
+  <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+    <<%= feTag %>><%= feKeys.length === 1 ? 'Please fix this problem' : `Please fix these ${feKeys.length} problems` %></<%= feTag %>>
+    <ul>
+      <% feKeys.forEach(function (name) { %>
+        <li><a href="#<%= fePrefix %><%= feIds[name] || name %>"><%= feErrors[name] %></a></li>
+      <% }) %>
+    </ul>
+  </div>
+  <script src="/js/form-errors.js" defer></script>
+<% } %>

@@ -2,7 +2,7 @@
 // the list of photos staff may choose, and reading/validating an edit form
 // into a content snapshot (see src/services/content.js for the snapshot shape).
 
-const multer = require('multer');
+const { parseUpload } = require('../middleware/upload');
 const knex = require('../db/knex');
 const images = require('../services/images');
 const content = require('../services/content');
@@ -10,19 +10,10 @@ const content = require('../services/content');
 const MAX_UPLOAD_MB = 12;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// Files are held in memory just long enough to hand them to the storage
-// module; nothing is written to the server's own disk.
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024, files: 6 } });
-
-/** Parses a multipart form. A failed upload is reported on the form, not as a crash. */
-function uploads(req, res, next) {
-  upload.any()(req, res, (err) => {
-    if (err) req.uploadError = err.code === 'LIMIT_FILE_SIZE' ? `That file is too large. The limit is ${MAX_UPLOAD_MB} MB.` : 'The upload did not work. Please try again.';
-    req.body = req.body || {};
-    req.files = req.files || [];
-    next();
-  });
-}
+// Reads a multipart form through the shared upload reader, which sets every
+// size limit and checks the form token (src/middleware/upload.js). A failed
+// upload is reported on the form (req.uploadError), not as a crash.
+const uploads = parseUpload({ maxFileMb: MAX_UPLOAD_MB, files: 6 });
 
 /**
  * Photos staff may put on public pages: only those the consent view allows

@@ -21,7 +21,18 @@ const OPEN_REQUEST = entries.UNDECIDED_REQUEST_CODES; // change requests still w
 const EDITABLE = ['project_id', 'entry_date', 'people_served', 'hours', 'employees', 'monthly_revenue', 'note'];
 const FIELD_LABELS = { project_id: 'Project', entry_date: 'Date', people_served: 'People served', hours: 'Hours worked', employees: 'Employees', monthly_revenue: 'Monthly revenue (SBD)', note: 'Note', latitude: 'Latitude', longitude: 'Longitude' };
 
-const statusId = async (table, code) => (await knex(table).where({ code }).first('id')).id;
+// The id of a lookup row by its code. Two rules, both from the deep test
+// (LOAD-01): the answer is remembered, because lookup ids never change while
+// the app runs; and inside a transaction the lookup goes through that
+// transaction's own connection (pass `trx`). Using the shared pool there made
+// each transaction hold one connection while waiting for a second, so more
+// simultaneous approvals than pool connections froze the whole site.
+const statusIds = new Map();
+async function statusId(table, code, db = knex) {
+  const key = `${table}:${code}`;
+  if (!statusIds.has(key)) statusIds.set(key, (await db(table).where({ code }).first('id')).id);
+  return statusIds.get(key);
+}
 const dateText = (d) => (d instanceof Date ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : d ? String(d).slice(0, 10) : null);
 
 // Values as comparable text, so 24 and "24.0" or two Date objects match.
@@ -187,7 +198,7 @@ router.post('/entries/:id/approve', canReview, async (req, res, next) => {
   }
   const note = String(req.body.review_note || '').trim().slice(0, 2000) || null;
   await knex.transaction(async (trx) => {
-    await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'approved'), reviewed_by: req.user.id, reviewed_at: trx.fn.now(), review_note: note });
+    await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'approved', trx), reviewed_by: req.user.id, reviewed_at: trx.fn.now(), review_note: note });
     await audit.log(req, { action: 'approve_entry', table: 'field.field_entry', recordId: entry.id, summary: `Approved ${entry.entry_type_label} for ${entry.project_name} (${dateText(entry.entry_date)})`, changes: { status: [entry.status, 'approved'] }, trx });
   });
   req.flash('success', `Approved: ${entry.entry_type_label} for ${entry.project_name}. It now counts toward the public results.`);
@@ -204,7 +215,7 @@ router.post('/entries/:id/reject', canReview, async (req, res, next) => {
     return res.redirect(back(req, entry.id));
   }
   await knex.transaction(async (trx) => {
-    await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'rejected'), reviewed_by: req.user.id, reviewed_at: trx.fn.now(), review_note: note });
+    await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'rejected', trx), reviewed_by: req.user.id, reviewed_at: trx.fn.now(), review_note: note });
     await audit.log(req, { action: 'reject_entry', table: 'field.field_entry', recordId: entry.id, summary: `Rejected ${entry.entry_type_label} for ${entry.project_name}: ${note}`, changes: { status: [entry.status, 'rejected'] }, trx });
   });
   req.flash('success', `Rejected: ${entry.entry_type_label} for ${entry.project_name}. The worker will see your note after their next sync.`);
@@ -217,7 +228,7 @@ router.post('/entries/:id/duplicate', canReview, async (req, res, next) => {
   if (!entry) return next();
   if (req.body.decision === 'reject') {
     await knex.transaction(async (trx) => {
-      await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'rejected'), reviewed_by: req.user.id, reviewed_at: trx.fn.now(), review_note: 'Duplicate of another entry for the same project, date and type.' });
+      await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'rejected', trx), reviewed_by: req.user.id, reviewed_at: trx.fn.now(), review_note: 'Duplicate of another entry for the same project, date and type.' });
       await audit.log(req, { action: 'reject_entry', table: 'field.field_entry', recordId: entry.id, summary: `Rejected as a duplicate of entry ${entry.possible_duplicate_of_id}`, changes: { status: [entry.status, 'rejected'] }, trx });
     });
     req.flash('success', 'Rejected as a duplicate.');
@@ -263,10 +274,10 @@ router.post('/entries/:id/edit', canReview, async (req, res, next) => {
     changes.version = [entry.version, entry.version + 1];
     await audit.log(req, { action: 'update', table: 'field.field_entry', recordId: entry.id, summary: `Reviewer edited ${Object.keys(changes).filter((k) => k !== 'version').map((k) => FIELD_LABELS[k]).join(', ')}`, changes, trx });
     // A change request written against the old version is now a conflict.
-    const pending = await statusId('edit_request_status', 'pending');
-    const conflict = await statusId('edit_request_status', 'conflict');
+    const pending = await statusId('edit_request_status', 'pending', trx);
+    const conflict = await statusId('edit_request_status', 'conflict', trx);
     const hit = await trx('entry_edit_request').where({ entry_id: entry.id, status_id: pending }).update({ status_id: conflict });
-    if (hit && entry.status === 'pending') await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'conflict') });
+    if (hit && entry.status === 'pending') await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'conflict', trx) });
   });
   req.flash('success', 'Entry updated. The change is recorded in the audit log.');
   return res.redirect(`/admin/entries/${entry.id}`);
@@ -367,9 +378,9 @@ async function applyRequest(req, data, chosen, summary, note) {
     }
     // An entry held as "Conflict" goes back to the review queue. An Approved
     // entry stays Approved, and public results update by themselves.
-    if (entry.status === 'conflict') update.review_status_id = await statusId('review_status', 'pending');
+    if (entry.status === 'conflict') update.review_status_id = await statusId('review_status', 'pending', trx);
     if (Object.keys(update).length) await trx('field_entry').where({ id: entry.id }).update(update);
-    await trx('entry_edit_request').where({ id: request.id }).update({ status_id: await statusId('edit_request_status', 'merged'), resolved_by: req.user.id, resolved_at: trx.fn.now(), resolution_note: note || null });
+    await trx('entry_edit_request').where({ id: request.id }).update({ status_id: await statusId('edit_request_status', 'merged', trx), resolved_by: req.user.id, resolved_at: trx.fn.now(), resolution_note: note || null });
     await audit.log(req, { action: 'merge_request', table: 'field.field_entry', recordId: entry.id, summary, changes: { ...changes, request_id: request.id }, trx });
   });
 }
@@ -405,8 +416,8 @@ router.post('/edit-requests/:id/reject', canReview, async (req, res, next) => {
   }
   await knex.transaction(async (trx) => {
     // Rejected requests are kept, so the worker's proposed values are never lost.
-    await trx('entry_edit_request').where({ id: request.id }).update({ status_id: await statusId('edit_request_status', 'rejected'), resolved_by: req.user.id, resolved_at: trx.fn.now(), resolution_note: note });
-    if (entry.status === 'conflict') await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'pending') });
+    await trx('entry_edit_request').where({ id: request.id }).update({ status_id: await statusId('edit_request_status', 'rejected', trx), resolved_by: req.user.id, resolved_at: trx.fn.now(), resolution_note: note });
+    if (entry.status === 'conflict') await trx('field_entry').where({ id: entry.id }).update({ review_status_id: await statusId('review_status', 'pending', trx) });
     await audit.log(req, { action: 'reject_request', table: 'field.entry_edit_request', recordId: request.id, summary: `Rejected a change request from ${request.requested_by_name}: ${note}`, trx });
   });
   req.flash('success', 'Change request rejected. The worker will see your note.');

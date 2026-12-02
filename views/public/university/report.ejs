@@ -9,8 +9,7 @@
   const errorKeys = Object.keys(errors);
   const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : '';
   const canSend = next && !next.hasWaitingReport && !next.hasAcceptedReport;
-  // Multipart forms cannot carry the CSRF field in the body before it is parsed, so it goes in the address.
-  const action = `/university-projects/report/${token}${csrfToken ? `?_csrf=${csrfToken}` : ''}`;
+  const action = `/university-projects/report/${token}`;
 %>
 <main id="main" class="container section">
   <p class="eyebrow">Private page for team <%= application.team_name %></p>

@@ -28,7 +28,7 @@ module.exports = function lib(filename) {
   if (!process.env.TEST_PORT) {
     require('../local-env')(`one_${label.replace(/[^a-z0-9]/gi, '_').toLowerCase().slice(0, 30)}`, { fresh: true });
   } else {
-    require('../local-env')(new URL(process.env.DATABASE_URL).pathname.replace('/srandc_', ''));
+    require('../local-env')(require('../../scripts/testdb').nameFromUrl(process.env.DATABASE_URL));
   }
 
   const helpers = require('../helpers');
