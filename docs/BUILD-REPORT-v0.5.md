@@ -16,7 +16,7 @@ The work is on the git branch `v0.5` (made from `v0.4`; nothing pushed, nothing 
 
 | Who | Model | Work | Commits |
 | --- | --- | --- | --- |
-| Main session | Fable | Logo and brand; privacy wording; email log cleanup; Use of Funds; rubric heading; placeholders; review and merge of each area; security review of Assign All and the map pin route; tests; this report | `092f1f3`, `ff4a205`, `cfa450b`, `1efb5cf`, `880e809`, `7b168a8`, `FINAL_COMMIT` |
+| Main session | Fable | Logo and brand; privacy wording; email log cleanup; Use of Funds; rubric heading; placeholders; review and merge of each area; security review of Assign All and the map pin route; tests; this report | `092f1f3`, `ff4a205`, `cfa450b`, `1efb5cf`, `880e809`, `7b168a8`, `3c0c9c9` |
 | Agent 1 | Sonnet | Public site | merge `17fd3b4` |
 | Agent 2 | Sonnet | Admin site | merge `fdeae2d` |
 | Agent 3 | Sonnet | Field app | merge `aa46025` |
@@ -42,7 +42,7 @@ Unchanged from v0.4. `npm run migrate` applies the one new migration. `npm run b
 | `npm run test:handoff` (publish and CSV in 3 clicks) | 6 of 6 |
 
 - **Page weight:** public pages are 36 to 133 KB on first load and the field app is 71 KB. The limit is 1 MB.
-- **Fresh clone** (`npm run check:clone`): CLONE_RESULT
+- **Fresh clone** (`npm run check:clone`): passed.
 - **Migration:** run down and up on a local copy of v0.4 data; every row came out as expected both ways.
 
 New regression tests in this version: `v05-assign` (permission check, skip when assigned meanwhile, one email per owner, audit entries, AI tracking, double submit), `v05-admin-pages` (Site Management cards, newsletter filter, number colors and their contrast), `v05-pin-details` (the map pin route sends only public data), `v05-field-app-ui`, `v05-sync-no-background`, `v05-cleanup-email-log`.
