@@ -102,7 +102,7 @@ function demoPdf(title) {
 
 // ---------------------------------------------------------------- demo content
 const USERS = [
-  { key: 'admin', first: 'Alex', last: 'Morgan', email: 'admin.demo@example.org', roles: ['admin'], lang: 'en' },
+  { key: 'admin', first: 'Alex', last: 'Morgan', email: 'admin.demo@example.org', roles: ['admin', 'field_staff'], lang: 'en' },
   { key: 'editor', first: 'Mele', last: 'Tavake', email: 'editor.demo@example.org', roles: ['editor'], lang: 'en' },
   { key: 'viewer', first: 'Sarah', last: 'Whitney', email: 'viewer.demo@example.org', roles: ['viewer'], lang: 'en' },
   { key: 'field', first: 'John', last: 'Sade', email: 'field.demo@example.org', roles: ['field_staff'], lang: 'en' },

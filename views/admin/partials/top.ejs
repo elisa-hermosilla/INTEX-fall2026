@@ -33,6 +33,8 @@
           <%- item('projects', '/admin/projects', 'map-pin', 'Projects &amp; Businesses') %>
           <%- item('university', '/admin/university', 'graduation-cap', 'University Board') %>
           <%- item('site', '/admin/site', 'pencil', 'Site Management') %>
+          <%# Only for people who hold Field staff as well as an admin-site role. %>
+          <% if (user.hasFieldAccess) { %><%- item('fieldapp', '/app/', 'smartphone', 'Field app') %><% } %>
         </ul>
         <% if (user.isAdmin) { %>
           <p class="sidebar-group" id="nav-access">Admin only</p>
@@ -40,6 +42,7 @@
             <%- item('users', '/admin/users', 'users', 'Users &amp; Access') %>
             <%- item('data', '/admin/data', 'database', 'Manage Data') %>
             <%- item('audit', '/admin/audit', 'clock', 'Audit Log') %>
+            <%- item('emails', '/admin/email-templates', 'file', 'Email templates') %>
           </ul>
         <% } %>
       </nav>

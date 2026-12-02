@@ -46,10 +46,14 @@ const PRECACHE = [
 
 // ---------------------------------------------------------------- shell + service worker
 router.get('/', (req, res) => {
+  // Someone signed in without the Field staff role has nothing to do here:
+  // send them to the admin site instead of an app that would refuse them.
+  // (Signed-out visitors still get the shell, which shows the sign-in link.)
+  if (req.user && !req.user.hasFieldAccess && req.user.hasAdminAccess) return res.redirect('/admin');
   // No user data is rendered here: the page must be identical for everyone
   // and safe to cache on the phone.
   res.set('Cache-Control', 'no-cache');
-  res.render('app/shell');
+  return res.render('app/shell');
 });
 
 // A fingerprint of every precached file plus the shell template. When any of
@@ -82,6 +86,10 @@ api.use((req, res, next) => {
   if (req.get('x-requested-with') !== 'srca-app') return res.status(400).json({ error: 'bad_request' });
   // 401 tells the phone to keep everything queued and ask the worker to sign in.
   if (!req.user) return res.status(401).json({ error: 'sign_in' });
+  // Every API route is for Field staff only (v0.3). 403, not 401: signing in
+  // again would not help. The phone keeps its queue and tries again later,
+  // so nothing is lost if the role is given back.
+  if (!req.user.hasFieldAccess) return res.status(403).json({ error: 'not_field' });
   // The phone says whose queue it is uploading. If a different person is
   // signed in, refuse, so entries are never recorded under the wrong name.
   const claimed = req.get('x-srca-user');
@@ -132,7 +140,7 @@ api.get('/bootstrap', async (req, res) => {
 
   res.json({
     serverTime: new Date().toISOString(),
-    user: { id: user.id, firstName: user.first_name, name: user.name, initials: user.initials, language: user.preferred_language, roles: user.roleLabels, assignedCount: assigned.length },
+    user: { id: user.id, firstName: user.first_name, name: user.name, initials: user.initials, language: user.preferred_language, roles: user.roleLabels, assignedCount: assigned.length, adminSite: user.hasAdminAccess },
     projects: projects.map((p) => ({ ...p, assigned: assigned.includes(p.id) })),
     entries: mine.map((e) => ({ ...e, entry_date: toIsoDate(e.entry_date), hours: num(e.hours), monthly_revenue: num(e.monthly_revenue), latitude: num(e.latitude), longitude: num(e.longitude) })),
     requests,

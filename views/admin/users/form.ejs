@@ -43,7 +43,7 @@
           <label class="chip"><input type="checkbox" name="roles" value="<%= r.id %>" <%= values.roleIds.includes(r.id) ? 'checked' : '' %>> <%= r.label %></label>
         <% }) %>
       </div>
-      <span class="hint">Admin, Editor and Viewer sign in to the admin site. Field staff sign in to the SR&amp;C app only. A person can hold more than one role.</span>
+      <span class="hint">Admin, Editor and Viewer open the admin site. Only Field staff can open the SR&amp;C app and record entries. A person can hold more than one role: tick Field staff as well for an admin or editor who also records entries, and they get a button to switch between the two.</span>
       <%- err('roles') %>
     </fieldset>
 
