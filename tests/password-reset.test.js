@@ -117,7 +117,10 @@ async function main() {
     // --- Lock the account with wrong passwords; the reset must lift the lock.
     for (let i = 0; i < 5; i += 1) await tryPassword(page, base, 'definitely-wrong-password');
     const locked = await tryPassword(page, base, OLD_PASSWORD);
-    check('Five wrong passwords lock the account', locked.text.includes('locked'));
+    // v0.4 (SEC-08): a locked account answers exactly like a wrong password,
+    // so the lock is read from the database, and the page must not sign in.
+    const lockRow = await knex('staff_user').where({ id: user.id }).first('locked_until', 'failed_sign_ins');
+    check('Five wrong passwords lock the account', new URL(locked.url).pathname === '/sign-in' && locked.text.includes('do not match') && lockRow.failed_sign_ins === 5 && new Date(lockRow.locked_until) > new Date());
 
     // --- Use the link. Password rules are enforced first.
     await page.goto(base + secondLink);
@@ -137,7 +140,8 @@ async function main() {
 
     await other.goto(`${base}/admin`);
     check('The other device was signed out', new URL(other.url()).pathname === '/sign-in');
-    check('Trusted devices were forgotten', Number((await knex('trusted_device').where({ user_id: user.id }).count('* as n').first()).n) === 0);
+    // v0.4 (SEC-11): trusted devices are revoked (the row stays as a record) rather than deleted.
+    check('Trusted devices were forgotten', Number((await knex('trusted_device').where({ user_id: user.id }).whereNull('revoked_at').count('* as n').first()).n) === 0);
 
     const oldTry = await tryPassword(page, base, OLD_PASSWORD);
     check('The old password no longer works', new URL(oldTry.url).pathname === '/sign-in' && oldTry.text.includes('do not match'));

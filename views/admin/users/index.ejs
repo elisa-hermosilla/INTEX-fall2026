@@ -45,7 +45,7 @@
             <% } %>
             <% section.users.forEach(function (u) { %>
               <tr>
-                <td><a href="/admin/users/<%= u.id %>"><%= u.first_name %> <%= u.last_name %></a><br><span class="small muted"><%= u.email %></span></td>
+                <td><a href="/admin/users/<%= u.id %>"><%= u.first_name %> <%= u.last_name %></a><% if (u.locked) { %> <span class="pill pill-danger">Locked</span><% } %><br><span class="small muted"><%= u.email %></span></td>
                 <td><% u.roles.forEach(function (r) { %><span class="pill <%= pillClass(r.code) %>"><%= r.label %></span> <% }) %><% if (u.roles.length === 0) { %><span class="muted">No role</span><% } %></td>
                 <% if (section.key === 'field') { %><td><%= u.projects.length ? u.projects.join(', ') : 'None assigned' %></td><% } %>
                 <td><% if (u.last_sign_in_at) { %><%= fmtDateTime(u.last_sign_in_at) %><% } else { %><span class="muted">Never</span><% } %></td>
@@ -66,7 +66,7 @@
 
 <% } else if (tab === 'signins') { %>
   <%- include('../partials/list-head', { action: '/admin/users', tabs: tabs, tab: tab, q: search, searchLabel: 'Search by name, email or browser' }) %>
-  <p class="muted">Everyone signed in right now. Signing a session out makes that person sign in again.</p>
+  <p class="muted">Everyone signed in right now. Signing a session out makes that person sign in again, and forgets their trusted devices, so they are asked for the emailed code.</p>
   <div class="table-wrap" role="region" aria-label="Active sign-ins" tabindex="0">
     <table>
       <thead>
@@ -76,13 +76,14 @@
         <% if (signIns.length === 0) { %><tr><td colspan="6"><%= search ? 'No active sign-in matches this search.' : 'Nobody is signed in.' %></td></tr><% } %>
         <% signIns.forEach(function (s) { %>
           <tr>
-            <td><%= s.first_name %> <%= s.last_name %><br><span class="small muted"><%= s.email %></span></td>
+            <td><%= s.first_name %> <%= s.last_name %><% if (s.own) { %> <span class="pill pill-success">This session</span><% } %><br><span class="small muted"><%= s.email %></span></td>
             <td><%= s.app === 'field' ? 'SR&C app' : 'Admin site' %></td>
             <td><%= s.browser || 'Browser' %></td>
             <td class="nowrap"><%= fmtDateTime(s.started_at) %></td>
             <td class="nowrap"><%= fmtDateTime(s.last_seen_at) %></td>
             <td>
-              <form method="post" action="/admin/sign-ins/<%= s.id %>/end" data-confirm="Sign this session out? They will need to sign in again.">
+              <%# Ending your own session is confirmed on a page of its own by the server (it works without JavaScript), so that row has no script question. %>
+              <form method="post" action="/admin/sign-ins/<%= s.id %>/end" <% if (!s.own) { %>data-confirm="Sign this session out? They will need to sign in again."<% } %>>
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button class="button button-outline button-small" type="submit">Sign out<span class="visually-hidden"> <%= s.first_name %> <%= s.last_name %></span></button>
               </form>
@@ -102,6 +103,7 @@
     <% }) %>
   </nav>
   <p class="muted">What each role can do. Everyone with an admin-site role can view the CRM, entries and pages.</p>
+  <% if (!canSetAdmin) { %><p class="alert alert-info">Only an Admin can change what each role may do. You can read the permissions here.</p><% } %>
   <form method="post" action="/admin/roles">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="table-wrap" role="region" aria-label="Permissions by role" tabindex="0">
@@ -127,7 +129,7 @@
                   <% if (r.code === 'admin') { %>
                     <%- icon('check', { label: 'Always yes', cls: 'ok' }) %>
                   <% } else { %>
-                    <input type="checkbox" name="<%= r.id %>_<%= p %>" value="1" <%= r[p] ? 'checked' : '' %> aria-label="<%= r.label %>: <%= labels[p] %>">
+                    <input type="checkbox" name="<%= r.id %>_<%= p %>" value="1" <%= r[p] ? 'checked' : '' %> <%= canSetAdmin ? '' : 'disabled' %> aria-label="<%= r.label %>: <%= labels[p] %>">
                   <% } %>
                 </td>
               <% }) %>
@@ -137,7 +139,7 @@
       </table>
     </div>
     <p class="hint">The Admin role always has every permission. The SR&amp;C app is only for people who hold the Field staff role, and that role alone never opens the admin site, whatever is ticked here. Someone who needs both (for example an admin who also records entries) is given both roles on their user page.</p>
-    <button class="button" type="submit">Save permissions</button>
+    <% if (canSetAdmin) { %><button class="button" type="submit">Save permissions</button><% } %>
   </form>
 <% } %>
 <%# The invite pop-up holds the project picker, so its script loads on this page. %>

@@ -148,7 +148,7 @@ const TEMPLATES = {
     label: 'Invite: set your password',
     subject: () => 'Set your password for Solomon Rise & Care Association',
     preheader: (d) => `Choose your password. The link works once and expires in ${d.hours} hours.`,
-    reason: 'You received this email because an SR&C admin created an account for you.',
+    reason: 'You received this email because an SR&C admin sent you a link to set the password for your account.',
     sample: { firstName: 'Mere', link: `${base}/invite/sample-token-not-real`, hours: 72 },
   },
   account_ready: {

@@ -1,80 +1,102 @@
 <%#
   Create or edit a staff user. Locals: person (null when creating), values,
-  errors, roles, projects, kind ('admin' | 'field' | 'any'; invites only).
+  errors, roles, projects (each with .shown, the name plus "(deactivated)"
+  where that applies), kind ('admin' | 'field' | 'any'; invites only),
+  isSelf (editing your own account), canSetAdmin (the signed-in person is an
+  Admin), locked, devices (trusted browsers; editing only).
 
   When creating, the part inside data-modal-form is what the Invite User
   buttons show in a pop-up (public/js/admin-modal.js); this page is the
   no-JavaScript fallback. Editing an existing user stays a full page because
-  it also has the password and deactivate actions beside the form.
+  it also has the password, unlock, device and deactivate actions beside the form.
 %>
 <% const kind = locals.kind || 'any'; %>
-<%- include('../partials/top') %>
-<% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
+<%# In the admin-site invite the Field staff role is not offered: that pop-up has no project picker or app language (SITE-09). %>
+<% const shownRoles = roles.filter(function (r) { return !(kind === 'admin' && r.code === 'field_staff'); }); %>
+<% const firstId = function (list, name, i) { return i === 0 ? name : name + '-' + list[i].id; }; %>
+<%- include('../partials/top', { title: errorTitle(title, errors) }) %>
 <a class="back-link" href="/admin/users"><%- icon('arrow-left') %> Back</a>
 <div class="page-head">
   <h1><%= person ? `${person.first_name} ${person.last_name}` : 'Invite User' %></h1>
   <% if (person && !person.is_active) { %><span class="pill pill-closed">Deactivated</span><% } %>
+  <% if (person && locals.locked) { %><span class="pill pill-danger">Locked</span><% } %>
 </div>
 
 <div <% if (!person) { %>data-modal-form data-modal-title="<%= kind === 'field' ? 'Invite a field staff member' : kind === 'admin' ? 'Invite an admin site user' : 'Invite User' %>"<% } %>>
-<% if (Object.keys(errors).length) { %>
-  <div class="error-summary" role="alert">
-    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
-    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
-  </div>
-<% } %>
+<%# The shared error pattern: a summary that links to each field with a problem. %>
+<%- include('../../partials/form-errors', { errors: errors }) %>
 
 <div class="<%= person ? 'cols cols-main-rail' : '' %>">
   <form class="card" method="post" action="<%= person ? `/admin/users/${person.id}` : '/admin/users' %>" novalidate data-once>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <% if (!person) { %><input type="hidden" name="invite_kind" value="<%= kind %>"><% } %>
+    <% if (!person) { %>
+      <input type="hidden" name="invite_kind" value="<%= kind %>">
+      <%# One account and one invite email per form, however often it is sent. %>
+      <%- onceField() %>
+    <% } %>
     <div class="form-grid">
       <div class="field <%= errors.first_name ? 'has-error' : '' %>">
         <label for="first_name">First name</label>
-        <input id="first_name" name="first_name" type="text" value="<%= values.first_name %>" maxlength="100" required>
-        <%- err('first_name') %>
+        <input id="first_name" name="first_name" type="text" value="<%= values.first_name %>" maxlength="100" autocomplete="off" required <%- fieldAria(errors, 'first_name') %>>
+        <%- fieldError(errors, 'first_name') %>
       </div>
       <div class="field <%= errors.last_name ? 'has-error' : '' %>">
         <label for="last_name">Last name</label>
-        <input id="last_name" name="last_name" type="text" value="<%= values.last_name %>" maxlength="100" required>
-        <%- err('last_name') %>
+        <input id="last_name" name="last_name" type="text" value="<%= values.last_name %>" maxlength="100" autocomplete="off" required <%- fieldAria(errors, 'last_name') %>>
+        <%- fieldError(errors, 'last_name') %>
       </div>
       <div class="field full <%= errors.email ? 'has-error' : '' %>">
         <label for="email">Email</label>
-        <input id="email" name="email" type="email" value="<%= values.email %>" maxlength="254" required aria-describedby="email-hint">
+        <input id="email" name="email" type="email" value="<%= values.email %>" maxlength="254" autocomplete="off" required <%- fieldAria(errors, 'email', { hint: true }) %>>
         <span class="hint" id="email-hint">Used to sign in and to receive the 6-digit sign-in code.</span>
-        <%- err('email') %>
+        <%- fieldError(errors, 'email') %>
       </div>
     </div>
 
-    <fieldset class="field <%= errors.roles ? 'has-error' : '' %>">
+    <fieldset class="field <%= errors.roles ? 'has-error' : '' %>" aria-describedby="roles-hint<%= errors.roles ? ' roles-error' : '' %>">
       <legend>Roles</legend>
       <div class="chips">
-        <% roles.forEach(function (r) { %>
-          <label class="chip"><input type="checkbox" name="roles" value="<%= r.id %>" <%= values.roleIds.includes(r.id) ? 'checked' : '' %>> <%= r.label %></label>
+        <% shownRoles.forEach(function (r, i) { %>
+          <%# Switched-off boxes are not sent by the browser; the server keeps the current value for them (and checks the rule again). %>
+          <% const off = locals.isSelf || (r.code === 'admin' && !locals.canSetAdmin); %>
+          <label class="chip"><input type="checkbox" id="<%= firstId(shownRoles, 'roles', i) %>" name="roles" value="<%= r.id %>" <%= values.roleIds.includes(r.id) ? 'checked' : '' %> <%= off ? 'disabled' : '' %>> <%= r.shown || r.label %></label>
         <% }) %>
       </div>
-      <span class="hint">Admin, Editor and Viewer open the admin site. Only Field staff can open the SR&amp;C app and record entries. A person can hold more than one role: tick Field staff as well for an admin or editor who also records entries, and they get a button to switch between the two.</span>
-      <%- err('roles') %>
+      <span class="hint" id="roles-hint">
+        <% if (locals.isSelf) { %>
+          You cannot change your own roles. Ask another admin.
+        <% } else if (kind === 'admin') { %>
+          Admin, Editor and Viewer open the admin site. A person can hold more than one role. For someone who also records entries in the SR&amp;C app, add the Field staff role and their projects on their user page afterwards.
+        <% } else { %>
+          Admin, Editor and Viewer open the admin site. Only Field staff can open the SR&amp;C app and record entries. A person can hold more than one role: check Field staff as well for an admin or editor who also records entries, and they get a button to switch between the two.
+        <% } %>
+        <% if (!locals.isSelf && !locals.canSetAdmin) { %> Only an Admin can give or remove the Admin role.<% } %>
+      </span>
+      <%- fieldError(errors, 'roles') %>
     </fieldset>
 
     <%# Field-only fields are left out of the "admin site user" invite pop-up (kind === 'admin'). %>
     <% if (kind !== 'admin') { %>
     <div class="field">
       <label for="preferred_language">App language</label>
-      <select id="preferred_language" name="preferred_language">
+      <select id="preferred_language" name="preferred_language" aria-describedby="preferred_language-hint">
         <option value="en" <%= values.preferred_language === 'en' ? 'selected' : '' %>>English</option>
         <option value="pis" <%= values.preferred_language === 'pis' ? 'selected' : '' %>>Solomon Islands Pijin</option>
       </select>
-      <span class="hint">The SR&amp;C app starts in this language. The user can switch it in Settings.</span>
+      <span class="hint" id="preferred_language-hint">The SR&amp;C app starts in this language. The user can switch it in Settings.</span>
     </div>
 
     <%#
       Project picker (v0.3). The checkboxes below are the real form fields and
       work by themselves. With JavaScript, public/js/admin-picker.js adds a
-      search box that filters them and shows the ticked ones as removable chips.
+      search box that filters them and shows the checked ones as removable chips.
+
+      A project this person is already assigned to is listed even when it has
+      been deactivated, marked "(deactivated)" and still checked, so saving
+      the form keeps it unless its box is unchecked on purpose (SITE-07).
+      Deactivated projects are never offered as new choices.
     %>
-    <fieldset class="field picker" data-picker>
+    <fieldset class="field picker <%= errors.projects ? 'has-error' : '' %>" data-picker aria-describedby="projects-hint<%= errors.projects ? ' projects-error' : '' %>">
       <legend>Assigned projects (field staff)</legend>
       <% if (projects.length === 0) { %><p class="muted">No projects yet. Add them under Projects &amp; Businesses.</p><% } %>
       <div class="picker-tools" data-picker-tools hidden>
@@ -82,15 +104,16 @@
         <p class="hint" data-picker-count aria-live="polite"></p>
         <label for="project-search">Search projects</label>
         <input id="project-search" type="search" autocomplete="off" data-picker-search aria-describedby="project-search-hint">
-        <span class="hint" id="project-search-hint">Type part of a name, then tick a project to assign it.</span>
+        <span class="hint" id="project-search-hint">Type part of a name, then check a project to assign it.</span>
       </div>
       <div class="chips picker-options" data-picker-options>
-        <% projects.forEach(function (p) { %>
-          <label class="chip"><input type="checkbox" name="projects" value="<%= p.id %>" <%= values.projectIds.includes(p.id) ? 'checked' : '' %>> <span data-picker-name><%= p.name %></span></label>
+        <% projects.forEach(function (p, i) { %>
+          <label class="chip"><input type="checkbox" id="<%= firstId(projects, 'projects', i) %>" name="projects" value="<%= p.id %>" <%= values.projectIds.includes(p.id) ? 'checked' : '' %>> <span data-picker-name><%= p.shown || p.name %></span></label>
         <% }) %>
       </div>
       <p class="muted" data-picker-empty hidden>No project matches that search.</p>
-      <span class="hint">These appear first in the worker's project list on the phone. Other projects stay available under "Show all projects".</span>
+      <span class="hint" id="projects-hint">These appear first in the worker's project list on the phone. Other projects stay available under "Show all projects".</span>
+      <%- fieldError(errors, 'projects') %>
     </fieldset>
     <% } %>
 
@@ -100,8 +123,9 @@
         <label class="check"><input type="radio" name="setup" value="invite" <%= values.setup !== 'password' ? 'checked' : '' %>> <span><strong>Send an invite.</strong> They get an email link (expires in 72 hours) to set their own password.</span></label>
         <label class="check"><input type="radio" name="setup" value="password" <%= values.setup === 'password' ? 'checked' : '' %>> <span><strong>Set a password now.</strong> You type a temporary password and tell them. They must change it at first sign-in.</span></label>
         <label for="temp_password">Temporary password <span class="opt">(only for "Set a password now")</span></label>
-        <input id="temp_password" name="temp_password" type="text" autocomplete="off" minlength="10">
-        <%- err('temp_password') %>
+        <input id="temp_password" name="temp_password" type="text" autocomplete="off" minlength="10" maxlength="72" <%- fieldAria(errors, 'temp_password', { hint: true }) %>>
+        <span class="hint" id="temp_password-hint">10 to 72 characters. Not their name or email, and not a common password.</span>
+        <%- fieldError(errors, 'temp_password') %>
       </fieldset>
     <% } %>
 
@@ -113,18 +137,66 @@
 
   <% if (person) { %>
     <div class="stack">
+      <% if (locals.locked) { %>
+        <%# AUTH-02: the lock an admin could not see or clear before. %>
+        <section class="card">
+          <h2>Locked</h2>
+          <p>This account is locked until <%= fmtDateTime(person.locked_until) %> after 5 failed sign-in attempts. If <%= person.first_name %> has asked you for help, you can unlock it now.</p>
+          <form method="post" action="/admin/users/<%= person.id %>/unlock">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="button" type="submit"><%- icon('lock') %> Unlock</button>
+          </form>
+        </section>
+      <% } %>
       <section class="card">
         <h2>Password</h2>
-        <p>Email a link that lets <%= person.first_name %> set a new password. Use this for a forgotten password or an expired invite.</p>
-        <form method="post" action="/admin/users/<%= person.id %>/invite">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="button button-outline" type="submit"><%- icon('mail') %> Send set-password link</button>
-        </form>
+        <% if (person.is_active) { %>
+          <p>Email a link that lets <%= person.first_name %> set a new password. Use this for a forgotten password or an expired invite. The link lasts 72 hours, works once and replaces any earlier link. Using it signs <%= person.first_name %> out everywhere.</p>
+          <form method="post" action="/admin/users/<%= person.id %>/invite" data-once>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <%# One email per press of the button (double submits, v0.4 Phase 5). %>
+            <%- onceField() %>
+            <button class="button button-outline" type="submit"><%- icon('mail') %> Send set-password link</button>
+          </form>
+        <% } else { %>
+          <p>A deactivated account cannot set a password. Restore it first.</p>
+        <% } %>
+      </section>
+      <section class="card">
+        <%# SEC-11: browsers that skip the emailed code, and a way to stop them. %>
+        <h2>Trusted devices</h2>
+        <% if (devices.length === 0) { %>
+          <p>No trusted devices. <%= person.first_name %> is asked for the emailed code at every sign-in.</p>
+        <% } else { %>
+          <p>These browsers sign in without the emailed code. Remove one if the phone or computer is lost.</p>
+          <div class="table-wrap" role="region" aria-label="Trusted devices" tabindex="0">
+            <table>
+              <thead>
+                <tr><th scope="col">Browser</th><th scope="col">Added</th><th scope="col">Last used</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+              </thead>
+              <tbody>
+                <% devices.forEach(function (d) { %>
+                  <tr>
+                    <td><%= d.browser %></td>
+                    <td><%= fmtDateTime(d.created_at) %></td>
+                    <td><% if (d.last_used_at) { %><%= fmtDateTime(d.last_used_at) %><% } else { %><span class="muted">Not yet</span><% } %></td>
+                    <td>
+                      <form method="post" action="/admin/users/<%= person.id %>/devices/<%= d.id %>/remove">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button class="button button-outline button-small" type="submit">Remove<span class="visually-hidden"> <%= d.browser %>, added <%= fmtDateTime(d.created_at) %></span></button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
       </section>
       <section class="card">
         <h2><%= person.is_active ? 'Deactivate' : 'Restore' %></h2>
         <% if (person.is_active) { %>
-          <p>Deactivating signs this person out everywhere and stops them signing in. Their entries, notes and history are kept. You can restore the account later.</p>
+          <p>Deactivating signs this person out everywhere, forgets their trusted devices and stops them signing in. Their entries, notes and history are kept. You can restore the account later.</p>
           <form method="post" action="/admin/users/<%= person.id %>/active" data-confirm="Deactivate <%= person.first_name %> <%= person.last_name %>? They will be signed out and unable to sign in.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input type="hidden" name="active" value="0">

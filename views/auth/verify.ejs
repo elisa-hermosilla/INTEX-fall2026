@@ -1,12 +1,21 @@
-<%- include('../partials/head', { title: 'Check your email', noindex: true, styles: ['/css/admin.css'] }) %>
+<%#
+  Step 2 of sign-in: the emailed code. Locals: maskedEmail, wait (seconds
+  until another code may be sent), error, notice, sendFailed (the code email
+  could not be sent, so the page must not claim it was: LOAD-15).
+%>
+<%- include('../partials/head', { title: errorTitle('Check your email', error ? { code: error } : null), noindex: true, styles: ['/css/admin.css'] }) %>
 <main class="auth-page">
   <div class="card auth-card">
     <a class="auth-brand" href="/"><%- include('../partials/logo', { variant: 'stacked' }) %></a>
     <p class="eyebrow">Step 2 of 2</p>
     <h1>Check your email</h1>
-    <p>We emailed a 6-digit code to <strong><%= maskedEmail %></strong>. It expires in 10 minutes.</p>
+    <% if (locals.sendFailed) { %>
+      <p>The 6-digit code is sent to <strong><%= maskedEmail %></strong>.</p>
+    <% } else { %>
+      <p>We emailed a 6-digit code to <strong><%= maskedEmail %></strong>. It expires in 10 minutes.</p>
+    <% } %>
     <% if (error) { %>
-      <div class="alert alert-error" role="alert"><%= error %></div>
+      <div class="alert alert-error" role="alert" id="code-error"><%= error %></div>
     <% } else if (notice) { %>
       <div class="alert alert-success" role="status"><%= notice %></div>
     <% } %>
@@ -15,7 +24,7 @@
       <div class="field">
         <label for="code">6-digit code</label>
         <%# One field (not six boxes) so paste, autofill and screen readers all work. %>
-        <input class="code-input" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required autofocus>
+        <input class="code-input" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" <% if (error) { %>aria-invalid="true" aria-describedby="code-error"<% } %> required autofocus>
       </div>
       <label class="check"><input type="checkbox" name="trust" value="yes"> Trust this device for 30 days</label>
       <button class="button button-block" type="submit">Verify and sign in</button>
@@ -23,11 +32,11 @@
     <form method="post" action="/sign-in/resend">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <p class="hint">
-        Did not get it?
+        <%= locals.sendFailed ? '' : 'Did not get it?' %>
         <% if (wait > 0) { %>
           You can send a new code in <%= wait %> seconds. <a href="/sign-in/verify">Refresh</a>
         <% } else { %>
-          <button class="link-button" type="submit">Resend code</button>
+          <button class="link-button" type="submit"><%= locals.sendFailed ? 'Send the code again' : 'Resend code' %></button>
         <% } %>
       </p>
     </form>

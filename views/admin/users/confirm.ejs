@@ -1,0 +1,27 @@
+<%#
+  A confirm step that works without JavaScript: the action is sent again with
+  the same values plus a confirm field, only when the person presses the button.
+  Used for ending your own session (AUTH-04) and for a roles form that would
+  remove every permission of a role (SEC-09).
+
+  Locals: title, heading, message, action (where to post), fields ({ name:
+  value } sent as hidden fields, including the confirm field), button (its
+  label), danger (true for a red button), backHref (the Cancel link).
+%>
+<%- include('../partials/top') %>
+<a class="back-link" href="<%= backHref %>"><%- icon('arrow-left') %> Back</a>
+<div class="page-head">
+  <h1><%= heading %></h1>
+</div>
+<form class="card" method="post" action="<%= action %>">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% Object.keys(fields).forEach(function (name) { %>
+    <input type="hidden" name="<%= name %>" value="<%= fields[name] %>">
+  <% }) %>
+  <p><%= message %></p>
+  <div class="button-row">
+    <button class="button <%= locals.danger ? 'button-danger' : '' %>" type="submit"><%= button %></button>
+    <a class="button button-outline" href="<%= backHref %>">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/bottom') %>
