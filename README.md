@@ -14,25 +14,43 @@ Node.js 24, Express 5, server-rendered EJS, plain CSS, vanilla browser JavaScrip
 
 ## Getting started
 
-1. Install Node.js 24.
-2. Install packages:
+From nothing to a running app. You need [Node.js 24](https://nodejs.org) and Git.
+
+1. **Get the code**, then switch to the branch the team is using (ask if unsure):
+   ```
+   git clone https://github.com/elisa-hermosilla/INTEX-fall2026.git
+   cd INTEX-fall2026
+   git checkout v0.3
+   ```
+2. **Install packages:**
    ```
    npm install
    ```
-3. Copy `.env.example` to `.env` and fill it in. Ask a teammate for the database connection string. Never commit `.env`.
-4. Check that you can reach the database:
+3. **Settings:** copy `.env.example` to a new file named `.env`, then get the real values from Jared (the database connection string above all). Never commit `.env`.
+4. **Database:** nothing to do. The team shares one development database that is already set up. Run `npm run migrate` only if someone tells you a new migration was added.
+5. **Photos (optional):**
    ```
-   npm run db:check
+   npm run photos:import
    ```
-5. Apply any new database changes:
-   ```
-   npm run migrate
-   ```
-6. Start the app:
+   The photos SR&C gave the team are not in Git. This command copies them into a local `storage/` folder. It needs the `Usable SR&C Resources` folder (ask Jared for it) placed at `project-instructions/Usable SR&C Resources/`. Without it the command says so and stops, and the app still runs: photos show as gray placeholders.
+6. **Start the app:**
    ```
    npm run dev
    ```
-   Open http://localhost:3000. The health check is at http://localhost:3000/health.
+   Open http://localhost:3000. Sign in at http://localhost:3000/sign-in with one of the [test accounts](#test-accounts). The 6-digit sign-in code is not emailed in development: it is printed in the terminal where `npm run dev` is running.
+
+### If it doesn't start
+
+| What you see | What to do |
+| --- | --- |
+| `Missing environment variable DATABASE_URL` (or another name) | `.env` is missing or that line is empty. Copy `.env.example` to `.env` and fill it in. |
+| `ECONNREFUSED`, `ENOTFOUND`, a timeout, or "password authentication failed" | The database cannot be reached. Check `DATABASE_URL` in `.env` (special characters in the password must be URL-encoded) and your internet connection. `npm run db:check` tests just the database. |
+| `Cannot find module ...` | Run `npm install` again. Do this after every `git pull`, because packages may have been added. |
+| Syntax errors, or a warning about the Node version | The app needs Node.js 24. Check with `node --version`. |
+| `EADDRINUSE` | Another copy of the app is already running on port 3000. Close it, or set `PORT=3001` in `.env`. |
+| Photos are gray boxes | Run step 5. |
+
+To prove the committed code runs on a clean computer, run `npm run check:clone`. It clones the current branch into a temporary folder, installs packages and loads the app.
 
 ### Opening the app from a phone
 
@@ -66,13 +84,14 @@ The baseline SQL script also creates `admin@example.org` with the temporary pass
 | `npm run migrate` | Applies Knex migrations in `src/db/migrations/` |
 | `npm run migrate:make -- name` | Creates a new migration file |
 | `npm run db:seed` | **Clears demo data and rebuilds it** (projects, entries, photos, contacts, inquiries, stories, university board). Keeps staff accounts, lookups, the audit log |
-| `npm run photos:import` | Copies the photos SR&C gave the team from `project-instructions/` into file storage (three sizes each, HEIC converted to JPEG). Run it once per computer, before `db:seed`; photos are never committed to Git. With `STORAGE_MODE=s3` it uploads them to the bucket |
+| `npm run photos:import` | Copies the photos SR&C gave the team from `project-instructions/` into file storage (three sizes each, HEIC converted to JPEG). Run it once per computer; photos are never committed to Git. It needs the `Usable SR&C Resources` folder in `project-instructions/`. With `STORAGE_MODE=s3` it uploads them to the bucket |
 | `npm run db:setup` | **Wipes and rebuilds the whole database** from `db/srandc_database.sql`. Run `npm run migrate` and `npm run db:seed` afterwards |
 | `npm run test:field-sync` | Acceptance test: 10 entries with photos recorded offline, then synced (needs Chrome) |
 | `node tests/edit-conflict.test.js` | Acceptance test: a change request that conflicts with a reviewer's edit |
 | `node tests/handoff.test.js` | Acceptance test: publish a page update, approve a field entry and export the CRM, each within three clicks of the dashboard |
 | `node tests/page-weight.js` | Measures first-load size of the field app and public pages against the 1 MB budget |
 | `npm run ai:accuracy` | Runs AI triage on the seeded inquiries and writes `docs/ai-accuracy-results.md` |
+| `npm run check:clone` | Clones the current branch into a temporary folder, runs `npm ci` and loads the app, to prove a fresh clone works |
 | `npm run brand:placeholders` | Regenerates the placeholder logo and app icons in `public/brand/` |
 
 `db:seed` and `db:setup` change data everyone on the shared development database sees. Tell the team before running them. Both refuse to run when `NODE_ENV=production`.

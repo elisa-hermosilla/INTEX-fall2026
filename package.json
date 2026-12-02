@@ -21,7 +21,8 @@
     "test:conflict": "node tests/edit-conflict.test.js",
     "test:handoff": "node tests/handoff.test.js",
     "test:weight": "node tests/page-weight.js",
-    "photos:import": "node scripts/import-photos.js"
+    "photos:import": "node scripts/import-photos.js",
+    "check:clone": "node scripts/check-clone.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

@@ -10,7 +10,7 @@
 // became which storage key) next to the photos, and `npm run db:seed` reads
 // that manifest to create the core.photo rows, alt text and consent records.
 //
-// Usage: npm run photos:import            (then: npm run db:seed)
+// Usage: npm run photos:import
 //        npm run photos:import -- "C:\path\to\another\folder"
 
 const fs = require('node:fs/promises');
@@ -24,12 +24,34 @@ const DEFAULT_SOURCE = path.join(__dirname, '..', 'project-instructions', 'Usabl
 const MANIFEST_KEY = 'photos/srandc/manifest.json';
 
 // "Water Tank - 1.JPG" -> "water-tank-1". The seed refers to photos by this name.
+const MISSING_FOLDER_HELP = (source) => `No photos were imported: there are no photos in
+  ${source}
+
+The photos SR&C gave the team are not in Git. To get them:
+  1. Ask Jared for the "Usable SR&C Resources" folder.
+  2. Put it at  project-instructions/Usable SR&C Resources/
+  3. Run  npm run photos:import  again.
+
+The app still runs without them; photos show as gray placeholders.`;
+
 const slugOf = (fileName) => path.parse(fileName).name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 async function main() {
   const source = process.argv[2] || DEFAULT_SOURCE;
-  const files = (await fs.readdir(source)).filter((f) => /\.(jpe?g|png|heic|heif|webp)$/i.test(f)).sort();
-  if (files.length === 0) throw new Error(`No photos found in ${source}`);
+  // The photos are not in Git, so on a new computer the folder is usually
+  // missing. That is an ordinary situation, not a crash: explain and stop.
+  let names;
+  try {
+    names = await fs.readdir(source);
+  } catch (err) {
+    console.log(MISSING_FOLDER_HELP(source));
+    return;
+  }
+  const files = names.filter((f) => /\.(jpe?g|png|heic|heif|webp)$/i.test(f)).sort();
+  if (files.length === 0) {
+    console.log(MISSING_FOLDER_HELP(source));
+    return;
+  }
 
   const manifest = [];
   for (const file of files) {
@@ -48,7 +70,8 @@ async function main() {
   }
 
   await storage.save(MANIFEST_KEY, Buffer.from(JSON.stringify(manifest, null, 2)), 'application/json');
-  console.log(`Imported ${manifest.length} photos. Now run: npm run db:seed`);
+  console.log(`Imported ${manifest.length} photos. Restart the app to see them.`);
+  console.log('(Only after a database rebuild: run npm run db:seed too, so the photo records exist.)');
 }
 
 main().catch((err) => {
