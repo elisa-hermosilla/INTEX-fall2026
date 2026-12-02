@@ -141,17 +141,21 @@ const BOARD = [
     bio: 'Corey built his career scaling multiple billion-dollar businesses in the wellness industry, including Nu Skin Enterprises (NYSE: NUS) where he was CFO and doTERRA International where he served as both CFO and CEO.\n\nCorey and Janis have 8 children and 31 grandchildren, and they enjoy running, horse riding, golf, and spending time with their family.' },
   { name: 'Janis Lindley', title: 'Co-founder', photo: 'corey-and-janis-2',
     bio: 'Janis previously founded and supports several charities including Bridle Up Hope Mapleton, an equine therapy non-profit focused entity that blends the healing power of connecting with horses with the proven principles of The 7 Habits® to create life-changing experiences for girls and women.\n\nCorey and Janis have 8 children and 31 grandchildren, and they enjoy running, horse riding, golf, and spending time with their family.' },
-  // TODO(team): Devin Lindley is a real board member, but this title and bio are invented. Replace with his real ones.
-  { name: 'Devin Lindley', title: 'Board member, partnerships', bio: 'Devin serves on the board of Solomon Rise & Care Association and helps connect the association with partners in the United States.' },
-  // TODO(team): invented board member. Replace with a real one.
-  { name: 'Nelson Kaoni', title: 'Country director', bio: 'Born in Malaita. Oversees projects and field staff in the Solomon Islands.' },
-  // TODO(team): invented board member. Replace with a real one.
-  { name: 'Lydia Fonoti', title: 'Board member', bio: 'Public health nurse focused on clean water and sanitation in the Pacific.' },
+  // TODO(team): Devin Lindley is a real board member. His biography has not been supplied yet,
+  // so the page says so plainly instead of showing an invented one (v0.5).
+  { name: 'Devin Lindley', title: 'Board member', bio: 'Placeholder: biography to be added.' },
+  // TODO(team): two more board members are expected. Until their real details arrive they are
+  // shown as clearly marked placeholders, never as invented people (v0.5).
+  { name: 'Board member (placeholder)', title: 'Name and role to be added', bio: 'Placeholder: the team will add this person\'s name, role and biography.' },
+  { name: 'Board member (placeholder 2)', title: 'Name and role to be added', bio: 'Placeholder: the team will add this person\'s name, role and biography.' },
 ];
 
 // Current partners (Home page). The first two are real and named in SR&C's
-// company profile; no logos yet. TODO(team): the last three are invented.
-const PARTNERS = ['The Church of Jesus Christ of Latter-day Saints', 'The Lindley Family', 'Pacific Water Alliance', 'Harbor Rotary Club', 'South Seas Shipping'];
+// company profile; no logos yet. TODO(team): three more partners are expected.
+// Until the team names them they are shown as clearly marked placeholders
+// (v0.5), never as invented organizations. The demo inquiries still come from
+// invented organizations, which are seen only in the admin site's demo data.
+const PARTNERS = ['The Church of Jesus Christ of Latter-day Saints', 'The Lindley Family', 'Partner (placeholder 1)', 'Partner (placeholder 2)', 'Partner (placeholder 3)'];
 
 // Invented stories that fit the real photos. Nobody is named.
 const STORIES = [
@@ -464,7 +468,7 @@ async function seedSiteContent(look, users, projects) {
 
   const docs = [
     ['Annual report 2025', 'annual_report', 2025],
-    ['Where the money goes 2025', 'where_money_goes', 2025],
+    ['Use of Funds 2025', 'where_money_goes', 2025],
     ['Constitution and bylaws', 'governance', 2025],
     ['Financial statements 2025', 'financial_statements', 2025],
   ];

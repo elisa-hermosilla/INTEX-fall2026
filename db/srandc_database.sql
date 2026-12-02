@@ -1114,7 +1114,7 @@ COMMENT ON COLUMN crm.ai_triage.final_inquiry_type_id IS 'Values staff settled o
 COMMENT ON TABLE crm.ai_triage IS 'AI suggestion for an inquiry (type, pillar, likely value, spam, owner) and what staff finally chose. Comparing the two measures AI accuracy.';
 COMMENT ON COLUMN crm.ai_reply_draft.status IS '''draft'', ''sent'' or ''discarded''.';
 COMMENT ON TABLE crm.ai_reply_draft IS 'AI-drafted first reply to an inquiry. Nothing is sent automatically: staff edit and send it (linking the sent email) or discard it.';
-COMMENT ON TABLE cms.document_type IS 'Annual report, Where the money goes, Governance, Financial statements.';
+COMMENT ON TABLE cms.document_type IS 'Annual report, Use of Funds, Governance, Financial statements.';
 COMMENT ON TABLE cms.page IS 'Public pages listed in Site management.';
 COMMENT ON COLUMN cms.page_block.block_key IS 'Identifies the block, e.g. hero_headline, mission, vision, values, history.';
 COMMENT ON COLUMN cms.page_block.photo_id IS 'Photo for image blocks (only consented photos can be chosen).';
@@ -1306,7 +1306,7 @@ INSERT INTO crm.region (country, state_province) VALUES
 
 INSERT INTO cms.document_type (code, label, sort_order) VALUES
   ('annual_report', 'Annual report', 1),
-  ('where_money_goes', 'Where the money goes', 2),
+  ('where_money_goes', 'Use of Funds', 2),
   ('governance', 'Governance documents', 3),
   ('financial_statements', 'Financial statements', 4);
 

@@ -349,6 +349,5 @@ In `EMAIL_MODE=dev` the sign-in code is printed to the server console and saved 
 
 - **Audit log size.** Each load of the Audit Log page scans the whole table three times: about 0.3 seconds at 500,000 rows, and a search 1.1 to 1.5 seconds. That is acceptable for this project. Add an index or a summary table before the log grows far beyond that.
 - **Password hashing** stays on `bcryptjs`. The sign-in rate limit bounds the cost, and a native module complicates deployment.
-- **Email log.** `crm.email_message` is never cleaned up by `npm run cleanup`.
 
 See `docs/BUILD-REPORT.md` (first draft), `docs/BUILD-REPORT-v0.2.md` (version 0.2) and `docs/BUILD-REPORT-v0.3.md` (version 0.3) and `docs/BUILD-REPORT-v0.4.md` (version 0.4) for what is finished, what is not, and every `TODO:` left in the code.

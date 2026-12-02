@@ -32,7 +32,7 @@ exports.up = async function up(knex) {
       ${[
         block('home', 'tagline', 'Rising Together, Caring Forever', 0),
         block('stories', 'intro', 'Stories from the people SR&C works alongside, shared with their consent.', 1),
-        block('documents', 'intro', 'Annual reports, financial statements and governance documents, so anyone can see how SR&C is run and where the money goes.', 1),
+        block('documents', 'intro', 'Annual reports, financial statements and governance documents, so anyone can see how SR&C is run and how funds are used.', 1),
         block('university-projects', 'intro', 'Real problems from our projects and businesses that a university team can take on. Apply for one and, if approved, your team works with SR&C staff and reports on each milestone.', 1),
         // The Contact page now shows office details instead of a named person.
         block('contact', 'contact_phone_1', '+677 715 0132', 5),

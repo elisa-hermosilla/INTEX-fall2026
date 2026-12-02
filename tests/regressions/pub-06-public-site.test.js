@@ -111,7 +111,7 @@ t.run(async ({ client, sql, knex, base }) => {
 
   // --- markup for the accessibility items
   const uni = await web.get('/university-projects');
-  t.check('the rubric table is a named, keyboard-focusable scrolling region', /class="table-wrap" role="region" aria-label="What reviewers score" tabindex="0"/.test(uni.text));
+  t.check('the rubric table is a named, keyboard-focusable scrolling region', /class="table-wrap" role="region" aria-label="SR&amp;C Scoring Rubric" tabindex="0"/.test(uni.text));
   t.check('the logo link has no label that differs from its visible text', !/class="brand"[^>]*aria-label/.test(home.text));
   t.check('the partners strip has a pause button', /data-partner-pause/.test(home.text));
   const fs = require('node:fs');
