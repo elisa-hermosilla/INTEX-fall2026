@@ -5,15 +5,23 @@ const { chromium } = require('playwright');
 const app = require('../src/app');
 const knex = require('../src/db/knex');
 
-/** Starts the app on the given port and resolves with { base, close }. */
-function startApp(port = 3100) {
-  return new Promise((resolve) => {
+// TEST_PORT_OFFSET moves every test's port by the same amount, so several
+// copies of the project (git worktrees) can run their tests at the same time
+// on one computer without fighting over a port.
+const PORT_OFFSET = Number(process.env.TEST_PORT_OFFSET) || 0;
+
+/** Starts the app on the given port (plus TEST_PORT_OFFSET) and resolves with { base, close }. */
+function startApp(requested = 3100) {
+  const port = requested + PORT_OFFSET;
+  return new Promise((resolve, reject) => {
     const server = app.listen(port, () => {
       resolve({
         base: `http://localhost:${port}`,
         close: () => new Promise((done) => server.close(done)),
       });
     });
+    // A port already in use must fail loudly, not hang the test.
+    server.on('error', reject);
   });
 }
 
