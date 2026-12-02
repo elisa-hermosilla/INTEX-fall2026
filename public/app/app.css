@@ -788,3 +788,9 @@ input[type='radio'] {
   height: 72px;
   margin: 0 auto var(--space-4);
 }
+
+/* "Forgot your password?" under the sign-in button on the first screen. */
+.setup-forgot {
+  text-align: center;
+  margin-top: var(--space-3);
+}

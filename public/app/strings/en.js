@@ -27,6 +27,9 @@
     'setup.loading': 'Getting your projects…',
     'setup.ready': 'Ready to work offline ✓',
     'setup.retry': 'Try again',
+    'setup.forgot': 'Forgot your password?',
+    'setup.notField': 'This account does not have the Field staff role, so it cannot use this app. Ask an SR&C admin to add the role.',
+    'setup.adminSite': 'Go to the admin site',
 
     'unsupported.heading': 'Open this link in Chrome',
     'unsupported.text': 'This browser cannot save your work without signal. Copy the link and open it in Chrome.',
@@ -50,6 +53,7 @@
     'home.noProjects': 'No projects are assigned to you. You can still record for any project.',
     'home.lastSync': 'Last synced {when}. Showing saved data.',
     'home.neverSynced': 'Not synced yet.',
+    'home.adminSite': 'Admin site',
 
     'project.back': 'Home',
     'project.record': 'Record Entry',

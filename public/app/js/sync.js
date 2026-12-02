@@ -52,6 +52,9 @@
     // 409 "entry_missing" (the entry text has not arrived yet), rate limits
     // and server errors are all worth trying again later.
     if (response.status === 409 || response.status === 429 || response.status >= 500) return Promise.resolve({ kind: 'retry' });
+    // 403: this account does not hold the Field staff role (any more). Keep
+    // everything queued; it uploads if an admin gives the role back.
+    if (response.status === 403) return Promise.resolve({ kind: 'retry' });
     return response
       .json()
       .catch(function () { return {}; })
@@ -156,6 +159,7 @@
   function fetchBootstrap() {
     return request('/app/api/bootstrap', { method: 'GET' }, 30000).then(function (response) {
       if (response.status === 401) return { kind: 'auth' };
+      if (response.status === 403) return { kind: 'forbidden' };
       if (!response.ok) return { kind: 'retry' };
       return response.json().then(function (data) { return applyBootstrap(data).then(function () { return { kind: 'ok', data: data }; }); });
     });

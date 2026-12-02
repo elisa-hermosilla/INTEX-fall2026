@@ -238,6 +238,8 @@
       slot(root, 'offline').hidden = true;
       slot(root, 'retry').hidden = true;
       slot(root, 'signIn').hidden = true;
+      slot(root, 'forgot').hidden = true;
+      slot(root, 'notField').hidden = true;
       if (!navigator.onLine) return failed();
       slot(root, 'loading').hidden = false;
       return sync.fetchBootstrap().then(function (result) {
@@ -249,7 +251,9 @@
             route();
           });
         }
-        if (result.kind === 'auth') { slot(root, 'signIn').hidden = false; return null; }
+        if (result.kind === 'auth') { slot(root, 'signIn').hidden = false; slot(root, 'forgot').hidden = false; return null; }
+        // Signed in, but without the Field staff role: explain, do not loop.
+        if (result.kind === 'forbidden') { slot(root, 'notField').hidden = false; return null; }
         return failed();
       }, failed);
     }
@@ -320,6 +324,14 @@
       slot(root, 'projectsEmpty').hidden = mine.length > 0;
 
       slot(root, 'lastSync').textContent = r[2] ? t('home.lastSync', { when: niceDateTime(r[2]) }) : t('home.neverSynced');
+      // "Admin site": only for someone who holds an admin-site role as well
+      // as Field staff (the server says so in the saved user), and only with
+      // a connection, because the admin site does not work offline. The home
+      // screen is redrawn when the connection comes or goes (refreshSoon), so
+      // the button appears and disappears by itself.
+      // Note: the field app's 30-day session is deliberately not accepted by
+      // the admin site, which asks the person to sign in again.
+      slot(root, 'adminSite').hidden = !(state.user.adminSite && navigator.onLine);
       installGuide(slot(root, 'install'));
 
       return buildBanners(slot(root, 'banners'), w).then(function () {
