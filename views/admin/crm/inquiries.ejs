@@ -9,7 +9,7 @@
     <p>Everyone who has sent the inquiry form, plus partners and donors added by staff.</p>
   </div>
   <div class="button-row">
-    <a class="button button-outline" href="/admin/contacts">All contacts</a>
+    <a class="button button-outline" href="/admin/contacts">All Contacts</a>
     <% if (user.can.can_export) { %>
       <%# Opens a pop-up with two choices (this view, or every contact), each with its row count. Without JavaScript the same page opens on its own. %>
       <a class="button button-outline" href="/admin/inquiries/export<%= qs(Object.assign({ from: 'inquiries', tab: filters.tab }, params)) %>" data-modal><%- icon('upload') %> Export CSV</a>

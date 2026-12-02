@@ -33,7 +33,7 @@
 
     'unsupported.heading': 'Open this link in a supported browser',
     'unsupported.text': 'This browser cannot save your work without signal. Copy the link and open it in Chrome, Samsung Internet, or Safari on an iPhone.',
-    'unsupported.copy': 'Copy link',
+    'unsupported.copy': 'Copy Link',
     'unsupported.copied': 'Link copied',
 
     'install.button': 'Install SR&C app',

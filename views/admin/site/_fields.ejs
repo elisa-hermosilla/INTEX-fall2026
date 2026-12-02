@@ -37,7 +37,7 @@
         <button type="button" class="button button-outline button-small" data-md="bold" <%= off %>>Bold</button>
         <button type="button" class="button button-outline button-small" data-md="italic" <%= off %>>Italic</button>
         <button type="button" class="button button-outline button-small" data-md="link" <%= off %>>Link</button>
-        <button type="button" class="button button-outline button-small" data-md="list" <%= off %>>Bulleted list</button>
+        <button type="button" class="button button-outline button-small" data-md="list" <%= off %>>Bulleted List</button>
         <button type="button" class="button button-outline button-small" data-md="preview">Preview</button>
       </div>
       <textarea id="<%= id %>" name="<%= id %>" rows="<%= (def.max || 0) > 3000 ? 12 : 5 %>" <% if (def.max) { %>maxlength="<%= def.max %>"<% } %> <% if (def.required) { %>required<% } %> aria-describedby="<%= id %>-md <%= describedBy %>" <% if (error) { %>aria-invalid="true"<% } %> data-rich-editor <%= off %>><%= locals.forEditor ? forEditor(value) : (value || '') %></textarea>

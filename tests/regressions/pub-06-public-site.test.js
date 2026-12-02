@@ -55,7 +55,7 @@ t.run(async ({ client, sql, knex, base }) => {
   // --- wording
   const privacy = await web.get('/privacy');
   t.check('the privacy policy has no [TBD] and no legal-review note', privacy.status === 200 && !/TBD|legal review|team to review/i.test(privacy.text));
-  for (const [what, text] of [['effective date', 'December 4, 2026'], ['privacy contact', 'solomonriseandcare@gmail.com'], ['address', 'PO Box 739, Honiara, Solomon Islands'], ['inquiry retention', '3 years after the last contact'], ['field entries retention', 'while the project is reported on'], ['field entries retention (7 years)', '7 years'], ['log retention', 'audit logs are kept for 2 years'], ['newsletter data', 'until you unsubscribe']]) {
+  for (const [what, text] of [['effective date', 'December 4, 2026'], ['privacy contact', 'solomonriseandcare@gmail.com'], ['address', 'PO Box 739, Honiara, Solomon Islands'], ['inquiry retention', '3 years after the last contact'], ['field entries retention', 'while the project is reported on'], ['field entries retention (7 years)', '7 years'], ['log retention', 'audit log, a record of changes made in the system, is kept permanently'], ['newsletter data', 'until you unsubscribe']]) {
     t.check(`the privacy policy gives the ${what}`, privacy.text.includes(text), text);
   }
   t.check('the footer says "Staff sign in"', home.text.includes('>Staff sign in<') && !home.text.includes('Staff login'));
