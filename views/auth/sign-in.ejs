@@ -6,6 +6,8 @@
     <h1>Sign in</h1>
     <% if (error) { %>
       <div class="alert alert-error" role="alert"><%= error %></div>
+    <% } else if (locals.notice) { %>
+      <div class="alert alert-info" role="status"><%= notice %></div>
     <% } %>
     <form method="post" action="/sign-in" novalidate>
       <input type="hidden" name="next" value="<%= next %>">

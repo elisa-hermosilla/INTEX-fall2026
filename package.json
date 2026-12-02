@@ -23,6 +23,9 @@
     "test:weight": "node tests/page-weight.js",
     "test:reset": "node tests/password-reset.test.js",
     "test:roles": "node tests/roles.test.js",
+    "test:switch": "node tests/switch-apps.test.js",
+    "test:regressions": "node tests/regressions/run.js",
+    "testdb": "node scripts/testdb.js",
     "photos:import": "node scripts/import-photos.js",
     "check:clone": "node scripts/check-clone.js"
   },

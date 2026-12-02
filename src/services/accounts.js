@@ -141,10 +141,15 @@ function readCookie(req, name) {
  * reused), the right lifetime for the kind of session, and a core.sign_in row.
  */
 function startSession(req, user, kind) {
+  // Signing in again in the same browser (for example moving from the field
+  // app to the admin site) replaces the session. Its sign-in record is closed
+  // here, so Active Sign-ins never lists a session that no longer exists.
+  const replaced = req.session && req.session.signInId;
   return new Promise((resolve, reject) => {
     req.session.regenerate(async (err) => {
       if (err) return reject(err);
       try {
+        if (replaced) await knex('sign_in').where({ id: replaced }).whereNull('ended_at').update({ ended_at: knex.fn.now(), end_reason: 'signed_out' });
         req.session.userId = user.id;
         req.session.kind = kind;
         req.session.cookie.maxAge = kind === 'field' ? FIELD_SESSION_MS : ADMIN_IDLE_MS;

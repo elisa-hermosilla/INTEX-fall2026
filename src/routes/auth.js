@@ -17,10 +17,25 @@ const router = express.Router();
 
 const GENERIC_ERROR = 'That email and password do not match an active account.';
 
-// Only allow redirects back into this site.
+// Only allow redirects back into this site, and only in their plain form.
+// The address is resolved first, so "/app/../admin/users" is treated as what
+// a browser would really open ("/admin/users") before any rule looks at it.
 function safeNext(value) {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '';
+  if (typeof value !== 'string' || value.length > 2000) return '';
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\') || /[\u0000-\u001f]/.test(value)) return '';
+  let url;
+  try {
+    url = new URL(value, 'http://local.invalid');
+  } catch {
+    return '';
+  }
+  if (url.origin !== 'http://local.invalid') return '';
+  const clean = url.pathname + url.search;
+  return clean.startsWith('//') ? '' : clean;
 }
+
+const wantsApp = (next) => next === '/app' || next.startsWith('/app/');
+const wantsAdmin = (next) => next === '/admin' || next.startsWith('/admin/');
 
 // Which kind of session, and where to land: the field app keeps a 30-day
 // session; the admin site an 8-hour one.
@@ -32,10 +47,27 @@ function safeNext(value) {
 // Now a /app "next" is honored only for someone who really holds the Field
 // staff role, which means they opened the field app themselves.
 function destination(user, next) {
-  const wantsApp = next === '/app' || next.startsWith('/app/');
-  if (!user.hasAdminAccess) return { kind: 'field', url: wantsApp ? next : '/app/' };
-  if (wantsApp && user.hasFieldAccess) return { kind: 'field', url: next };
-  return { kind: 'admin', url: wantsApp ? '/admin' : next || '/admin' };
+  if (!user.hasAdminAccess) return { kind: 'field', url: wantsApp(next) ? next : '/app/' };
+  if (wantsApp(next) && user.hasFieldAccess) return { kind: 'field', url: next };
+  return { kind: 'admin', url: wantsApp(next) ? '/admin' : next || '/admin' };
+}
+
+// Where someone who is ALREADY signed in should go when they open /sign-in,
+// or null when they must sign in again first.
+//
+// The rule that prevents redirect loops (v0.4): only redirect to a place the
+// current session is allowed to open. A 30-day field session is not accepted
+// by the admin site, so for a field session asking for an admin page the
+// answer is "show the sign-in page", never "redirect to /admin" (which would
+// send them straight back here, forever).
+function signedInDestination(req, next) {
+  if (req.sessionKind === 'admin') return destination(req.user, next).url;
+  // A field session.
+  if (wantsAdmin(next) && req.user.hasAdminAccess) return null;
+  // Field staff alone asking for /admin are sent there to get the plain
+  // "Not allowed" page; everything else goes to the app.
+  if (wantsAdmin(next)) return next;
+  return wantsApp(next) ? next : '/app/';
 }
 
 function maskEmail(address) {
@@ -43,12 +75,18 @@ function maskEmail(address) {
   return `${name[0]}•••@${domain}`;
 }
 
-const page = (res, view, locals) => res.render(`auth/${view}`, { error: null, ...locals });
+const page = (res, view, locals) => res.render(`auth/${view}`, { error: null, notice: null, ...locals });
 
 // ---------------------------------------------------------------- step 1
 router.get('/sign-in', (req, res) => {
   const next = safeNext(req.query.next);
-  if (req.user) return res.redirect(destination(req.user, next).url);
+  if (req.user) {
+    const url = signedInDestination(req, next);
+    if (url) return res.redirect(url);
+    // Signed in to the field app, asking for the admin site: same person,
+    // so the email is filled in, but the password (and code) are asked again.
+    return page(res, 'sign-in', { next, email: req.user.email, notice: 'Sign in again to open the admin site.' });
+  }
   return page(res, 'sign-in', { next, email: '' });
 });
 
@@ -56,7 +94,7 @@ router.post('/sign-in', signInLimit, async (req, res) => {
   const next = safeNext(req.body.next);
   const emailAddress = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
-  const fail = (message, status = 401) => res.status(status).render('auth/sign-in', { next, email: emailAddress, error: message });
+  const fail = (message, status = 401) => res.status(status).render('auth/sign-in', { next, email: emailAddress, error: message, notice: null });
 
   if (!emailAddress || !password) return fail('Enter your work email and password.', 400);
 
