@@ -49,9 +49,14 @@ t.run(async ({ launch, base, knex }) => {
       await page.goto(`${base}${path}`, { waitUntil: 'load' });
       const total = await page.evaluate(() => document.documentElement.scrollHeight);
       // Scroll through the page a half screen at a time, as a reader would.
-      for (let y = 0; y < total + height; y += Math.max(120, Math.floor(height / 2))) {
-        await page.evaluate((top) => window.scrollTo(0, top), y);
-        await page.waitForTimeout(60);
+      // The page's height is read again at every step: photos load as they come
+      // into view, so the page a reader scrolls through can be taller than it
+      // was at the start. (Measured once, the scroll sometimes stopped short
+      // of the last card on a busy computer and the test failed by chance.)
+      let bottom = total;
+      for (let y = 0; y < bottom + height; y += Math.max(120, Math.floor(height / 2))) {
+        bottom = await page.evaluate((top) => { window.scrollTo(0, top); return document.documentElement.scrollHeight; }, y);
+        await page.waitForTimeout(80);
       }
       await page.waitForTimeout(1000); // the fade takes 0.6 s
       const stillHidden = await page.evaluate(hiddenOnes);
