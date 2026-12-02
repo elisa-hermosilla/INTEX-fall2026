@@ -205,3 +205,16 @@ code.raw-number {
   min-width: 0;
   flex: 1;
 }
+
+/* v0.5: the status filter and title search above the newsletter list. The
+   fields sit on one row on a wide screen and wrap on a phone; the buttons
+   line up with the bottoms of the fields. */
+.newsletter-filters {
+  align-items: flex-end;
+}
+
+.newsletter-filters .field {
+  margin: 0;
+  flex: 1 1 12rem;
+  max-width: 24rem;
+}

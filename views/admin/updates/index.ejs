@@ -11,6 +11,24 @@
 
 <p class="muted"><%= fmtNumber(subscribers) %> contact<%= subscribers === 1 ? '' : 's' %> currently opted in to the newsletter.</p>
 
+<%# v0.5: status filter and title search, in the address so the view can be shared. %>
+<form class="list-tools newsletter-filters" method="get" action="/admin/updates">
+  <div class="field">
+    <label for="nl-q">Search by title</label>
+    <input id="nl-q" name="q" type="search" value="<%= filters.q %>" maxlength="200">
+  </div>
+  <div class="field">
+    <label for="nl-status">Status</label>
+    <select id="nl-status" name="status">
+      <option value="">All statuses</option>
+      <% Object.keys(statusLabels).forEach(function (k) { %><option value="<%= k %>" <%= filters.status === k ? 'selected' : '' %>><%= statusLabels[k] %></option><% }) %>
+    </select>
+  </div>
+  <button class="button" type="submit">Apply</button>
+  <% if (filters.q || filters.status) { %><a class="clear-filters" href="/admin/updates">Clear filters</a><% } %>
+</form>
+<% if (filters.qError) { %><div class="alert alert-error" role="alert">The search text is too long (200 characters at most), so it was not used.</div><% } %>
+
 <div class="table-wrap" role="region" aria-label="Donor newsletters" tabindex="0">
   <table>
     <thead>
@@ -18,7 +36,7 @@
     </thead>
     <tbody>
       <% if (rows.length === 0) { %>
-        <tr><td colspan="5">No newsletters yet. Choose "New newsletter" to draft the first one.</td></tr>
+        <tr><td colspan="5"><%= filters.q || filters.status ? 'No newsletters match the search and filter.' : 'No newsletters yet. Choose "New Newsletter" to draft the first one.' %></td></tr>
       <% } %>
       <% rows.forEach(function (u) { %>
         <tr>
@@ -32,4 +50,5 @@
     </tbody>
   </table>
 </div>
+<%- include('../crm/partials/pagination', { list: list, params: { q: filters.q, status: filters.status }, base: '/admin/updates', noun: 'newsletters' }) %>
 <%- include('../partials/bottom') %>

@@ -278,6 +278,23 @@
   color: var(--danger);
 }
 
+/* v0.5: color-coded numbers. The number sits on the same tinted background
+   and uses the same text color as the matching status pill, so the pair is
+   the one the pills already use (their contrast is checked in tokens.css).
+   Color is never the only signal: the label above every number stays. */
+.stat .figure-chip {
+  display: block;
+  width: fit-content;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+}
+
+.stat .figure-new { background: var(--status-new-bg); color: var(--status-new-text); }
+.stat .figure-pending { background: var(--status-pending-bg); color: var(--status-pending-text); }
+.stat .figure-success { background: var(--status-success-bg); color: var(--status-success-text); }
+.stat .figure-talking { background: var(--status-talking-bg); color: var(--status-talking-text); }
+.stat .figure-overdue { background: var(--status-danger-bg); color: var(--status-danger-text); }
+
 .stat small {
   color: var(--ink-muted);
 }
@@ -910,8 +927,37 @@ dialog.modal-wide {
   padding: var(--space-4) var(--space-5) var(--space-5);
   overflow-y: auto;
   min-height: 0; /* lets a flex child scroll */
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* v0.5: the scrollbar must not cut the rounded corners (Chrome on Windows
+   draws a square, full-height bar whose end shows past the curve). The bar
+   is drawn by hand here: its track is shortened by one corner radius at the
+   top and bottom and its thumb is rounded, so nothing reaches the corners.
+   Chrome ignores ::-webkit-scrollbar when scrollbar-width or scrollbar-color
+   is set, so those standard properties are only used by browsers that do not
+   know the webkit pseudo-elements (Firefox), where the thin bar is already
+   clear of the corners. */
+.modal-body::-webkit-scrollbar {
+  width: 12px;
+}
+
+.modal-body::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: var(--radius-dialog);
+}
+
+.modal-body::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-dialog);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .modal-body {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
 }
 
 /* A form page shown inside a pop-up drops its own card frame. */

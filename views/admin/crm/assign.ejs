@@ -1,0 +1,55 @@
+<%#
+  Assign one inquiry (v0.5). Opened in a pop-up from the Assign button on the
+  Inquiries list (data-modal); also the page a browser without JavaScript gets.
+  It is the Change Owner form with a short preview of the inquiry above it, and
+  it posts to the SAME route as Change Owner (/admin/contacts/:id/owner), so the
+  email, the audit log and the AI accuracy record (inquiry_id) all work the
+  same way. The hidden "form" field only tells that route to show this page
+  again if something is wrong.
+  Locals: preview (crm.inquiryPreview), owners, selected (user id or null),
+  back, errors.
+%>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<% const name = fullName(preview.first_name, preview.last_name); %>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
+<div class="page-head">
+  <div>
+    <h1>Assign inquiry</h1>
+    <p>Choose who should answer <%= name %>.</p>
+  </div>
+</div>
+<div data-modal-form data-modal-title="Assign Inquiry">
+  <%- include('../../partials/form-errors', { errors: errors }) %>
+  <dl class="dl assign-preview">
+    <dt>Name</dt><dd><%= name %></dd>
+    <dt>Organization</dt><dd><%= preview.organization || 'Individual' %></dd>
+    <dt>Email</dt><dd><%= preview.email %></dd>
+    <dt>Phone</dt><dd><%= preview.phone || 'Not given' %></dd>
+    <dt>Type</dt><dd><%= preview.type_label %></dd>
+    <dt>Pillar</dt><dd><%= preview.pillars || 'None chosen' %></dd>
+    <dt>Received</dt><dd><%= fmtDate(preview.submitted_at) %></dd>
+    <dt>Earlier inquiries</dt><dd><%= preview.earlier %></dd>
+    <dt>Message</dt><dd class="assign-message"><%= preview.message %></dd>
+  </dl>
+  <form class="narrow-form" method="post" action="/admin/contacts/<%= preview.contact_id %>/owner" novalidate data-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <%- onceField() %>
+    <input type="hidden" name="back" value="<%= back %>">
+    <input type="hidden" name="inquiry_id" value="<%= preview.id %>">
+    <input type="hidden" name="form" value="assign">
+    <div class="field <%= errors.owner ? 'has-error' : '' %>">
+      <label for="owner">Owner of <%= name %></label>
+      <select id="owner" name="owner" <%- fieldAria(errors, 'owner', { hint: true }) %>>
+        <option value="">Choose an owner</option>
+        <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= selected === o.id ? 'selected' : '' %>><%= fullName(o.first_name, o.last_name) %> (<%= o.open_inquiries %> open)</option><% }) %>
+      </select>
+      <span class="hint" id="owner-hint"><%= selected ? 'The AI suggested this person. ' : '' %>The new owner is emailed. The number is how many open inquiries each person already has.</span>
+      <%- fieldError(errors, 'owner') %>
+    </div>
+    <div class="button-row">
+      <button class="button" type="submit">Save</button>
+      <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
+    </div>
+  </form>
+</div>
+<%- include('../partials/bottom') %>

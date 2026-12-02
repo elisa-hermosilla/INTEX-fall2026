@@ -374,6 +374,78 @@ async function ownerChoices(user, currentOwnerId = null) {
   return list;
 }
 
+// ---------------------------------------------------------------- assigning (v0.5)
+const ASSIGN_ALL_MAX = 100;
+
+/**
+ * What the Assign All pop-up lists: the Unassigned tab with the current
+ * search and filters, ALL pages of it, one row per CONTACT (the owner lives on
+ * the contact, so two unassigned inquiries of one person are one assignment).
+ * The row shows the contact's oldest unassigned inquiry; `more` counts the
+ * others. The oldest ASSIGN_ALL_MAX rows are returned, with the true totals.
+ * Spam and archived views are never assignable, so they return nothing.
+ * `suggested` is the AI's suggested owner (null when there is none).
+ */
+async function assignAllRows(f) {
+  if (f.spam || f.archived) return { rows: [], contacts: 0, inquiries: 0, max: ASSIGN_ALL_MAX };
+  const found = await inquiryBase({ ...f, tab: 'unassigned' }, 'unassigned')
+    .leftJoin('ai_triage as a', 'a.inquiry_id', 'i.id')
+    .select(
+      'i.id',
+      'i.submitted_at',
+      'c.id as contact_id',
+      'c.first_name',
+      'c.last_name',
+      't.label as type_label',
+      'a.suggested_owner_user_id as suggested',
+      knex.raw("(select string_agg(p.name, ', ' order by p.sort_order) from inquiry_pillar ip join pillar p on p.id = ip.pillar_id where ip.inquiry_id = i.id) as pillars")
+    )
+    .orderBy([{ column: 'i.submitted_at' }, { column: 'i.id' }])
+    .limit(5000);
+  const byContact = new Map();
+  for (const r of found) {
+    const row = byContact.get(r.contact_id);
+    if (!row) byContact.set(r.contact_id, { ...r, more: 0 });
+    else {
+      row.more += 1;
+      if (!row.suggested && r.suggested) row.suggested = r.suggested; // the first suggestion any of them has
+    }
+  }
+  const all = [...byContact.values()];
+  return { rows: all.slice(0, ASSIGN_ALL_MAX), contacts: all.length, inquiries: found.length, max: ASSIGN_ALL_MAX };
+}
+
+/** One inquiry with what the Assign pop-up previews: who, what, when and the start of the message. */
+function inquiryPreview(id) {
+  return knex('inquiry as i')
+    .join('contact as c', 'c.id', 'i.contact_id')
+    .join('inquiry_type as t', 't.id', 'i.inquiry_type_id')
+    .join('contact_status as cs', 'cs.id', 'c.contact_status_id')
+    .leftJoin('organization as o', 'o.id', 'c.organization_id')
+    .leftJoin('ai_triage as a', 'a.inquiry_id', 'i.id')
+    .where('i.id', id)
+    .first(
+      'i.id',
+      'i.message',
+      'i.submitted_at',
+      'i.is_spam',
+      'c.id as contact_id',
+      'c.first_name',
+      'c.last_name',
+      'c.email',
+      'c.phone',
+      'c.owner_user_id',
+      'c.archived_at',
+      'c.erased_at',
+      'o.name as organization',
+      't.label as type_label',
+      'cs.code as status_code',
+      'a.suggested_owner_user_id as suggested',
+      knex.raw("(select string_agg(p.name, ', ' order by p.sort_order) from inquiry_pillar ip join pillar p on p.id = ip.pillar_id where ip.inquiry_id = i.id) as pillars"),
+      knex.raw('(select count(*)::int from inquiry e where e.contact_id = c.id and e.submitted_at < i.submitted_at) as earlier')
+    );
+}
+
 // ---------------------------------------------------------------- dashboard and sidebar
 /**
  * Inquiry figures for the admin dashboard. Every number is a count of the
@@ -427,6 +499,9 @@ module.exports = {
   exportContacts,
   filterOptions,
   ownerChoices,
+  assignAllRows,
+  inquiryPreview,
+  ASSIGN_ALL_MAX,
   dashboardData,
   sidebarBadge,
   PAGE_SIZE,
