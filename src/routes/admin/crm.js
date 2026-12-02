@@ -1224,9 +1224,14 @@ router.post('/contacts/:id/erase', requireAdmin, async (req, res, next) => {
     }
     // Emails about this person sent to someone else (the owner's notice) are
     // not tied to the contact by id in older rows, so they are found by text.
-    for (const mail of await trx('email_message').whereRaw('subject ilike ?', [`%${`${first} ${last}`.trim().replace(/[%_\\]/g, '\\$&')}%`]).select('id', 'subject')) {
+    // v0.5: one "Assign All" email lists several contacts and is filed under
+    // the first of them, so the BODY of other emails is searched too, and
+    // only the name is taken out of it (the rest is about other people).
+    const fullNameLike = `%${`${first} ${last}`.trim().replace(/[%_\\]/g, '\\$&')}%`;
+    for (const mail of await trx('email_message').whereRaw('(subject ilike ? or body ilike ?)', [fullNameLike, fullNameLike]).select('id', 'subject', 'body')) {
       const subject = scrub(mail.subject);
-      if (subject !== mail.subject) await trx('email_message').where({ id: mail.id }).update({ subject: subject.slice(0, 200) });
+      const body = scrub(mail.body);
+      if (subject !== mail.subject || body !== mail.body) await trx('email_message').where({ id: mail.id }).update({ subject: subject.slice(0, 200), body });
     }
     // University applications: kept with their scores, without the team's words.
     // The team name stays unique per problem, so it carries the application number.
