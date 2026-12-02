@@ -104,4 +104,32 @@ const publicFormLimit = limiter(5, 60, 'You have sent several forms in a short t
 // Sign-in and code entry: slows password guessing from one address.
 const signInLimit = limiter(30, 15, 'Too many sign-in attempts from this network. Please try again in 15 minutes.');
 
-module.exports = { httpsRedirect, securityHeaders, csrfLocals, csrfProtect, csrfToken, publicFormLimit, signInLimit };
+// --- Forgot your password (v0.3) -------------------------------------------
+// Two limits on asking for a reset link: 5 an hour from one address on the
+// internet, and 3 an hour for one email address (so nobody can flood a
+// colleague's inbox from many places).
+const resetRequestLimit = limiter(5, 60, 'Too many password reset requests from this network. Please try again in an hour, or ask an SR&C admin.');
+
+// The per-email limit must not reveal anything: when it is reached, the
+// caller's own handler runs (it shows the usual "check your email" page) and
+// simply no email is sent. Counted per typed address, whether or not that
+// address has an account.
+function resetEmailLimit(handler) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 3,
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator: (req) => `reset:${String((req.body && req.body.email) || '').trim().toLowerCase().slice(0, 254)}`,
+    handler,
+  });
+}
+
+// The forgot-password and reset forms are used while signed out, so they
+// cannot use the signed-in token check above. They get the same kind of
+// token, kept in the visitor's (anonymous) session and checked by the route.
+// It stops another website from submitting these forms from someone's browser.
+const anonymousCsrfToken = (req) => csrfToken(req);
+const anonymousCsrfValid = (req) => Boolean(req.session) && sameToken(String((req.body && req.body._csrf) || ''), req.session.csrf);
+
+module.exports = { httpsRedirect, securityHeaders, csrfLocals, csrfProtect, csrfToken, publicFormLimit, signInLimit, resetRequestLimit, resetEmailLimit, anonymousCsrfToken, anonymousCsrfValid };

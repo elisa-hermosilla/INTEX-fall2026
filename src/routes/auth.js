@@ -8,9 +8,10 @@
 const express = require('express');
 const knex = require('../db/knex');
 const accounts = require('../services/accounts');
+const passwordReset = require('../services/password-reset');
 const audit = require('../services/audit');
 const { findUser } = require('../middleware/auth');
-const { signInLimit } = require('../middleware/security');
+const { signInLimit, resetRequestLimit, resetEmailLimit, anonymousCsrfToken, anonymousCsrfValid } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -22,10 +23,19 @@ function safeNext(value) {
 }
 
 // Which kind of session, and where to land: the field app keeps a 30-day
-// session; the admin site an 8-hour one. Field staff always go to the app.
+// session; the admin site an 8-hour one.
+//
+// The rule (v0.3): anyone with an admin-site role (Admin, Editor, Viewer)
+// lands on /admin. Only people whose roles are Field staff alone land on
+// /app/. Before v0.3 any "next" that started with /app won, so an admin who
+// had once opened the field app's sign-in link was sent to the field app.
+// Now a /app "next" is honored only for someone who really holds the Field
+// staff role, which means they opened the field app themselves.
 function destination(user, next) {
-  if (next.startsWith('/app') || !user.hasAdminAccess) return { kind: 'field', url: next.startsWith('/app') ? next : '/app/' };
-  return { kind: 'admin', url: next || '/admin' };
+  const wantsApp = next === '/app' || next.startsWith('/app/');
+  if (!user.hasAdminAccess) return { kind: 'field', url: wantsApp ? next : '/app/' };
+  if (wantsApp && user.hasFieldAccess) return { kind: 'field', url: next };
+  return { kind: 'admin', url: wantsApp ? '/admin' : next || '/admin' };
 }
 
 function maskEmail(address) {
@@ -167,6 +177,89 @@ router.post('/invite/:token', signInLimit, async (req, res) => {
   });
   await accounts.sendAccountReady(user);
   return res.render('auth/message', { heading: 'Your password is set', message: 'Your account is ready. Sign in with your email and new password.', linkHref: '/sign-in', linkText: 'Go to sign in' });
+});
+
+// ---------------------------------------------------------------- forgot password
+// The same page is shown whether or not the address has an account, so the
+// form cannot be used to discover who has one.
+const RESET_SENT = {
+  heading: 'Check your email',
+  message: "If that email has an account, we've sent a link to reset the password. The link works for 60 minutes. If nothing arrives, check your spam folder or ask an SR&C admin.",
+  linkHref: '/sign-in',
+  linkText: 'Back to sign in',
+};
+const resetSent = (req, res) => res.render('auth/message', RESET_SENT);
+
+const EXPIRED_FORM = (res) =>
+  res.status(403).render('auth/message', { heading: 'This form has expired', message: 'For your security the form could not be sent. Please try again.', linkHref: '/forgot-password', linkText: 'Start again' });
+
+router.get('/forgot-password', (req, res) => page(res, 'forgot-password', { email: '', csrf: anonymousCsrfToken(req) }));
+
+// Order matters: the per-address limit answers with the same "check your
+// email" page (and sends nothing), so being limited reveals nothing either.
+router.post('/forgot-password', resetRequestLimit, resetEmailLimit(resetSent), async (req, res) => {
+  if (!anonymousCsrfValid(req)) return EXPIRED_FORM(res);
+  const emailAddress = String(req.body.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddress) || emailAddress.length > 254) {
+    return res.status(400).render('auth/forgot-password', { email: emailAddress, csrf: anonymousCsrfToken(req), error: 'Enter your work email address, for example name@example.org.' });
+  }
+  await passwordReset.request(req, emailAddress);
+  return resetSent(req, res);
+});
+
+const BAD_LINK = (res) =>
+  res.status(410).render('auth/message', {
+    heading: 'This link no longer works',
+    message: 'Password reset links work once and last 60 minutes. This one has expired or was already used. You can ask for a new one.',
+    linkHref: '/forgot-password',
+    linkText: 'Send a new link',
+    secondHref: '/sign-in',
+    secondText: 'Back to sign in',
+  });
+
+const resetForm = (req, res, extra = {}) =>
+  res.status(extra.error ? 400 : 200).render('auth/set-password', {
+    heading: 'Choose a new password',
+    intro: extra.error ? '' : 'Choose a new password for your SR&C account. You will be signed out everywhere else.',
+    action: `/reset-password/${req.params.token}`,
+    minLength: accounts.MIN_PASSWORD,
+    csrf: anonymousCsrfToken(req),
+    error: null,
+    ...extra,
+  });
+
+// signInLimit on both: it slows guessing of tokens and keeps the audit log
+// from being flooded with failed attempts.
+router.get('/reset-password/:token', signInLimit, async (req, res) => {
+  const found = await passwordReset.find(req.params.token);
+  if (!found) {
+    await passwordReset.logBadLink(req);
+    return BAD_LINK(res);
+  }
+  // The token is in the address bar: keep it out of the Referer header.
+  res.set('Referrer-Policy', 'no-referrer');
+  return resetForm(req, res);
+});
+
+router.post('/reset-password/:token', signInLimit, async (req, res) => {
+  if (!anonymousCsrfValid(req)) return EXPIRED_FORM(res);
+  const found = await passwordReset.find(req.params.token);
+  if (!found) {
+    await passwordReset.logBadLink(req);
+    return BAD_LINK(res);
+  }
+  const problem = accounts.passwordProblem(req.body.password, req.body.confirm);
+  if (problem) return resetForm(req, res, { error: problem });
+  try {
+    await passwordReset.complete(req, found, req.body.password);
+  } catch (err) {
+    // Two submissions of the same link at once: the second one loses.
+    if (err.code === 'LINK_USED') return BAD_LINK(res);
+    throw err;
+  }
+  // This browser may itself hold one of the sessions that were just ended.
+  delete req.session.pending;
+  return res.render('auth/message', { heading: 'Your password is changed', message: 'Sign in with your email and new password. You will be asked for an emailed code as usual.', linkHref: '/sign-in', linkText: 'Go to sign in' });
 });
 
 // ---------------------------------------------------------------- sign out
