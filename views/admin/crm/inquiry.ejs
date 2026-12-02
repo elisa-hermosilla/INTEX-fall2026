@@ -11,7 +11,7 @@
 %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <%
-  const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, '');
+  const name = fullName(contact.first_name, contact.last_name);
   const here = `/admin/inquiries/${inquiry.id}`;
   const canEdit = user.can.can_edit_crm;
   const erased = Boolean(contact.erased_at);
@@ -95,14 +95,14 @@
         <h3 class="sub-head">Replies sent</h3>
         <% replies.forEach(function (m) { %>
           <article class="note">
-            <header><strong><%= m.first_name ? `${m.first_name} ${m.last_name}` : 'System' %></strong> &middot; <%= fmtDateTime(m.created_at) %> &middot; <span class="pill <%= pillClass(m.status) %>"><%= m.status %></span></header>
+            <header><strong><%= m.first_name ? fullName(m.first_name, m.last_name) : 'System' %></strong> &middot; <%= fmtDateTime(m.created_at) %> &middot; <span class="pill <%= pillClass(m.status) %>"><%= m.status %></span></header>
             <div class="note-body"><%= m.body %></div>
           </article>
         <% }) %>
       <% } %>
     </section>
 
-    <%- include('partials/notes', { contact: contact, notes: notes, back: here }) %>
+    <%- include('partials/notes', { contact: contact, notes: notes, paging: notesPaging, query: query, back: here }) %>
   </div>
 
   <div class="stack">
@@ -117,10 +117,11 @@
         <dt>Location</dt><dd><%= contact.country ? [contact.country, contact.state_province].filter(Boolean).join(' / ') : 'Not given' %></dd>
       </dl>
       <% if (others.length) { %>
-        <p class="small muted">Matched by email to <%= others.length %> other <%= others.length === 1 ? 'inquiry' : 'inquiries' %>:</p>
+        <p class="small muted">Matched by email to <%= fmtNumber(otherCount) %> other <%= otherCount === 1 ? 'inquiry' : 'inquiries' %>:</p>
         <ul class="plain-list">
           <% others.forEach(function (o) { %><li><a href="/admin/inquiries/<%= o.id %>"><%= o.type_label %>, <%= fmtDate(o.submitted_at) %></a></li><% }) %>
         </ul>
+        <% if (otherCount > others.length) { %><p class="small"><a href="/admin/contacts/<%= contact.id %>#inquiries">See all <%= fmtNumber(otherCount) %> on the contact page</a></p><% } %>
       <% } %>
     </section>
 
@@ -134,7 +135,7 @@
       <% } %>
       <ul class="plain-list">
         <% additional.forEach(function (a) { %>
-          <li><a href="/admin/contacts/<%= a.id %>"><%= a.first_name %> <%= a.last_name %></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
+          <li><a href="/admin/contacts/<%= a.id %>"><%= fullName(a.first_name, a.last_name) %></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
         <% }) %>
       </ul>
       <% if (canEdit) { %>
@@ -145,7 +146,7 @@
     <section class="card">
       <h2>Owner</h2>
       <%# Shows who owns the contact; "Change owner" opens a pop-up with the list of staff. %>
-      <p class="owner-now"><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'Unassigned' %></p>
+      <p class="owner-now"><%= contact.owner_first ? fullName(contact.owner_first, contact.owner_last) : 'Unassigned' %><%= contact.owner_first && contact.owner_active === false ? ' (deactivated)' : '' %></p>
       <% if (canEdit && !erased) { %>
         <a class="button button-outline" href="/admin/contacts/<%= contact.id %>/owner<%= qs({ back: here, inquiry: inquiry.id }) %>" data-modal>Change owner</a>
       <% } %>
@@ -212,4 +213,4 @@
     </form>
   </dialog>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-crm.js'] }) %>

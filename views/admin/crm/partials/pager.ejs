@@ -1,0 +1,21 @@
+<%#
+  Previous / Next for a list inside a page (the notes and inquiries on a
+  contact, 25 at a time). Plain links, so it works without JavaScript; the
+  link returns to the same section of the page (anchor).
+  Locals: paging { name, page, pages, total, pageSize }, base (path), query
+  (the page's current query values, kept), anchor, noun.
+%>
+<% if (paging.pages > 1) { %>
+  <%
+    const pgFirst = (paging.page - 1) * paging.pageSize + 1;
+    const pgLast = Math.min(paging.page * paging.pageSize, paging.total);
+    const pgLink = (n) => base + qs(Object.assign({}, query || {}, { [paging.name]: n > 1 ? n : '' })) + '#' + anchor;
+  %>
+  <nav class="mini-pager" aria-label="<%= noun %> pages">
+    <span>Showing <%= fmtNumber(pgFirst) %> to <%= fmtNumber(pgLast) %> of <%= fmtNumber(paging.total) %> <%= noun %></span>
+    <span class="button-row">
+      <% if (paging.page > 1) { %><a class="button button-outline button-small" href="<%= pgLink(paging.page - 1) %>">Newer</a><% } %>
+      <% if (paging.page < paging.pages) { %><a class="button button-outline button-small" href="<%= pgLink(paging.page + 1) %>">Older</a><% } %>
+    </span>
+  </nav>
+<% } %>

@@ -8,6 +8,19 @@
 // Status and owner live on the contact (the relationship), not on a single
 // inquiry, so those routes are under /contacts/:id and the inquiry page
 // posts to them with a "back" address to return to.
+//
+// v0.4 rules used all through this file:
+//   - every id, text, email and filter is read with src/validation.js: over-long
+//     text is refused with a message (never cut), ids outside the database's
+//     range are "not found", and an array or object where text is expected is
+//     an error;
+//   - a form that creates something or sends an email carries a one-time
+//     token (submit-once), so a double click or a repeat sends it once;
+//   - the contact edit form carries the record's version (stale.js), so a save
+//     over somebody else's newer save is shown to the person, not written;
+//   - a value that is no longer a valid choice (a deactivated owner or region)
+//     stays on the record, shown as "[name] (deactivated)", unless the person
+//     picks something else.
 
 const express = require('express');
 const knex = require('../../db/knex');
@@ -16,6 +29,10 @@ const email = require('../../email');
 const { render: renderEmail } = require('../../email/render');
 const audit = require('../../services/audit');
 const inquiries = require('../../services/inquiries');
+const submitOnce = require('../../services/submit-once');
+const stale = require('../../services/stale');
+const validation = require('../../validation');
+const { localDay, qs, errorTitle } = require('../../view-helpers');
 const crm = require('../../db/queries/crm');
 const { requirePermission, requireAdmin } = require('../../middleware/auth');
 
@@ -23,9 +40,12 @@ const router = express.Router();
 const canEdit = requirePermission('can_edit_crm');
 const canExport = requirePermission('can_export');
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const toId = (v) => (/^\d+$/.test(String(v || '')) ? Number(v) : null);
-const clean = (v, max) => String(v === undefined || v === null ? '' : v).trim().slice(0, max);
+const { toId, toSmallId } = validation;
+const { fullName } = crm;
+const NOTES_PAGE = 25;
+
+// Renders a view with the name helper every CRM template uses.
+const show = (res, view, locals) => res.render(view, { fullName, ...locals });
 
 // After a write we return to the page the form was on, but only ever to an
 // address inside the admin site.
@@ -49,6 +69,31 @@ function nextStatusCode(statuses, currentCode) {
   return position >= 0 && position < statuses.length - 2 ? statuses[position + 1].code : currentCode;
 }
 
+// Runs work that was claimed with a one-time token; if it fails, the token is
+// given back so the person can press the button again.
+async function withRelease(token, work) {
+  try {
+    return await work();
+  } catch (err) {
+    await submitOnce.release(token).catch(() => {});
+    throw err;
+  }
+}
+
+// A small error for next(): the app's handler shows it as a plain 400 page.
+function badRequest(next, message) {
+  const err = new Error(message);
+  err.status = 400;
+  return next(err);
+}
+
+/** One page of a list inside a page (notes, inquiries on a contact): 25 at a time. */
+function pager(query, name, total) {
+  const pages = Math.max(1, Math.ceil(total / NOTES_PAGE));
+  const page = Math.min(validation.toId(query[name]) || 1, pages);
+  return { name, page, pages, total, pageSize: NOTES_PAGE, offset: (page - 1) * NOTES_PAGE };
+}
+
 // ---------------------------------------------------------------- loaders
 function loadContact(id) {
   if (!id) return null;
@@ -58,16 +103,26 @@ function loadContact(id) {
     .leftJoin('staff_user as u', 'u.id', 'c.owner_user_id')
     .leftJoin('region as r', 'r.id', 'c.region_id')
     .where('c.id', id)
-    .first('c.*', 'cs.code as status_code', 'cs.label as status_label', 'o.name as organization', 'o.website as organization_website', 'u.first_name as owner_first', 'u.last_name as owner_last', 'r.country', 'r.state_province');
+    .first('c.*', 'cs.code as status_code', 'cs.label as status_label', 'o.name as organization', 'o.website as organization_website', 'u.first_name as owner_first', 'u.last_name as owner_last', 'u.is_active as owner_active', 'r.country', 'r.state_province', 'r.is_active as region_active');
 }
 
-function contactNotes(contactId) {
-  return knex('contact_note as n').leftJoin('staff_user as u', 'u.id', 'n.author_user_id').where('n.contact_id', contactId).orderBy('n.created_at', 'desc').select('n.*', 'u.first_name', 'u.last_name');
+// Newest first; the id breaks ties so paging never repeats or skips a note.
+async function contactNotes(contactId, query) {
+  const total = Number((await knex('contact_note').where({ contact_id: contactId }).count('* as n').first()).n);
+  const paging = pager(query || {}, 'notes_page', total);
+  const rows = await knex('contact_note as n')
+    .leftJoin('staff_user as u', 'u.id', 'n.author_user_id')
+    .where('n.contact_id', contactId)
+    .orderBy([{ column: 'n.created_at', order: 'desc' }, { column: 'n.id', order: 'desc' }])
+    .limit(NOTES_PAGE)
+    .offset(paging.offset)
+    .select('n.*', 'u.first_name', 'u.last_name');
+  return { rows, paging };
 }
 
 function otherContactsAt(contact) {
   if (!contact.organization_id) return [];
-  return knex('contact').where({ organization_id: contact.organization_id }).whereNot({ id: contact.id }).whereNull('archived_at').whereNull('erased_at').orderBy(['first_name', 'last_name']).select('id', 'first_name', 'last_name', 'email', 'job_title');
+  return knex('contact').where({ organization_id: contact.organization_id }).whereNot({ id: contact.id }).whereNull('archived_at').whereNull('erased_at').orderBy(['first_name', 'last_name', 'id']).limit(50).select('id', 'first_name', 'last_name', 'email', 'job_title');
 }
 
 // The newest AI suggestion for an inquiry, with readable labels.
@@ -98,7 +153,7 @@ function loadTriage(inquiryId) {
 }
 
 // Everything the inquiry page (and the triage form) needs.
-async function loadInquiryPage(id) {
+async function loadInquiryPage(id, user, query = {}) {
   if (!id) return null;
   const inquiry = await knex('inquiry as i')
     .join('inquiry_type as t', 't.id', 'i.inquiry_type_id')
@@ -112,74 +167,127 @@ async function loadInquiryPage(id) {
   const [pillars, support, notes, triage, draft, replies, others, additional, statuses, owners, types, allPillars, values] = await Promise.all([
     knex('inquiry_pillar as ip').join('pillar as p', 'p.id', 'ip.pillar_id').where('ip.inquiry_id', id).orderBy('p.sort_order').pluck('p.name'),
     knex('inquiry_support_type as s').join('support_type as st', 'st.id', 's.support_type_id').where('s.inquiry_id', id).orderBy('st.sort_order').pluck('st.label'),
-    contactNotes(contact.id),
+    contactNotes(contact.id, query),
     loadTriage(id),
-    knex('ai_reply_draft').where({ inquiry_id: id, status: 'draft' }).orderBy('created_at', 'desc').first(),
-    knex('email_message as m').leftJoin('staff_user as u', 'u.id', 'm.sent_by_user_id').where({ 'm.inquiry_id': id, 'm.email_type': 'staff_reply' }).orderBy('m.created_at', 'desc').select('m.*', 'u.first_name', 'u.last_name'),
-    knex('inquiry as i').join('inquiry_type as t', 't.id', 'i.inquiry_type_id').where('i.contact_id', contact.id).whereNot('i.id', id).orderBy('i.submitted_at', 'desc').select('i.id', 'i.submitted_at', 't.label as type_label'),
+    knex('ai_reply_draft').where({ inquiry_id: id, status: 'draft' }).orderBy([{ column: 'created_at', order: 'desc' }, { column: 'id', order: 'desc' }]).first(),
+    knex('email_message as m').leftJoin('staff_user as u', 'u.id', 'm.sent_by_user_id').where({ 'm.inquiry_id': id, 'm.email_type': 'staff_reply' }).orderBy([{ column: 'm.created_at', order: 'desc' }, { column: 'm.id', order: 'desc' }]).limit(50).select('m.*', 'u.first_name', 'u.last_name'),
+    // The other inquiries from this person: the newest 25 here, all on the contact page.
+    knex('inquiry as i').join('inquiry_type as t', 't.id', 'i.inquiry_type_id').where('i.contact_id', contact.id).whereNot('i.id', id).orderBy([{ column: 'i.submitted_at', order: 'desc' }, { column: 'i.id', order: 'desc' }]).limit(NOTES_PAGE).select('i.id', 'i.submitted_at', 't.label as type_label'),
     otherContactsAt(contact),
     knex('contact_status').orderBy('sort_order'),
-    inquiries.ownerCandidates(),
-    knex('inquiry_type').where({ is_active: true }).orderBy('sort_order'),
+    crm.ownerChoices(user, contact.owner_user_id),
+    // Inactive types are not offered, except the one this inquiry already has (CRM-03).
+    knex('inquiry_type').where((w) => w.where({ is_active: true }).orWhere('id', inquiry.inquiry_type_id)).orderBy('sort_order'),
     knex('pillar').orderBy('sort_order'),
     knex('likely_value').orderBy('sort_order'),
   ]);
-  return { inquiry, contact, pillars, support, notes, triage, draft, replies, others, additional, statuses, owners, types, allPillars, values };
+  const otherCount = Number((await knex('inquiry').where({ contact_id: contact.id }).whereNot({ id }).count('* as n').first()).n);
+  return { inquiry, contact, pillars, support, notes: notes.rows, notesPaging: notes.paging, triage, draft, replies, others, otherCount, additional, statuses, owners, types, allPillars, values };
 }
 
 // ---------------------------------------------------------------- inbox
 router.get('/inquiries', async (req, res) => {
   const filters = crm.parseFilters(req.query, req.user);
-  const [list, stats, options, tabCounts] = await Promise.all([crm.listInquiries(filters), crm.inboxStats(), crm.filterOptions(), crm.inboxTabCounts(filters)]);
-  res.render('admin/crm/inquiries', { title: 'Inquiries', section: 'inquiries', filters, params: crm.filterParams(filters), list, stats, options, tabCounts, filtersOpen: req.query.filters === 'open' });
+  const [list, stats, options, tabCounts] = await Promise.all([crm.listInquiries(filters), crm.inboxStats(req.user), crm.filterOptions(), crm.inboxTabCounts(filters)]);
+  show(res, 'admin/crm/inquiries', { title: 'Inquiries', section: 'inquiries', filters, params: crm.filterParams(filters), list, stats, options, tabCounts, filtersOpen: req.query.filters === 'open' });
 });
 
 // ---------------------------------------------------------------- CSV export
 // A cell that starts with = + - or @ could be run as a formula when the file
 // is opened in a spreadsheet, so those get a leading apostrophe. Quotes,
 // commas and line breaks are escaped the standard CSV way.
-function csvCell(value) {
+//
+// A phone number is the one exception (v0.4, CRM-11): "+677 12345" starts with
+// a plus but is only digits, spaces, brackets and hyphens, which a
+// spreadsheet cannot run as anything, so it is left as typed. Anything else
+// that merely starts with + (for example "+cmd|...") is still guarded.
+const PLAIN_PHONE = /^\+[0-9][0-9 ()-]*$/;
+function csvCell(value, { phone = false } = {}) {
   let text = value === null || value === undefined ? '' : String(value);
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/^[=+\-@\t\r]/.test(text) && !(phone && PLAIN_PHONE.test(text))) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-const isoDay = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+// The two choices of the Export CSV pop-up (CRM-10), read from the address.
+//   scope=view  the tab, search and filters of the page the button was on
+//               (from=inquiries: the inbox; from=contacts: the contact list)
+//   scope=all   every contact that is not archived or erased
+// Returns null for any other scope.
+function readExportChoice(query, user, forceScope = null) {
+  const wanted = forceScope || query.scope;
+  const scope = wanted === undefined || wanted === 'view' ? 'view' : wanted === 'all' ? 'all' : null;
+  if (!scope) return null;
+  const from = query.from === 'contacts' ? 'contacts' : 'inquiries';
+  const filters = crm.parseFilters(query, user);
+  // The contact list's own tab (Active or Archived) is not an inbox tab.
+  if (from === 'contacts') filters.archived = query.tab === 'archived';
+  return { scope, from, filters };
+}
 
-router.get('/inquiries/export.csv', canExport, async (req, res) => {
-  const filters = crm.parseFilters(req.query, req.user);
-  const rows = await crm.exportContacts(filters);
+// The search, filters and tab of a choice as address values, so the file and
+// the page the button was on mean the same thing.
+const viewParams = (choice) => ({ from: choice.from, tab: choice.from === 'contacts' ? (choice.filters.archived ? 'archived' : 'active') : choice.filters.tab, ...crm.filterParams(choice.filters) });
+
+// The pop-up (and, without JavaScript, the page) that offers the two choices,
+// each with its row count from the same query that writes the file.
+router.get('/inquiries/export', canExport, async (req, res) => {
+  const choice = readExportChoice(req.query, req.user, 'view');
+  const params = viewParams(choice);
+  const [viewCount, allCount] = await Promise.all([crm.countExport(choice), crm.countExport({ scope: 'all' })]);
+  show(res, 'admin/crm/export', {
+    title: 'Export CSV',
+    section: 'inquiries',
+    viewCount,
+    allCount,
+    viewHref: `/admin/inquiries/export.csv${qs({ scope: 'view', ...params })}`,
+    allHref: `/admin/inquiries/export.csv${qs({ scope: 'all' })}`,
+    // Back to the list the button was on, with its search and filters.
+    back: choice.from === 'contacts' ? `/admin/contacts${qs({ tab: params.tab, q: params.q, status: params.status, owner: params.owner })}` : `/admin/inquiries${qs({ tab: params.tab, q: params.q, type: params.type, status: params.status, pillar: params.pillar, show: params.show })}`,
+    from: choice.from,
+  });
+});
+
+router.get('/inquiries/export.csv', canExport, async (req, res, next) => {
+  const choice = readExportChoice(req.query, req.user);
+  if (!choice) return badRequest(next, 'Unknown export choice');
+  const rows = await crm.exportContacts(choice);
   const header = ['Name', 'Email', 'Phone', 'Organization', 'Job title', 'Country / state', 'Contact status', 'Owner', 'Pillars of interest', 'Support types', 'Newsletter opt-in', 'First inquiry date', 'Latest inquiry date', 'Number of inquiries'];
-  const lines = [header.map(csvCell).join(',')];
+  const lines = [header.map((h) => csvCell(h)).join(',')];
   for (const c of rows) {
     // An erased contact never exports personal fields, whatever is stored.
     const erased = Boolean(c.erased_at);
     lines.push(
       [
-        erased ? 'Erased' : `${c.first_name} ${c.last_name}`.replace(/ -$/, ''),
+        erased ? 'Erased' : fullName(c.first_name, c.last_name),
         erased ? '' : c.email,
         erased ? '' : c.phone,
         c.organization,
         erased ? '' : c.job_title,
         c.country ? [c.country, c.state_province].filter(Boolean).join(' / ') : '',
         c.status_label,
-        c.owner_first ? `${c.owner_first} ${c.owner_last}` : 'Unassigned',
+        c.owner_first ? fullName(c.owner_first, c.owner_last) : 'Unassigned',
         c.pillars,
         c.support_types,
         c.newsletter_opt_in_at ? 'Yes' : 'No',
-        isoDay(c.first_inquiry_at),
-        isoDay(c.latest_inquiry_at),
+        // The day as the screens show it (the display time zone), not the UTC day.
+        c.first_inquiry_at ? localDay(c.first_inquiry_at) : '',
+        c.latest_inquiry_at ? localDay(c.latest_inquiry_at) : '',
         c.inquiry_count,
       ]
-        .map(csvCell)
+        .map((cell, i) => csvCell(cell, { phone: i === 2 }))
         .join(',')
     );
   }
-  // Who exported, with which filters, and how many rows.
-  await audit.log(req, { action: 'export_csv', table: 'crm.contact', summary: `Exported ${rows.length} contacts to CSV`, changes: { filters: crm.filterParams(filters), row_count: rows.length } });
+  // Who exported, which choice, with which filters, and how many rows.
+  await audit.log(req, {
+    action: 'export_csv',
+    table: 'crm.contact',
+    summary: `Exported ${rows.length} contacts to CSV (${choice.scope === 'all' ? 'all contacts' : 'this view'})`,
+    changes: { choice: choice.scope, filters: choice.scope === 'all' ? null : viewParams(choice), row_count: rows.length },
+  });
   res.set({
     'Content-Type': 'text/csv; charset=utf-8',
-    'Content-Disposition': `attachment; filename="srca-contacts-${new Date().toISOString().slice(0, 10)}.csv"`,
+    'Content-Disposition': `attachment; filename="sr-c-contacts-${localDay()}.csv"`,
   });
   // The byte-order mark makes Excel read accented names correctly.
   res.send(`﻿${lines.join('\r\n')}\r\n`);
@@ -187,30 +295,66 @@ router.get('/inquiries/export.csv', canExport, async (req, res) => {
 
 // ---------------------------------------------------------------- inquiry page
 router.get('/inquiries/:id', async (req, res, next) => {
-  const page = await loadInquiryPage(toId(req.params.id));
+  const page = await loadInquiryPage(toId(req.params.id), req.user, req.query);
   if (!page) return next();
-  const name = `${page.contact.first_name} ${page.contact.last_name}`.replace(/ -$/, '');
-  return res.render('admin/crm/inquiry', { title: name, section: 'inquiries', ...page });
+  return show(res, 'admin/crm/inquiry', { title: fullName(page.contact.first_name, page.contact.last_name) || 'Inquiry', section: 'inquiries', query: req.query, ...page });
 });
 
+// Marking spam stops the inquiry counting as waiting. Clearing the flag
+// ("This is not spam") runs the follow-up that was skipped while it was
+// flagged: the auto-reply, the owner assignment and the owner email (CRM-09).
 router.post('/inquiries/:id/spam', canEdit, async (req, res, next) => {
   const id = toId(req.params.id);
   const inquiry = id && (await knex('inquiry').where({ id }).first());
   if (!inquiry) return next();
   const spam = req.body.spam === '1';
-  if (inquiry.is_spam !== spam) {
-    await knex('inquiry').where({ id }).update({ is_spam: spam });
+  // The flag flips in one conditional statement, so two clicks at the same
+  // moment run the follow-up once: only the request that really changed the
+  // flag gets a row back.
+  const changed = await knex('inquiry').where({ id, is_spam: !spam }).update({ is_spam: spam });
+  if (changed) {
     await inquiries.recordTriageOverride(id, { is_spam: spam }, req.user.id);
-    await audit.log(req, { action: 'update', table: 'crm.inquiry', recordId: id, summary: spam ? 'Marked an inquiry as spam' : 'Marked an inquiry as not spam', changes: { is_spam: [inquiry.is_spam, spam] } });
+    await audit.log(req, { action: 'update', table: 'crm.inquiry', recordId: id, summary: spam ? 'Marked an inquiry as spam' : 'Marked an inquiry as not spam', changes: { is_spam: [!spam, spam] } });
   }
-  req.flash('success', spam ? 'Marked as spam. It no longer counts as waiting for a reply.' : 'Marked as not spam.');
+  if (spam) {
+    req.flash('success', 'Marked as spam. It no longer counts as waiting for a reply.');
+    return res.redirect(`/admin/inquiries/${id}`);
+  }
+  if (!changed) {
+    req.flash('success', 'No changes. This inquiry is not marked as spam.');
+    return res.redirect(`/admin/inquiries/${id}`);
+  }
+  const contact = await knex('contact').where({ id: inquiry.contact_id }).first('archived_at', 'erased_at');
+  if (contact.erased_at || contact.archived_at) {
+    req.flash('success', 'Marked as not spam. The contact is archived or erased, so no reply or owner email was sent.');
+    return res.redirect(`/admin/inquiries/${id}`);
+  }
+  try {
+    await inquiries.afterCreate(id, { reuseTriage: true });
+    req.flash('success', 'Marked as not spam. The follow-up that was skipped has now run: the auto-reply was sent and the owner was assigned and emailed.');
+  } catch (err) {
+    console.error(`Inquiry ${id}: the follow-up after "not spam" failed: ${err.message}`);
+    req.flash('error', 'Marked as not spam, but the follow-up could not finish. Reply to the sender yourself, or try again later.');
+  }
   return res.redirect(`/admin/inquiries/${id}`);
 });
 
 // ---------------------------------------------------------------- AI triage
+// Staff decisions are final: once somebody accepted or changed the triage,
+// Accept and Retry (which would overwrite their decision, even by a direct
+// post) are refused (CRM-11).
+async function triageDecided(inquiryId) {
+  const triage = await knex('ai_triage').where({ inquiry_id: inquiryId }).first('decision');
+  return Boolean(triage && triage.decision !== 'pending');
+}
+
 router.post('/inquiries/:id/triage/retry', canEdit, async (req, res, next) => {
   const id = toId(req.params.id);
   if (!id || !(await knex('inquiry').where({ id }).first('id'))) return next();
+  if (await triageDecided(id)) {
+    req.flash('error', 'Staff already decided this triage, so it cannot be run again. Use Change to edit it.');
+    return res.redirect(`/admin/inquiries/${id}`);
+  }
   const result = await inquiries.runTriage(id, req.user.id);
   if (result) req.flash('success', 'Triage suggestion ready. Accept it or change it.');
   else req.flash('error', 'The AI service is not available right now. The inquiry is saved; try again later.');
@@ -219,7 +363,12 @@ router.post('/inquiries/:id/triage/retry', canEdit, async (req, res, next) => {
 
 router.post('/inquiries/:id/triage/accept', canEdit, async (req, res, next) => {
   const id = toId(req.params.id);
-  if (!id || !(await inquiries.acceptTriage(id, req))) return next();
+  if (!id) return next();
+  if (await triageDecided(id)) {
+    req.flash('error', 'Staff already decided this triage, so the suggestion cannot be accepted now. Use Change to edit it.');
+    return res.redirect(`/admin/inquiries/${id}`);
+  }
+  if (!(await inquiries.acceptTriage(id, req))) return next();
   req.flash('success', 'Suggestion accepted.');
   return res.redirect(`/admin/inquiries/${id}`);
 });
@@ -227,28 +376,30 @@ router.post('/inquiries/:id/triage/accept', canEdit, async (req, res, next) => {
 // The Change form opens in a dialog on the inquiry page; this is the same
 // form at its own address, so it works without JavaScript and can show errors.
 router.get('/inquiries/:id/triage', canEdit, async (req, res, next) => {
-  const page = await loadInquiryPage(toId(req.params.id));
+  const page = await loadInquiryPage(toId(req.params.id), req.user);
   if (!page || !page.triage) return next();
-  return res.render('admin/crm/triage', { title: 'Change triage', section: 'inquiries', ...page, errors: {} });
+  return show(res, 'admin/crm/triage', { title: 'Change triage', section: 'inquiries', ...page, errors: {} });
 });
 
 router.post('/inquiries/:id/triage', canEdit, async (req, res, next) => {
-  const page = await loadInquiryPage(toId(req.params.id));
+  const page = await loadInquiryPage(toId(req.params.id), req.user);
   if (!page || !page.triage) return next();
   const values = {
-    typeId: toId(req.body.type),
-    pillarId: toId(req.body.pillar),
-    likelyValueId: toId(req.body.likely_value),
-    isSpam: req.body.is_spam === '1',
+    typeId: toSmallId(req.body.type),
+    pillarId: toSmallId(req.body.pillar),
+    likelyValueId: toSmallId(req.body.likely_value),
+    isSpam: validation.isChecked(req.body.is_spam),
     ownerId: toId(req.body.owner),
   };
   const errors = {};
   if (!page.types.some((t) => t.id === values.typeId)) errors.type = 'Choose a type.';
   if (!page.allPillars.some((p) => p.id === values.pillarId)) errors.pillar = 'Choose a pillar.';
   if (!page.values.some((v) => v.id === values.likelyValueId)) errors.likely_value = 'Choose a likely value.';
-  if (values.ownerId && !page.owners.some((o) => o.id === values.ownerId)) errors.owner = 'Choose an active staff member who can edit the CRM.';
+  // The current owner is kept even when deactivated; only a NEW choice must be an active owner.
+  const typedOwner = typeof req.body.owner === 'string' ? req.body.owner.trim() : req.body.owner ? 'x' : '';
+  if (typedOwner && !page.owners.some((o) => o.id === values.ownerId)) errors.owner = 'Choose an active staff member who can edit the CRM.';
   if (Object.keys(errors).length) {
-    return res.status(400).render('admin/crm/triage', { title: 'Change triage', section: 'inquiries', ...page, errors, submitted: values });
+    return show(res.status(400), 'admin/crm/triage', { title: 'Change triage', section: 'inquiries', ...page, errors, submitted: values });
   }
   const result = await inquiries.changeTriage(page.inquiry.id, values, req);
   req.flash('success', result.decision === 'changed' ? 'Your changes were saved and logged as an override.' : 'Saved. Your choices match the suggestion.');
@@ -263,13 +414,14 @@ router.post('/inquiries/:id/triage', canEdit, async (req, res, next) => {
 // it in a pop-up; without JavaScript the "Reply" button is a link to it.
 function renderReply(res, page, extra = {}) {
   const { contact } = page;
-  return res.status(extra.replyError ? 400 : 200).render('admin/crm/reply-form', {
-    title: `Reply to ${contact.first_name} ${contact.last_name}`.replace(/ -$/, ''),
+  return show(res.status(extra.replyError ? 400 : 200), 'admin/crm/reply-form', {
+    title: `Reply to ${fullName(contact.first_name, contact.last_name)}`,
     section: 'inquiries',
     ...page,
     replyText: null,
     replyError: null,
     notice: null,
+    confirmReplace: false,
     ...extra,
   });
 }
@@ -277,8 +429,11 @@ function renderReply(res, page, extra = {}) {
 // True when the form was sent from the pop-up (public/js/admin-modal.js).
 const fromPopUp = (req) => req.get('x-modal') === '1';
 
+// The text of the reply box, refused (not cut) when over 10,000 characters.
+const replyBody = (input) => validation.text(input, { max: 10000, multiline: true, label: 'the reply' });
+
 router.get('/inquiries/:id/reply', canEdit, async (req, res, next) => {
-  const page = await loadInquiryPage(toId(req.params.id));
+  const page = await loadInquiryPage(toId(req.params.id), req.user);
   if (!page) return next();
   if (page.contact.erased_at) {
     req.flash('error', 'This contact was erased, so there is nobody to reply to.');
@@ -287,24 +442,33 @@ router.get('/inquiries/:id/reply', canEdit, async (req, res, next) => {
   return renderReply(res, page);
 });
 
+// "Draft with AI" is a button of the reply form itself (formaction), so the
+// server sees what was typed. Text that is already in the box is only replaced
+// when the person confirmed: the page script asks first, and without
+// JavaScript the form comes back with the text kept and a second button
+// "Replace my text with an AI draft" (CRM-08).
 router.post('/inquiries/:id/draft', canEdit, async (req, res, next) => {
-  const page = await loadInquiryPage(toId(req.params.id));
+  const page = await loadInquiryPage(toId(req.params.id), req.user);
   if (!page) return next();
   const replyPage = `/admin/inquiries/${page.inquiry.id}/reply`;
   if (page.contact.erased_at) {
     req.flash('error', 'This contact was erased, so there is nobody to reply to.');
     return res.redirect(`/admin/inquiries/${page.inquiry.id}`);
   }
+  const typed = replyBody(req.body.body);
+  const draftText = page.draft ? page.draft.draft_text.trim() : '';
+  const hasOwnText = typed.value !== '' && typed.value !== draftText;
+  if (hasOwnText && req.body.replace !== '1') {
+    return renderReply(res, page, { replyText: typed.value, confirmReplace: true, notice: 'You have already typed a reply. Drafting with AI would replace it. Your text is kept below; choose Replace my text with an AI draft to go ahead.' });
+  }
   // The AI gets the first name, the inquiry type, pillars and the message.
   // No email address, phone number or beneficiary information is sent.
   const result = await ai.draftReply({ firstName: page.contact.first_name, typeLabel: page.inquiry.type_label, pillars: page.pillars, message: page.inquiry.message, staffName: req.user.name }, req.user.id);
   if (!result.ok) {
     const sorry = 'The AI service is not available right now. You can write the reply yourself below.';
-    // In the pop-up the form is sent back as it is, so the pop-up stays open.
+    // The form is sent back as it is, with what was typed, so nothing is lost.
     // 200 on purpose: nothing the person typed was wrong.
-    if (fromPopUp(req)) return renderReply(res, page, { notice: sorry });
-    req.flash('error', sorry);
-    return res.redirect(replyPage);
+    return renderReply(res, page, { notice: sorry, replyText: typed.value || null });
   }
   await knex.transaction(async (trx) => {
     // Only one live draft per inquiry: an older one is replaced.
@@ -314,20 +478,21 @@ router.post('/inquiries/:id/draft', canEdit, async (req, res, next) => {
   const ready = 'Draft ready. Edit it, then send it yourself.';
   // From the pop-up: answer with the reply form again, now holding the
   // draft, so it appears in place. Otherwise the usual redirect.
-  if (fromPopUp(req)) return renderReply(res, await loadInquiryPage(page.inquiry.id), { notice: ready });
+  if (fromPopUp(req)) return renderReply(res, await loadInquiryPage(page.inquiry.id, req.user), { notice: ready });
   req.flash('success', ready);
   return res.redirect(replyPage);
 });
 
 router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
-  const page = await loadInquiryPage(toId(req.params.id));
+  const page = await loadInquiryPage(toId(req.params.id), req.user);
   if (!page) return next();
   const { inquiry, contact } = page;
   const here = `/admin/inquiries/${inquiry.id}`;
   const draftId = toId(req.body.draft_id);
   const draft = draftId ? await knex('ai_reply_draft').where({ id: draftId, inquiry_id: inquiry.id, status: 'draft' }).first() : null;
-  const body = String(req.body.body || '').trim().slice(0, 10000);
-  const action = req.body.action;
+  const typed = replyBody(req.body.body);
+  const body = typed.value;
+  const action = typeof req.body.action === 'string' ? req.body.action : '';
 
   if (action === 'discard') {
     if (draft) {
@@ -342,6 +507,11 @@ router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
   // A problem shows on the reply form itself (inside the pop-up when that is
   // where it was sent from), with the text the person typed kept in the box.
   const fail = (message) => renderReply(res, page, { replyText: body, replyError: message });
+  // Only the Send and Save draft buttons do anything. A form posted without a
+  // button (a script, an old page) used to send the email.
+  if (action !== 'send' && action !== 'save') return fail('Press Send to send this reply, or Save draft to keep it.');
+  if (typed.error) return fail(typed.error);
+  // The empty check comes before anything else, so an empty box is never asked about or sent.
   if (!body) return fail('Write the reply before saving or sending it.');
 
   if (action === 'save') {
@@ -352,10 +522,22 @@ router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
   }
 
   if (contact.erased_at) return fail('This contact was erased, so there is nobody to reply to.');
-  // The staff member's text (Markdown) is placed inside the branded layout.
-  const message = await renderEmail('staff_reply', { body });
-  const sent = await email.send({ to: contact.email, ...message, contactId: contact.id, inquiryId: inquiry.id, sentByUserId: req.user.id });
-  if (!sent.ok) return fail('The email could not be sent. Your text is still here; please try again.');
+
+  // One reply per form: the same form arriving again (a double click, three
+  // posts at the same moment) is answered like the first and sends nothing.
+  const once = await submitOnce.claim(req.body._once);
+  if (once.repeat) return res.redirect(once.result || here);
+
+  const sent = await withRelease(req.body._once, async () => {
+    // The staff member's text (Markdown) is placed inside the branded layout.
+    const message = await renderEmail('staff_reply', { body });
+    return email.send({ to: contact.email, ...message, contactId: contact.id, inquiryId: inquiry.id, sentByUserId: req.user.id });
+  });
+  if (!sent.ok) {
+    // Give the token back so pressing Send again, with the same text, works.
+    await submitOnce.release(req.body._once);
+    return fail('The email could not be sent. Your text is still here; please try again.');
+  }
 
   await knex.transaction(async (trx) => {
     if (draft) await trx('ai_reply_draft').where({ id: draft.id }).update({ status: 'sent', draft_text: body, email_message_id: sent.id, resolved_by: req.user.id, resolved_at: trx.fn.now() });
@@ -368,7 +550,8 @@ router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
       await trx('contact').where({ id: contact.id }).update({ contact_status_id: contacted.id });
       await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: contact.contact_status_id, to_status_id: contacted.id, changed_by: req.user.id });
     }
-    await audit.log(req, { action: 'send_email', table: 'crm.email_message', recordId: sent.id, summary: `Sent a reply to ${contact.first_name} ${contact.last_name} for inquiry ${inquiry.id}`, trx });
+    await audit.log(req, { action: 'send_email', table: 'crm.email_message', recordId: sent.id, summary: `Sent a reply to ${fullName(contact.first_name, contact.last_name)} for inquiry ${inquiry.id}`, trx });
+    await submitOnce.finish(req.body._once, here, trx);
   });
   req.flash('success', `Reply sent to ${contact.email}.`);
   return res.redirect(here);
@@ -381,91 +564,161 @@ router.get('/contacts', async (req, res) => {
   const tab = req.query.tab === 'archived' ? 'archived' : 'active';
   filters.archived = tab === 'archived';
   const [list, options, tabCounts] = await Promise.all([crm.listContacts(filters), crm.filterOptions(), crm.contactTabCounts(filters)]);
-  res.render('admin/crm/contacts', { title: 'Contacts', section: 'inquiries', filters, tab, params: { ...crm.filterParams(filters), show: '', tab }, list, options, tabCounts, filtersOpen: req.query.filters === 'open' });
+  show(res, 'admin/crm/contacts', { title: 'Contacts', section: 'inquiries', filters, tab, params: { ...crm.filterParams(filters), show: '', tab }, list, options, tabCounts, filtersOpen: req.query.filters === 'open' });
 });
 
-async function contactFormOptions() {
+// What a contact form offers. A region or owner the contact already has but
+// that is no longer a valid choice stays in the list, flagged `deactivated`,
+// so the form can show it as "[name] (deactivated)" and keep it (CRM-03).
+async function contactFormOptions(user, existing = null) {
+  const currentRegion = existing && existing.region_id ? existing.region_id : null;
   const [statuses, owners, regions] = await Promise.all([
     knex('contact_status').orderBy('sort_order'),
-    inquiries.ownerCandidates(),
-    knex('region').where({ is_active: true }).orderByRaw("case when country = 'United States' then 0 when country = 'Other' then 2 else 1 end, country, state_province"),
+    crm.ownerChoices(user, existing ? existing.owner_user_id : null),
+    knex('region')
+      .where((w) => w.where({ is_active: true }).orWhere('id', currentRegion || 0))
+      .orderByRaw("case when country = 'United States' then 0 when country = 'Other' then 2 else 1 end, country, state_province, id"),
   ]);
-  return { statuses, owners, regions };
+  return { statuses, owners, regions: regions.map((r) => ({ ...r, deactivated: !r.is_active })) };
 }
+
+const regionLabel = (r) => (r ? [r.country, r.state_province].filter(Boolean).join(' / ') : '');
 
 // Reads and checks the contact form. Returns { values, errors }.
 async function readContactForm(body, options, existing = null) {
-  const values = {
-    first_name: clean(body.first_name, 100),
-    last_name: clean(body.last_name, 100),
-    email: clean(body.email, 254).toLowerCase(),
-    phone: clean(body.phone, 30),
-    job_title: clean(body.job_title, 100),
-    organization: clean(body.organization, 200),
-    region_id: toId(body.region),
-    contact_status_id: toId(body.status),
-    owner_user_id: toId(body.owner),
-    newsletter: body.newsletter === 'yes',
-  };
   const errors = {};
-  if (!values.first_name) errors.first_name = 'Enter a first name.';
-  if (!values.last_name) errors.last_name = 'Enter a last name.';
-  if (!EMAIL.test(values.email)) errors.email = 'Enter a valid email address, like name@example.org.';
-  else {
+  const first = validation.text(body.first_name, { max: 100, required: true, label: 'the first name' });
+  const last = validation.text(body.last_name, { max: 100, label: 'the last name' });
+  const mail = validation.email(body.email);
+  const phone = validation.text(body.phone, { max: 30, label: 'the phone number' });
+  const job = validation.text(body.job_title, { max: 100, label: 'the role' });
+  const org = validation.text(body.organization, { max: 200, label: 'the organization' });
+  if (first.error) errors.first_name = first.error;
+  if (last.error) errors.last_name = last.error;
+  if (mail.error) errors.email = mail.error;
+  if (phone.error) errors.phone = phone.error;
+  if (job.error) errors.job_title = job.error;
+  if (org.error) errors.organization = org.error;
+
+  const blank = (v) => v === undefined || v === null || v === '';
+  const values = {
+    first_name: first.value,
+    last_name: last.value,
+    email: mail.value,
+    phone: phone.value,
+    job_title: job.value,
+    organization: org.value,
+    region_id: blank(body.region) ? null : toSmallId(body.region),
+    contact_status_id: toSmallId(body.status),
+    owner_user_id: blank(body.owner) ? null : toId(body.owner),
+    newsletter: validation.isChecked(body.newsletter),
+    // What the box showed when the form was opened: only a change from THIS counts as the person's decision.
+    newsletterChanged: typeof body.newsletter_was === 'string' ? validation.isChecked(body.newsletter_was) !== validation.isChecked(body.newsletter) : true,
+  };
+  if (!mail.error) {
     // One contact per email address, so repeat submitters match this record.
     const clash = await knex('contact').whereRaw('lower(email) = ?', [values.email]).modify((q) => existing && q.whereNot({ id: existing.id })).first('id');
     if (clash) errors.email = 'Another contact already has this email address.';
   }
-  if (values.region_id && !options.regions.some((r) => r.id === values.region_id)) errors.region = 'Choose a country or state from the list.';
+  if (!blank(body.region) && !options.regions.some((r) => r.id === values.region_id)) errors.region = 'Choose a country or state from the list.';
   if (!options.statuses.some((s) => s.id === values.contact_status_id)) errors.status = 'Choose a status.';
-  if (values.owner_user_id && !options.owners.some((o) => o.id === values.owner_user_id)) errors.owner = 'Choose an active staff member who can edit the CRM.';
+  if (!blank(body.owner) && !options.owners.some((o) => o.id === values.owner_user_id)) errors.owner = 'Choose an active staff member who can edit the CRM.';
   return { values, errors };
 }
 
+// Finds or creates an organization by name (case-insensitive). Inside the
+// caller's transaction, so everything uses `trx`. Two people adding the same
+// new organization at the same moment: the second insert fails on the unique
+// name, that is caught inside a savepoint and the one that exists is used.
 async function organizationId(trx, name) {
   if (!name) return null;
-  const org = await trx('organization').whereRaw('lower(name) = ?', [name.toLowerCase()]).first('id');
-  return org ? org.id : (await trx('organization').insert({ name }).returning('id'))[0].id;
+  const find = () => trx('organization').whereRaw('lower(name) = ?', [name.toLowerCase()]).first('id');
+  const found = await find();
+  if (found) return found.id;
+  try {
+    return await trx.transaction(async (savepoint) => (await savepoint('organization').insert({ name }).returning('id'))[0].id);
+  } catch (err) {
+    if (!validation.uniqueViolation(err)) throw err;
+    return (await find()).id;
+  }
+}
+
+function newContactValues(query) {
+  return {
+    first_name: '',
+    last_name: '',
+    email: '',
+    phone: '',
+    job_title: '',
+    organization: typeof query.organization === 'string' ? validation.text(query.organization, { max: 200 }).value : '',
+    region_id: null,
+    contact_status_id: null,
+    owner_user_id: null,
+    newsletter: false,
+  };
 }
 
 router.get('/contacts/new', canEdit, async (req, res) => {
-  const options = await contactFormOptions();
+  const options = await contactFormOptions(req.user);
   const fresh = options.statuses.find((s) => s.code === 'new');
-  res.render('admin/crm/contact-form', {
+  show(res, 'admin/crm/contact-form', {
     title: 'Add contact',
     section: 'inquiries',
     contact: null,
-    values: { first_name: '', last_name: '', email: '', phone: '', job_title: '', organization: clean(req.query.organization, 200), region_id: null, contact_status_id: fresh.id, owner_user_id: null, newsletter: false },
+    values: { ...newContactValues(req.query), contact_status_id: fresh.id },
     errors: {},
     ...options,
   });
 });
 
 router.post('/contacts', canEdit, async (req, res) => {
-  const options = await contactFormOptions();
+  const options = await contactFormOptions(req.user);
   const { values, errors } = await readContactForm(req.body, options);
-  if (Object.keys(errors).length) {
-    return res.status(400).render('admin/crm/contact-form', { title: 'Add contact', section: 'inquiries', contact: null, values, errors, ...options });
+  const again = (status = 400) => show(res.status(status), 'admin/crm/contact-form', { title: errorTitle('Add contact', errors), section: 'inquiries', contact: null, values, errors, ...options });
+  if (Object.keys(errors).length) return again();
+
+  let repeat = null;
+  const attempt = await validation.onDuplicate(
+    () =>
+      knex.transaction(async (trx) => {
+        // The one-time token is claimed inside the same transaction as the
+        // work: a second copy of this form waits here until the first has
+        // committed, then is answered with the first one's result. A failed
+        // attempt rolls the claim back, so the corrected form can be sent.
+        const once = await submitOnce.claim(req.body._once, trx);
+        if (once.repeat) {
+          repeat = once.result || '/admin/contacts';
+          return null;
+        }
+        const [row] = await trx('contact')
+          .insert({
+            first_name: values.first_name,
+            last_name: values.last_name,
+            email: values.email,
+            phone: values.phone || null,
+            job_title: values.job_title || null,
+            organization_id: await organizationId(trx, values.organization),
+            region_id: values.region_id,
+            contact_status_id: values.contact_status_id,
+            newsletter_opt_in_at: values.newsletter ? trx.fn.now() : null,
+            created_by: req.user.id, // added by staff, not by a web form
+          })
+          .returning('*');
+        await trx('contact_status_history').insert({ contact_id: row.id, from_status_id: null, to_status_id: values.contact_status_id, changed_by: req.user.id });
+        await audit.log(req, { action: 'create', table: 'crm.contact', recordId: row.id, summary: `Added contact ${fullName(row.first_name, row.last_name)}`, trx });
+        await submitOnce.finish(req.body._once, `/admin/contacts/${row.id}`, trx);
+        return row;
+      }),
+    ['contact_email_lower_uq']
+  );
+  // Two people adding the same new address at the same moment: one wins, the
+  // other gets the usual message beside the field (never a 500).
+  if (attempt.duplicate) {
+    errors.email = 'Another contact already has this email address.';
+    return again();
   }
-  const contact = await knex.transaction(async (trx) => {
-    const [row] = await trx('contact')
-      .insert({
-        first_name: values.first_name,
-        last_name: values.last_name,
-        email: values.email,
-        phone: values.phone || null,
-        job_title: values.job_title || null,
-        organization_id: await organizationId(trx, values.organization),
-        region_id: values.region_id,
-        contact_status_id: values.contact_status_id,
-        newsletter_opt_in_at: values.newsletter ? trx.fn.now() : null,
-        created_by: req.user.id, // added by staff, not by a web form
-      })
-      .returning('*');
-    await trx('contact_status_history').insert({ contact_id: row.id, from_status_id: null, to_status_id: values.contact_status_id, changed_by: req.user.id });
-    await audit.log(req, { action: 'create', table: 'crm.contact', recordId: row.id, summary: `Added contact ${row.first_name} ${row.last_name}`, trx });
-    return row;
-  });
+  if (repeat) return res.redirect(repeat);
+  const contact = attempt.value;
   // Assigning here (outside the transaction) emails the owner.
   if (values.owner_user_id) await inquiries.assignOwner(contact.id, values.owner_user_id, req);
   req.flash('success', 'Contact added.');
@@ -476,69 +729,144 @@ router.post('/contacts', canEdit, async (req, res) => {
 router.get('/contacts/:id', async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
-  const [notes, allInquiries, history, emails, additional, statuses, owners] = await Promise.all([
-    contactNotes(contact.id),
-    knex('inquiry as i').join('inquiry_type as t', 't.id', 'i.inquiry_type_id').leftJoin('v_overdue_inquiry as ov', 'ov.inquiry_id', 'i.id').where('i.contact_id', contact.id).orderBy('i.submitted_at', 'desc').select('i.id', 'i.submitted_at', 'i.first_response_at', 'i.is_spam', 'i.message', 't.label as type_label', 'ov.business_days_waiting'),
+  const inquiryTotal = Number((await knex('inquiry').where({ contact_id: contact.id }).count('* as n').first()).n);
+  const inquiryPaging = pager(req.query, 'inquiries_page', inquiryTotal);
+  const [notes, allInquiries, history, emails, additional, statuses] = await Promise.all([
+    contactNotes(contact.id, req.query),
+    knex('inquiry as i')
+      .join('inquiry_type as t', 't.id', 'i.inquiry_type_id')
+      .leftJoin('v_overdue_inquiry as ov', 'ov.inquiry_id', 'i.id')
+      .where('i.contact_id', contact.id)
+      .orderBy([{ column: 'i.submitted_at', order: 'desc' }, { column: 'i.id', order: 'desc' }])
+      .limit(NOTES_PAGE)
+      .offset(inquiryPaging.offset)
+      .select('i.id', 'i.submitted_at', 'i.first_response_at', 'i.is_spam', 'i.message', 't.label as type_label', 'ov.business_days_waiting'),
     knex('contact_status_history as h')
       .leftJoin('contact_status as f', 'f.id', 'h.from_status_id')
       .join('contact_status as t', 't.id', 'h.to_status_id')
       .leftJoin('staff_user as u', 'u.id', 'h.changed_by')
       .where('h.contact_id', contact.id)
-      .orderBy('h.changed_at', 'desc')
+      .orderBy([{ column: 'h.changed_at', order: 'desc' }, { column: 'h.id', order: 'desc' }])
+      .limit(50)
       .select('h.changed_at', 'f.label as from_label', 't.label as to_label', 't.code as to_code', 'u.first_name', 'u.last_name'),
-    knex('email_message').where({ contact_id: contact.id }).orderBy('created_at', 'desc').limit(30).select('id', 'email_type', 'subject', 'status', 'created_at'),
+    knex('email_message').where({ contact_id: contact.id }).orderBy([{ column: 'created_at', order: 'desc' }, { column: 'id', order: 'desc' }]).limit(30).select('id', 'email_type', 'subject', 'status', 'created_at'),
     otherContactsAt(contact),
     knex('contact_status').orderBy('sort_order'),
-    inquiries.ownerCandidates(),
   ]);
-  return res.render('admin/crm/contact', { title: `${contact.first_name} ${contact.last_name}`.replace(/ -$/, ''), section: 'inquiries', contact, notes, allInquiries, history, emails, additional, statuses, owners });
+  return show(res, 'admin/crm/contact', { title: fullName(contact.first_name, contact.last_name) || 'Contact', section: 'inquiries', query: req.query, contact, notes: notes.rows, notesPaging: notes.paging, allInquiries, inquiryPaging, history, emails, additional, statuses });
 });
+
+// The values the edit form starts with (the saved record).
+function editValues(contact) {
+  return { ...contact, organization: contact.organization || '', phone: contact.phone || '', job_title: contact.job_title || '', newsletter: Boolean(contact.newsletter_opt_in_at) };
+}
 
 router.get('/contacts/:id/edit', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact || contact.erased_at) return next();
-  const options = await contactFormOptions();
-  return res.render('admin/crm/contact-form', {
-    title: `Edit ${contact.first_name} ${contact.last_name}`,
-    section: 'inquiries',
-    contact,
-    values: { ...contact, organization: contact.organization || '', phone: contact.phone || '', job_title: contact.job_title || '', newsletter: Boolean(contact.newsletter_opt_in_at) },
-    errors: {},
-    ...options,
-  });
+  const options = await contactFormOptions(req.user, contact);
+  return show(res, 'admin/crm/contact-form', { title: `Edit ${fullName(contact.first_name, contact.last_name)}`, section: 'inquiries', contact, values: editValues(contact), errors: {}, ...options });
 });
+
+// The fields shown beside each other when a save is stale (see stale.js).
+const COMPARE_FIELDS = [
+  { name: 'first_name', label: 'First name' },
+  { name: 'last_name', label: 'Last name' },
+  { name: 'email', label: 'Email' },
+  { name: 'phone', label: 'Phone' },
+  { name: 'organization', label: 'Organization' },
+  { name: 'job_title', label: 'Role' },
+  { name: 'region', label: 'Country / state' },
+  { name: 'status', label: 'Status' },
+  { name: 'owner', label: 'Owner' },
+  { name: 'newsletter', label: 'Donor newsletter' },
+];
 
 router.post('/contacts/:id', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact || contact.erased_at) return next();
-  const options = await contactFormOptions();
+  const options = await contactFormOptions(req.user, contact);
   const { values, errors } = await readContactForm(req.body, options, contact);
+  const title = `Edit ${fullName(contact.first_name, contact.last_name)}`;
   if (Object.keys(errors).length) {
-    return res.status(400).render('admin/crm/contact-form', { title: `Edit ${contact.first_name} ${contact.last_name}`, section: 'inquiries', contact, values, errors, ...options });
+    return show(res.status(400), 'admin/crm/contact-form', { title: errorTitle(title, errors), section: 'inquiries', contact, values, errors, ...options });
   }
-  await knex.transaction(async (trx) => {
-    const update = {
-      first_name: values.first_name,
-      last_name: values.last_name,
-      email: values.email,
-      phone: values.phone || null,
-      job_title: values.job_title || null,
-      organization_id: await organizationId(trx, values.organization),
-      region_id: values.region_id,
-      contact_status_id: values.contact_status_id,
+
+  // The newsletter opt-in is only ever changed by the person who changed that
+  // box. A form opened earlier shows an older answer; saving it must not undo
+  // what somebody else did since (an unsubscribe was turned back into a new opt-in).
+  const wasOptedIn = Boolean(contact.newsletter_opt_in_at);
+  const optIn = values.newsletterChanged ? values.newsletter : wasOptedIn;
+
+  // "Someone else changed this while you were editing": nothing is written.
+  // The form comes back with the person's own values, the other person's saved
+  // values beside them, and the new version, so saving again (after looking) works.
+  const staleAnswer = (current) => {
+    const ownerOf = (id) => {
+      const o = options.owners.find((x) => x.id === id);
+      return o ? fullName(o.first_name, o.last_name) : 'Unassigned';
     };
-    // Keep the original opt-in time unless the box changed.
-    if (values.newsletter && !contact.newsletter_opt_in_at) update.newsletter_opt_in_at = trx.fn.now();
-    if (!values.newsletter) update.newsletter_opt_in_at = null;
-    const changes = audit.diff(contact, update, ['first_name', 'last_name', 'email', 'phone', 'job_title', 'organization_id', 'region_id', 'contact_status_id']);
-    if (Boolean(contact.newsletter_opt_in_at) !== values.newsletter) changes.newsletter_opt_in = [Boolean(contact.newsletter_opt_in_at), values.newsletter];
-    await trx('contact').where({ id: contact.id }).update(update);
-    if (update.contact_status_id !== contact.contact_status_id) {
-      await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: contact.contact_status_id, to_status_id: update.contact_status_id, changed_by: req.user.id });
-    }
-    await audit.log(req, { action: 'update', table: 'crm.contact', recordId: contact.id, summary: `Edited contact ${values.first_name} ${values.last_name}`, changes, trx });
-  });
-  if ((values.owner_user_id || null) !== (contact.owner_user_id || null)) await inquiries.assignOwner(contact.id, values.owner_user_id, req);
+    const regionOf = (id) => regionLabel(options.regions.find((r) => r.id === id));
+    const theirs = { first_name: current.first_name, last_name: current.last_name, email: current.email, phone: current.phone || '', organization: current.organization || '', job_title: current.job_title || '', region: regionLabel(current), status: current.status_label, owner: current.owner_first ? fullName(current.owner_first, current.owner_last) : 'Unassigned', newsletter: current.newsletter_opt_in_at ? 'Yes' : 'No' };
+    const yours = { first_name: values.first_name, last_name: values.last_name, email: values.email, phone: values.phone, organization: values.organization, job_title: values.job_title, region: regionOf(values.region_id), status: (options.statuses.find((s) => s.id === values.contact_status_id) || {}).label, owner: ownerOf(values.owner_user_id), newsletter: optIn ? 'Yes' : 'No' };
+    // The box the person did not touch follows the saved record, so saving again cannot change it.
+    return show(res.status(409), 'admin/crm/contact-form', {
+      title,
+      section: 'inquiries',
+      contact: current,
+      values: { ...values, newsletter: optIn },
+      errors: {},
+      stale: stale.compare(theirs, yours, COMPARE_FIELDS),
+      when: current.updated_at,
+      ...options,
+    });
+  };
+  if (stale.isStale(contact, req.body._version)) return staleAnswer(contact);
+
+  // Nothing changed? Say so, write nothing.
+  const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const orgUnchanged = sameName(values.organization, contact.organization);
+  const ownerUnchanged = (values.owner_user_id || null) === (contact.owner_user_id || null);
+  const plain = { first_name: values.first_name, last_name: values.last_name, email: values.email, phone: values.phone || null, job_title: values.job_title || null, region_id: values.region_id, contact_status_id: values.contact_status_id };
+  const quickChanges = audit.diff(contact, plain, Object.keys(plain));
+  if (!Object.keys(quickChanges).length && orgUnchanged && ownerUnchanged && optIn === wasOptedIn) {
+    req.flash('success', 'No changes.');
+    return res.redirect(`/admin/contacts/${contact.id}`);
+  }
+
+  const STALE = Symbol('stale');
+  let latest = null;
+  const saved = await validation
+    .onDuplicate(
+      () =>
+        knex.transaction(async (trx) => {
+          // The row is locked and its version checked again, so two saves at the same
+          // moment cannot both pass the check above and then overwrite each other.
+          const locked = await trx('contact').where({ id: contact.id }).forUpdate().first();
+          if (stale.isStale(locked, req.body._version)) return STALE;
+          const update = { ...plain, organization_id: orgUnchanged ? contact.organization_id : await organizationId(trx, values.organization) };
+          if (optIn && !wasOptedIn) update.newsletter_opt_in_at = trx.fn.now();
+          else if (!optIn && wasOptedIn) update.newsletter_opt_in_at = null;
+          const changes = audit.diff(contact, update, ['first_name', 'last_name', 'email', 'phone', 'job_title', 'organization_id', 'region_id', 'contact_status_id']);
+          if (optIn !== wasOptedIn) changes.newsletter_opt_in = [wasOptedIn, optIn];
+          await trx('contact').where({ id: contact.id }).update(update);
+          if (update.contact_status_id !== contact.contact_status_id) {
+            await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: contact.contact_status_id, to_status_id: update.contact_status_id, changed_by: req.user.id });
+          }
+          await audit.log(req, { action: 'update', table: 'crm.contact', recordId: contact.id, summary: `Edited contact ${fullName(values.first_name, values.last_name)}`, changes, trx });
+          return true;
+        }),
+      ['contact_email_lower_uq']
+    );
+  if (saved.duplicate) {
+    errors.email = 'Another contact already has this email address.';
+    return show(res.status(400), 'admin/crm/contact-form', { title: errorTitle(title, errors), section: 'inquiries', contact, values, errors, ...options });
+  }
+  if (saved.value === STALE) {
+    latest = await loadContact(contact.id);
+    return staleAnswer(latest);
+  }
+  if (!ownerUnchanged) await inquiries.assignOwner(contact.id, values.owner_user_id, req);
   req.flash('success', 'Changes saved.');
   return res.redirect(`/admin/contacts/${contact.id}`);
 });
@@ -547,31 +875,38 @@ router.post('/contacts/:id', canEdit, async (req, res, next) => {
 // Each of these three has a small form page of its own (v0.3). The contact
 // and inquiry pages open it in a pop-up; without JavaScript the button is a
 // plain link to it. A mistake re-shows the same form with status 400, which
-// is what lets the pop-up show the message inside itself.
+// is what lets the pop-up show the message inside itself. Each carries a
+// one-time token, so a double click or a repeat does the work once.
 router.get('/contacts/:id/status', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
   const statuses = await knex('contact_status').orderBy('sort_order');
-  return res.render('admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: nextStatusCode(statuses, contact.status_code), back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), error: null });
+  return show(res, 'admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: nextStatusCode(statuses, contact.status_code), back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), error: null });
 });
 
 router.post('/contacts/:id/status', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
-  const target = await knex('contact_status').where({ code: clean(req.body.status, 30) }).first();
+  const code = validation.text(req.body.status, { max: 30 });
+  const target = code.error ? null : await knex('contact_status').where({ code: code.value }).first();
   if (!target) {
     const statuses = await knex('contact_status').orderBy('sort_order');
-    return res.status(400).render('admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: contact.status_code, back, error: 'Choose a status from the list.' });
+    return show(res.status(400), 'admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: contact.status_code, back, error: 'Choose a status from the list.' });
   }
-  if (target.id !== contact.contact_status_id) {
-    await knex.transaction(async (trx) => {
-      await trx('contact').where({ id: contact.id }).update({ contact_status_id: target.id });
-      // Every status change is kept, which powers the timeline.
-      await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: contact.contact_status_id, to_status_id: target.id, changed_by: req.user.id });
-      await audit.log(req, { action: 'update', table: 'crm.contact', recordId: contact.id, summary: `Moved ${contact.first_name} ${contact.last_name} from ${contact.status_label} to ${target.label}`, changes: { status: [contact.status_label, target.label] }, trx });
-    });
+  if (target.id === contact.contact_status_id) {
+    req.flash('success', 'No changes. The status is already ' + target.label + '.');
+    return res.redirect(back);
   }
+  const once = await submitOnce.claim(req.body._once);
+  if (once.repeat) return res.redirect(once.result || back);
+  await withRelease(req.body._once, () => knex.transaction(async (trx) => {
+    await trx('contact').where({ id: contact.id }).update({ contact_status_id: target.id });
+    // Every status change is kept, which powers the timeline.
+    await trx('contact_status_history').insert({ contact_id: contact.id, from_status_id: contact.contact_status_id, to_status_id: target.id, changed_by: req.user.id });
+    await audit.log(req, { action: 'update', table: 'crm.contact', recordId: contact.id, summary: `Moved ${fullName(contact.first_name, contact.last_name)} from ${contact.status_label} to ${target.label}`, changes: { status: [contact.status_label, target.label] }, trx });
+    await submitOnce.finish(req.body._once, back, trx);
+  }));
   req.flash('success', `Status is now ${target.label}.`);
   return res.redirect(back);
 });
@@ -583,61 +918,83 @@ router.get('/contacts/:id/owner', canEdit, async (req, res, next) => {
   // can be compared with the owner the AI suggested for it.
   const inquiryId = toId(req.query.inquiry);
   const inquiry = inquiryId ? await knex('inquiry').where({ id: inquiryId, contact_id: contact.id }).first('id') : null;
-  return res.render('admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners: await inquiries.ownerCandidates(), selected: contact.owner_user_id, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), inquiryId: inquiry ? inquiry.id : null, error: null });
+  return show(res, 'admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners: await crm.ownerChoices(req.user, contact.owner_user_id), selected: contact.owner_user_id, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), inquiryId: inquiry ? inquiry.id : null, error: null });
 });
 
 router.post('/contacts/:id/owner', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
-  const ownerId = toId(req.body.owner);
+  const typed = typeof req.body.owner === 'string' ? req.body.owner.trim() : req.body.owner ? 'x' : '';
+  const ownerId = toId(typed);
   // Owners must be active staff who can edit the CRM. Anything typed that is
   // not empty and not a listed person is refused (not silently "Unassigned").
-  const owners = await inquiries.ownerCandidates();
-  const typed = clean(req.body.owner, 20);
+  // The contact's CURRENT owner is listed even when deactivated, so saving
+  // with that person still chosen keeps them.
+  const owners = await crm.ownerChoices(req.user, contact.owner_user_id);
   if (typed && !owners.some((o) => o.id === ownerId)) {
-    return res.status(400).render('admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners, selected: contact.owner_user_id, back, inquiryId: toId(req.body.inquiry_id), error: 'Choose an active staff member who can edit the CRM.' });
+    return show(res.status(400), 'admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners, selected: contact.owner_user_id, back, inquiryId: toId(req.body.inquiry_id), error: 'Choose an active staff member who can edit the CRM.' });
   }
-  if ((ownerId || null) === (contact.owner_user_id || null)) return res.redirect(back);
+  if ((ownerId || null) === (contact.owner_user_id || null)) {
+    req.flash('success', 'No changes. The owner is the same.');
+    return res.redirect(back);
+  }
 
+  const once = await submitOnce.claim(req.body._once);
+  if (once.repeat) return res.redirect(once.result || back);
   const inquiryId = toId(req.body.inquiry_id);
   const inquiry = inquiryId ? await knex('inquiry').where({ id: inquiryId, contact_id: contact.id }).first('id') : null;
-  // assignOwner updates the contact, writes the audit log and emails the new owner.
-  await inquiries.assignOwner(contact.id, ownerId, req, { inquiryId: inquiry ? inquiry.id : null });
-  // Moving away from the owner the AI suggested counts as an override.
-  if (inquiry) await inquiries.recordTriageOverride(inquiry.id, { owner_user_id: ownerId }, req.user.id);
+  await withRelease(req.body._once, async () => {
+    // assignOwner updates the contact, writes the audit log and emails the new owner.
+    await inquiries.assignOwner(contact.id, ownerId, req, { inquiryId: inquiry ? inquiry.id : null });
+    // Moving away from the owner the AI suggested counts as an override.
+    if (inquiry) await inquiries.recordTriageOverride(inquiry.id, { owner_user_id: ownerId }, req.user.id);
+    await submitOnce.finish(req.body._once, back);
+  });
   const owner = owners.find((o) => o.id === ownerId);
-  req.flash('success', owner ? `Assigned to ${owner.first_name} ${owner.last_name}. They were emailed.` : 'Owner removed. This contact is now unassigned.');
+  req.flash('success', owner ? `Assigned to ${fullName(owner.first_name, owner.last_name)}. They were emailed.` : 'Owner removed. This contact is now unassigned.');
   return res.redirect(back);
 });
 
 router.get('/contacts/:id/notes/new', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
-  return res.render('admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), body: '', error: null });
+  return show(res, 'admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), body: '', error: null });
 });
 
 router.post('/contacts/:id/notes', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
-  const body = clean(req.body.body, 5000);
-  if (!body) {
-    return res.status(400).render('admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back, body: '', error: 'Write the note before saving it.' });
+  const note = validation.text(req.body.body, { max: 5000, required: true, multiline: true, label: 'the note' });
+  if (note.error) {
+    return show(res.status(400), 'admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back, body: note.value, error: note.error === 'Enter the note.' ? 'Write the note before saving it.' : note.error });
   }
-  const [note] = await knex('contact_note').insert({ contact_id: contact.id, author_user_id: req.user.id, body }).returning('id');
-  await audit.log(req, { action: 'create', table: 'crm.contact_note', recordId: note.id, summary: `Added a note on ${contact.first_name} ${contact.last_name}` });
+  const once = await submitOnce.claim(req.body._once);
+  if (once.repeat) return res.redirect(`${once.result || back}#notes`);
+  await withRelease(req.body._once, async () => {
+    const [added] = await knex('contact_note').insert({ contact_id: contact.id, author_user_id: req.user.id, body: note.value }).returning('id');
+    await audit.log(req, { action: 'create', table: 'crm.contact_note', recordId: added.id, summary: `Added a note on ${fullName(contact.first_name, contact.last_name)}` });
+    await submitOnce.finish(req.body._once, back);
+  });
   req.flash('success', 'Note added.');
   return res.redirect(`${back}#notes`);
 });
 
 // Notes are one of the few things that can really be deleted: by the note's
-// author or an admin. The deleted text is kept in the audit log.
+// author or an admin. The deleted text is kept in the audit log. A System
+// note (no author: "Auto-reply sent", "Owner was notified") is part of the
+// record of what the app did and cannot be deleted by anyone (v0.4, CRM-11).
 router.post('/contacts/:id/notes/:noteId/delete', canEdit, async (req, res, next) => {
   const contactId = toId(req.params.id);
-  const note = contactId && (await knex('contact_note').where({ id: toId(req.params.noteId) || 0, contact_id: contactId }).first());
+  const noteId = toId(req.params.noteId);
+  const note = contactId && noteId && (await knex('contact_note').where({ id: noteId, contact_id: contactId }).first());
   if (!note) return next();
   const back = backTo(req, `/admin/contacts/${contactId}`);
+  if (note.author_user_id === null) {
+    req.flash('error', 'System notes record what the app did and cannot be deleted.');
+    return res.redirect(`${back}#notes`);
+  }
   if (note.author_user_id !== req.user.id && !req.user.isAdmin) {
     req.flash('error', 'Only the person who wrote a note, or an admin, can delete it.');
     return res.redirect(`${back}#notes`);
@@ -654,7 +1011,7 @@ router.post('/contacts/:id/archive', canEdit, async (req, res, next) => {
   if (!contact) return next();
   if (!contact.archived_at) {
     await knex('contact').where({ id: contact.id }).update({ archived_at: knex.fn.now(), archived_by: req.user.id });
-    await audit.log(req, { action: 'archive', table: 'crm.contact', recordId: contact.id, summary: `Archived contact ${contact.first_name} ${contact.last_name}` });
+    await audit.log(req, { action: 'archive', table: 'crm.contact', recordId: contact.id, summary: `Archived contact ${fullName(contact.first_name, contact.last_name)}` });
   }
   req.flash('success', 'Contact archived. It is hidden from lists and exports but keeps its history. An admin can restore it.');
   return res.redirect(`/admin/contacts/${contact.id}`);
@@ -665,7 +1022,7 @@ router.post('/contacts/:id/restore', requireAdmin, async (req, res, next) => {
   if (!contact) return next();
   if (contact.archived_at) {
     await knex('contact').where({ id: contact.id }).update({ archived_at: null, archived_by: null });
-    await audit.log(req, { action: 'restore', table: 'crm.contact', recordId: contact.id, summary: `Restored contact ${contact.first_name} ${contact.last_name}` });
+    await audit.log(req, { action: 'restore', table: 'crm.contact', recordId: contact.id, summary: `Restored contact ${fullName(contact.first_name, contact.last_name)}` });
   }
   req.flash('success', 'Contact restored.');
   return res.redirect(`/admin/contacts/${contact.id}`);
@@ -673,6 +1030,7 @@ router.post('/contacts/:id/restore', requireAdmin, async (req, res, next) => {
 
 // Privacy erase: personal details are replaced with "Erased" and the rows are
 // kept, so counts and reports stay correct. This cannot be undone.
+// (v0.4 SEC-05 rewrites this route; it is not part of the CRM area's changes.)
 router.post('/contacts/:id/erase', requireAdmin, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();

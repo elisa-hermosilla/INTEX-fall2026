@@ -4,7 +4,7 @@
   Locals: contact, back, body (text typed so far), error.
 %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
-<% const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, ''); %>
+<% const name = fullName(contact.first_name, contact.last_name); %>
 <a class="back-link" href="<%= back %>#notes"><%- icon('arrow-left', { size: 16 }) %> Back</a>
 <div class="page-head">
   <div>
@@ -15,6 +15,7 @@
 <div data-modal-form>
   <form class="card narrow-form" method="post" action="/admin/contacts/<%= contact.id %>/notes" novalidate data-once>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <%- onceField() %>
     <input type="hidden" name="back" value="<%= back %>">
     <div class="field <%= error ? 'has-error' : '' %>">
       <label for="note-body">Note on <%= name %></label>

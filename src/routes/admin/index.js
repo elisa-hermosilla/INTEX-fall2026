@@ -3,9 +3,9 @@
 // the specific permission they need.
 
 const express = require('express');
-const knex = require('../../db/knex');
 const { requireAdminSite } = require('../../middleware/auth');
 const entries = require('../../services/entries');
+const crm = require('../../db/queries/crm');
 
 const router = express.Router();
 
@@ -15,11 +15,35 @@ const router = express.Router();
 // redirect by itself and use up the one-time success message before the
 // person ever sees the page. Set before the sign-in check, so an expired
 // session also comes back as a redirect the pop-up can follow.
-router.use((req, res, next) => {
-  if (req.method === 'POST' && req.get('x-modal') === '1') {
-    res.redirect = (...args) => res.json({ redirect: args.length === 2 ? args[1] : args[0] });
+//
+// v0.4 (CRM-05): when the session has expired, requireAdminSite redirects a
+// POST to /sign-in?next=<the POST address>. After signing in the person would
+// land on an address that only accepts POST ("Page not found"). For every
+// non-GET request the "next" address is therefore replaced by the page the
+// form was sent from (the Referer, if it is a page of this admin site), or
+// the dashboard. The pop-up script also keeps what the person typed
+// (see admin-modal.js) and puts it back after sign-in.
+function pageBefore(req) {
+  try {
+    const from = new URL(req.get('referer') || '');
+    const ok = from.host === req.get('host') && /^\/admin(\/|$)/.test(from.pathname) && !from.pathname.includes('//');
+    return ok ? from.pathname + from.search : '/admin';
+  } catch (err) {
+    return '/admin';
   }
-  next();
+}
+
+router.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  const redirect = res.redirect.bind(res);
+  res.redirect = (...args) => {
+    const status = args.length === 2 ? args[0] : 302;
+    let target = args.length === 2 ? args[1] : args[0];
+    if (typeof target === 'string' && target.startsWith('/sign-in?next=')) target = `/sign-in?next=${encodeURIComponent(pageBefore(req))}`;
+    if (req.method === 'POST' && req.get('x-modal') === '1') return res.json({ redirect: target });
+    return redirect(status, target);
+  };
+  return next();
 });
 
 router.use(requireAdminSite);
@@ -33,13 +57,15 @@ router.use((req, res, next) => {
 // Counts for the sidebar badges, on every admin page.
 router.use(async (req, res, next) => {
   const [inquiries, waitingEntries] = await Promise.all([
-    // Inquiries nobody has answered yet.
-    knex('inquiry').where({ is_spam: false }).whereNull('first_response_at').count('* as n').first(),
+    // Open inquiries assigned to this person: the same definition as the
+    // "Assigned to Me" tab the sidebar item opens, so the badge equals its rows
+    // (v0.4, CRM-01; archived and erased contacts are never counted).
+    crm.sidebarBadge(req.user),
     // Entries waiting for a reviewer: the same function the Pending tab of
     // Field Entries uses, so the badge and the tab always show one number.
     entries.countWaitingForReview(),
   ]);
-  res.locals.navCounts = { inquiries: Number(inquiries.n), entries: waitingEntries };
+  res.locals.navCounts = { inquiries, entries: waitingEntries };
   next();
 });
 

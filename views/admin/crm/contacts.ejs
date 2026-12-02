@@ -1,6 +1,6 @@
 <%# Every contact (one per email address), whether they came from a form or were added by staff. %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
-<% const nm = (r) => `${r.first_name} ${r.last_name}`.replace(/ -$/, ''); %>
+<% const nm = (r) => fullName(r.first_name, r.last_name); %>
 <a class="back-link" href="/admin/inquiries"><%- icon('arrow-left', { size: 16 }) %> Back to inquiries</a>
 <div class="page-head">
   <div>
@@ -9,7 +9,8 @@
   </div>
   <div class="button-row">
     <% if (user.can.can_export) { %>
-      <a class="button button-outline" href="/admin/inquiries/export.csv<%= qs(Object.assign({}, params, { tab: '', show: tab === 'archived' ? 'archived' : '' })) %>"><%- icon('upload') %> Export CSV</a>
+      <%# Pop-up with two choices (this view, or every contact), each with its row count; a plain page without JavaScript. %>
+      <a class="button button-outline" href="/admin/inquiries/export<%= qs({ from: 'contacts', tab: tab, q: filters.q, status: filters.status, owner: filters.owner }) %>" data-modal><%- icon('upload') %> Export CSV</a>
     <% } %>
     <% if (user.can.can_edit_crm) { %>
       <a class="button" href="/admin/contacts/new" data-modal data-modal-size="wide"><%- icon('plus') %> Add contact</a>
@@ -33,6 +34,7 @@
   filtersOpen: filtersOpen,
 }) %>
 
+<% if (filters.qTooLong) { %><div class="alert alert-error" role="alert">The search text is too long (200 characters at most), so it was not used.</div><% } %>
 <div class="table-wrap" role="region" aria-label="Contacts" tabindex="0">
   <table>
     <thead>

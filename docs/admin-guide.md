@@ -89,7 +89,9 @@ The first page after sign-in shows four numbers:
 - field entries waiting for review
 - people served this quarter
 
-Beside them it lists the inquiries assigned to you, with overdue ones first, any unassigned inquiries, and a chart of people served by quarter.
+Each inquiry number is the number of rows in the list its card opens. "Open" means a real inquiry (not spam) from a contact whose status is New, Contacted or In conversation. "Overdue" means no staff reply after 5 business days. Archived and erased contacts are never counted. Closing, archiving or erasing a contact changes every number at once, because they all come from the same rule.
+
+Beside the cards it lists the first 10 open inquiries assigned to you and the first 10 unassigned ones, in the same order as the inbox (overdue first, the longest-waiting at the top), and a chart of people served by quarter. When a list is longer than the 10 shown, it says "Showing 10 of 17" and links to the full list.
 
 ### The sidebar
 
@@ -131,7 +133,9 @@ Everyone who sends a form on the public site becomes a **contact**. Each form th
 - **Unassigned**: open inquiries with no owner.
 - **All**: every inquiry.
 
-Use **Filters** for type, status and pillar, and for showing overdue, spam or archived items. An **Overdue** badge marks an inquiry with no staff reply after 5 business days (Monday to Friday).
+Use **Filters** for type, status and pillar, and for showing only open items, only overdue items, spam or archived items. An **Overdue** badge marks an inquiry with no staff reply after 5 business days (Monday to Friday). The number on each tab follows the search and filters you set, and so does the tab when you select it. The number beside **Inquiries** in the sidebar is the number of open inquiries assigned to you, which is the list that item opens.
+
+Search ignores capital letters, accents and the style of an apostrophe, and matches words in any order: "iro grace" finds Grace Iro, and "faasavalu" finds Fa’asavalu.
 
 The type **Ask a question** is the short message form on the public Contact and Get Involved pages.
 
@@ -158,10 +162,17 @@ The **Owner** box on the inquiry and contact pages shows the current owner. Sele
 
 ### Notes and replies
 
-- Select **Add note** to record a call or a decision. You can delete your own notes. Admins can delete any note.
-- Select **Reply** on the inquiry page to write to the person. A pop-up opens with a box for your message. **Draft with AI** in the same pop-up writes a first draft for you to edit. Nothing is sent until you select **Send reply** and confirm.
+- Select **Add note** to record a call or a decision. You can delete your own notes. Admins can delete any note written by a person. System notes (for example "Auto-reply sent to submitter") record what the app did and cannot be deleted.
+- Notes and inquiries on a contact are shown 25 at a time, with **Newer** and **Older** links.
+- Select **Reply** on the inquiry page to write to the person. A pop-up opens with a box for your message. Nothing is sent until you select **Send reply** and confirm. The question is not asked when the box is empty; the pop-up simply says to write the reply first. If you press a button twice, or twice at the same moment, the reply is sent once.
+- **Draft with AI** in the same pop-up writes a first draft for you to edit. If you have already typed something, it asks before replacing your text. Without JavaScript the page keeps your text and offers a **Replace my text with an AI draft** button.
+- If you choose **This is not spam** on a flagged inquiry, the follow-up that was skipped runs: the sender gets the automatic reply, an owner is assigned, and the owner is emailed. Doing it twice does not send anything twice.
+- If your session ends while a pop-up is open, you are taken to sign in. What you typed is kept in your browser for an hour, and after signing in you return to the same page with the pop-up open and your text in it.
 - When you send a reply, the system records the time. That is what clears the Overdue badge.
-- **Edit record** on either page opens the contact's details in a pop-up. **Add contact** on the contacts list does the same for a new person.
+- **Edit record** on either page opens the contact's details in a pop-up. **Add contact** on the contacts list does the same for a new person. A person with one name can be saved with the last name left empty.
+- If someone else saved the contact while you were editing, your save is not written. The pop-up shows what they saved beside what you typed, and you decide. The newsletter box is never changed by a form you opened earlier unless you changed that box yourself.
+- If a contact's owner has been deactivated, or their country or state has been turned off, the form shows it as "Name (deactivated)" and keeps it until you choose someone else. Deactivated people and places are not offered for other contacts.
+- Saving a form with no changes says "No changes".
 
 ### AI suggestions
 
@@ -170,6 +181,7 @@ For each new inquiry the AI suggests a type, a pillar, a likely value, whether i
 - **A person always decides.** You can accept or change every suggestion. Changes are recorded so SR&C can measure how accurate the AI is.
 - **Nothing is sent automatically.** A draft reply goes out only when you edit it and select Send.
 - If the AI is not available, the inquiry shows **Not triaged** with a **Retry** button. Everything else still works.
+- Once someone has accepted or changed the suggestion, **Accept** and **Retry** are refused, so a decision is never overwritten. Use **Change** to edit it.
 
 ### Archiving and erasing
 
@@ -178,7 +190,16 @@ For each new inquiry the AI suggests a type, a pillar, a likely value, whether i
 
 ### Export to CSV
 
-Admins can export contacts with **Export CSV** on the Inquiries page. The file holds every contact that matches the search and filters, whichever tab is open. Every export is recorded in the audit log.
+Admins can export contacts with **Export CSV** on the Inquiries page and on the contacts list. It opens a pop-up with two choices, each showing how many contacts it holds:
+
+- **Export this view (N contacts)**: exactly what is on the screen you came from, with its tab, search and filters. From the inbox that is the contacts who have an inquiry in the list.
+- **Export all contacts (N contacts)**: every contact, ignoring the tab, search and filters, including contacts staff added who never sent an inquiry. Archived and erased contacts are left out.
+
+Without JavaScript, the same choices are two ordinary links on a page. Both files have the same columns and are named `sr-c-contacts-YYYY-MM-DD.csv`. Dates in the file are the days shown on screen (in the display time zone), not UTC days. Phone numbers such as +677 12345 are written as typed; any other cell that starts with =, +, - or @ gets a leading apostrophe so a spreadsheet cannot run it as a formula. Every export is recorded in the audit log with the choice that was used.
+
+### Error pages
+
+An error page inside the admin site (not found, not allowed, "This form has expired", a request that was too large) keeps the sidebar and the Sign out button, and has a link back to the dashboard. A field worker who opens the admin site is told so and given a link to the app. An account with no role is told: "Your account has no role yet. Ask an SR&C admin."
 
 ## 5. Field Entries
 
@@ -377,5 +398,5 @@ Each task is at most three clicks from the dashboard.
 ### Export the CRM to CSV (admins)
 
 1. Select **Inquiries** in the sidebar.
-2. Set any filters you want.
-3. Select **Export CSV**. The file downloads.
+2. Select **Export CSV**. A pop-up offers two choices, each with its number of contacts.
+3. Select **Export all contacts**, or **Export this view** to keep the tab, search and filters you set first. The file downloads.

@@ -63,13 +63,19 @@ async function main() {
     const pending = await knex('review_status').where({ code: 'pending' }).first('id');
     await knex('field_entry').where({ id: entryId }).update({ review_status_id: pending.id, reviewed_by: null, reviewed_at: null, review_note: null });
 
-    // --- 3. Export the CRM to CSV: Inquiries > Export CSV (2 clicks).
+    // --- 3. Export the CRM to CSV: Inquiries > Export CSV > a choice (3 clicks).
+    // v0.4 (CRM-10): Export CSV opens a pop-up with two choices ("Export this view"
+    // and "Export all contacts"), so the file takes one click more than before.
+    // The people who export are the client's admins, who nearly always want the
+    // whole list, so the choice is the last of the three clicks.
     await page.goto(`${base}/admin`);
-    await click('.sidebar a:has-text("Inquiries")');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a:has-text("Export CSV")')]);
+    await click('.sidebar a:has-text("Inquiries")'); // click 1
+    await page.click('a:has-text("Export CSV")'); // click 2: opens the pop-up (no page load)
+    await page.waitForSelector('#admin-modal[open] a:has-text("Export all contacts")');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#admin-modal a:has-text("Export all contacts")')]); // click 3
     const csv = fs.readFileSync(await download.path(), 'utf8');
     const lines = csv.trim().split(/\r?\n/);
-    check('Export the CRM to CSV in 2 clicks from the dashboard', lines.length > 10 && /email/i.test(lines[0]), `${lines.length - 1} contacts exported`);
+    check('Export the CRM to CSV in 3 clicks from the dashboard', lines.length > 10 && /email/i.test(lines[0]), `${lines.length - 1} contacts exported`);
     const logged = await knex('audit_log').where({ action: 'export_csv' }).orderBy('id', 'desc').first('summary');
     check('The export is recorded in the audit log', Boolean(logged));
   } finally {

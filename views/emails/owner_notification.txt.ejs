@@ -1,8 +1,13 @@
 Hello <%= ownerFirstName %>,
 
-<%= contactName %> has sent SR&C an inquiry and you are the owner.
+<% if (locals.addedBy) { %><%= contactName %> was added by <%= addedBy %> and you are the owner.
+
+Open it here:
+<%= link %>
+<% } else { %><%= contactName %> has sent SR&C an inquiry and you are the owner.
 
 Open it here:
 <%= link %>
 
 Please reply within 5 business days.
+<% } %>
