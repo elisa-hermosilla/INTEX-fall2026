@@ -27,7 +27,8 @@
 <% if (lhTabs.length) { %>
   <nav class="tabs" aria-label="Views">
     <% lhTabs.forEach(function (t) { %>
-      <a href="<%= action %><%= qs(Object.assign({}, lhKeep, { tab: t.key })) %>" <% if (t.key === locals.tab) { %>aria-current="page"<% } %>><%= t.label %><% if (t.count !== undefined && t.count !== null) { %> <span class="tab-count"><%= t.count %></span><% } %></a>
+      <%# A tab keeps the current search and filters (v0.4, CRM-06): the badges already count with them, so the rows must too. The page number is dropped. %>
+      <a href="<%= action %><%= qs(Object.assign({}, lhKeep, lhCurrent, { tab: t.key })) %>" <% if (t.key === locals.tab) { %>aria-current="page"<% } %>><%= t.label %><% if (t.count !== undefined && t.count !== null) { %> <span class="tab-count"><%= t.count %></span><% } %></a>
     <% }) %>
   </nav>
 <% } %>

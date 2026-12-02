@@ -1,6 +1,13 @@
-<%# Add or edit a contact. Locals: contact (null when adding), values, errors, statuses, owners, regions. %>
+<%#
+  Add or edit a contact. Locals: contact (null when adding), values, errors,
+  statuses, owners, regions, stale (the saved values beside the person's own
+  when someone else saved first), when.
+  v0.4: the edit form carries the record's version (a save over somebody else's
+  newer save is not written); the add form carries a one-time token (a double
+  click adds one contact); an owner or region that is no longer a valid choice
+  but is already on the record stays selected as "[name] (deactivated)".
+%>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
-<% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
 <a class="back-link" href="<%= contact ? '/admin/contacts/' + contact.id : '/admin/contacts' %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
 <div class="page-head">
   <div>
@@ -10,74 +17,80 @@
 </div>
 
 <%# data-modal-form marks the part that is shown in the pop-up when this page is opened from a data-modal link (public/js/admin-modal.js). %>
-<div data-modal-form>
-<% if (Object.keys(errors).length) { %>
-  <div class="error-summary" role="alert">
-    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
-    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
-  </div>
-<% } %>
+<div data-modal-form data-modal-title="<%= contact ? 'Edit Contact' : 'Add Contact' %>">
+<%- include('../partials/stale-warning', { stale: locals.stale, when: locals.when }) %>
+<%- include('../../partials/form-errors', { errors: errors }) %>
 
 <form class="card narrow-form" method="post" action="<%= contact ? `/admin/contacts/${contact.id}` : '/admin/contacts' %>" novalidate data-once>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% if (contact) { %>
+    <%- versionField(contact) %>
+    <%# What the newsletter box showed when the form opened. Only a change from this counts as the person's decision, so an old form never undoes someone else's change. %>
+    <input type="hidden" name="newsletter_was" value="<%= values.newsletter ? 'yes' : 'no' %>">
+  <% } else { %>
+    <%- onceField() %>
+  <% } %>
   <div class="form-grid">
     <div class="field <%= errors.first_name ? 'has-error' : '' %>">
       <label for="first_name">First name</label>
-      <input id="first_name" name="first_name" type="text" value="<%= values.first_name %>" maxlength="100" required>
-      <%- err('first_name') %>
+      <input id="first_name" name="first_name" type="text" value="<%= values.first_name %>" required <%- fieldAria(errors, 'first_name') %>>
+      <%- fieldError(errors, 'first_name') %>
     </div>
     <div class="field <%= errors.last_name ? 'has-error' : '' %>">
-      <label for="last_name">Last name</label>
-      <input id="last_name" name="last_name" type="text" value="<%= values.last_name %>" maxlength="100" required>
-      <%- err('last_name') %>
+      <label for="last_name">Last name <span class="opt">(optional)</span></label>
+      <input id="last_name" name="last_name" type="text" value="<%= values.last_name %>" <%- fieldAria(errors, 'last_name') %>>
+      <%- fieldError(errors, 'last_name') %>
     </div>
     <div class="field <%= errors.email ? 'has-error' : '' %>">
       <label for="email">Email</label>
-      <input id="email" name="email" type="email" value="<%= values.email %>" maxlength="254" required aria-describedby="email-hint">
+      <input id="email" name="email" type="email" value="<%= values.email %>" required <%- fieldAria(errors, 'email', { hint: true }) %>>
       <span class="hint" id="email-hint">Form submissions from this address attach to this contact.</span>
-      <%- err('email') %>
+      <%- fieldError(errors, 'email') %>
     </div>
-    <div class="field">
+    <div class="field <%= errors.phone ? 'has-error' : '' %>">
       <label for="phone">Phone <span class="opt">(optional)</span></label>
-      <input id="phone" name="phone" type="tel" value="<%= values.phone %>" maxlength="30">
+      <input id="phone" name="phone" type="tel" value="<%= values.phone %>" <%- fieldAria(errors, 'phone') %>>
+      <%- fieldError(errors, 'phone') %>
     </div>
-    <div class="field">
+    <div class="field <%= errors.organization ? 'has-error' : '' %>">
       <label for="organization">Organization <span class="opt">(optional)</span></label>
-      <input id="organization" name="organization" type="text" value="<%= values.organization %>" maxlength="200" aria-describedby="organization-hint">
+      <input id="organization" name="organization" type="text" value="<%= values.organization %>" <%- fieldAria(errors, 'organization', { hint: true }) %>>
       <span class="hint" id="organization-hint">People at the same organization appear as each other's additional contacts.</span>
+      <%- fieldError(errors, 'organization') %>
     </div>
-    <div class="field">
+    <div class="field <%= errors.job_title ? 'has-error' : '' %>">
       <label for="job_title">Role <span class="opt">(optional)</span></label>
-      <input id="job_title" name="job_title" type="text" value="<%= values.job_title %>" maxlength="100">
+      <input id="job_title" name="job_title" type="text" value="<%= values.job_title %>" <%- fieldAria(errors, 'job_title') %>>
+      <%- fieldError(errors, 'job_title') %>
     </div>
     <div class="field <%= errors.region ? 'has-error' : '' %>">
       <label for="region">Country / state <span class="opt">(optional)</span></label>
-      <select id="region" name="region">
+      <select id="region" name="region" <%- fieldAria(errors, 'region') %>>
         <option value="">Not given</option>
-        <% regions.forEach(function (r) { %><option value="<%= r.id %>" <%= values.region_id === r.id ? 'selected' : '' %>><%= [r.country, r.state_province].filter(Boolean).join(' / ') %></option><% }) %>
+        <% regions.forEach(function (r) { %><option value="<%= r.id %>" <%= values.region_id === r.id ? 'selected' : '' %>><%= [r.country, r.state_province].filter(Boolean).join(' / ') %><%= r.deactivated ? ' (deactivated)' : '' %></option><% }) %>
       </select>
-      <%- err('region') %>
+      <%- fieldError(errors, 'region') %>
     </div>
     <div class="field <%= errors.status ? 'has-error' : '' %>">
       <label for="status">Status</label>
-      <select id="status" name="status" required>
+      <select id="status" name="status" required <%- fieldAria(errors, 'status') %>>
         <% statuses.forEach(function (s) { %><option value="<%= s.id %>" <%= values.contact_status_id === s.id ? 'selected' : '' %>><%= s.label %></option><% }) %>
       </select>
-      <%- err('status') %>
+      <%- fieldError(errors, 'status') %>
     </div>
     <div class="field full <%= errors.owner ? 'has-error' : '' %>">
       <label for="owner">Owner</label>
-      <select id="owner" name="owner" aria-describedby="owner-hint">
+      <select id="owner" name="owner" <%- fieldAria(errors, 'owner', { hint: true }) %>>
         <option value="">Unassigned</option>
-        <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= values.owner_user_id === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %></option><% }) %>
+        <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= values.owner_user_id === o.id ? 'selected' : '' %>><%= fullName(o.first_name, o.last_name) %><%= o.deactivated ? ' (deactivated)' : '' %></option><% }) %>
       </select>
-      <span class="hint" id="owner-hint">The owner is emailed when assigned.</span>
-      <%- err('owner') %>
+      <span class="hint" id="owner-hint">The owner is emailed when assigned. A deactivated owner stays until you choose someone else.</span>
+      <%- fieldError(errors, 'owner') %>
     </div>
   </div>
   <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter ? 'checked' : '' %>> <span>This person asked to receive the SR&amp;C donor newsletter</span></label>
   <div class="button-row">
-    <button class="button" type="submit"><%= contact ? 'Save changes' : 'Add contact' %></button>
+    <button class="button" type="submit"><%= contact ? 'Save' : 'Add Contact' %></button>
     <a class="button button-outline" href="<%= contact ? `/admin/contacts/${contact.id}` : '/admin/contacts' %>" data-modal-cancel>Cancel</a>
   </div>
 </form>

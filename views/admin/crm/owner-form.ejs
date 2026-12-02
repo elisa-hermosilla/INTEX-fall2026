@@ -7,27 +7,28 @@
   suggested owner), error.
 %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
-<% const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, ''); %>
+<% const name = fullName(contact.first_name, contact.last_name); %>
 <a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
 <div class="page-head">
   <div>
     <h1>Change owner</h1>
-    <p><%= name %> is assigned to <strong><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'nobody' %></strong> now.</p>
+    <p><%= name %> is assigned to <strong><%= contact.owner_first ? fullName(contact.owner_first, contact.owner_last) : 'nobody' %><%= contact.owner_first && contact.owner_active === false ? ' (deactivated)' : '' %></strong> now.</p>
   </div>
 </div>
 <div data-modal-form>
   <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
   <form class="card narrow-form" method="post" action="/admin/contacts/<%= contact.id %>/owner" novalidate data-once>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <%- onceField() %>
     <input type="hidden" name="back" value="<%= back %>">
     <% if (inquiryId) { %><input type="hidden" name="inquiry_id" value="<%= inquiryId %>"><% } %>
     <div class="field <%= error ? 'has-error' : '' %>">
       <label for="owner">Owner of <%= name %></label>
       <select id="owner" name="owner" aria-describedby="owner-hint" <% if (error) { %>aria-invalid="true"<% } %>>
         <option value="">Unassigned</option>
-        <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= selected === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %> (<%= o.open_inquiries %> open)</option><% }) %>
+        <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= selected === o.id ? 'selected' : '' %>><%= fullName(o.first_name, o.last_name) %><%= o.deactivated ? ' (deactivated)' : '' %> (<%= o.open_inquiries %> open)</option><% }) %>
       </select>
-      <span class="hint" id="owner-hint">The new owner is emailed. The number is how many open inquiries each person already has.</span>
+      <span class="hint" id="owner-hint">The new owner is emailed. The number is how many open inquiries each person already has (the same inquiries as their Assigned to Me tab). A deactivated owner stays until you choose someone else.</span>
     </div>
     <div class="button-row">
       <button class="button" type="submit">Save</button>

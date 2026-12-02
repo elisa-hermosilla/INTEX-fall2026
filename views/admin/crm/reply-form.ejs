@@ -13,7 +13,7 @@
 %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <%
-  const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, '');
+  const name = fullName(contact.first_name, contact.last_name);
   const here = `/admin/inquiries/${inquiry.id}`;
 %>
 <a class="back-link" href="<%= here %>"><%- icon('arrow-left', { size: 16 }) %> Back to the inquiry</a>
@@ -31,8 +31,10 @@
       <summary>Their message</summary>
       <blockquote class="quote"><%= inquiry.message %></blockquote>
     </details>
+    <%# One form holds every button. Send, Save draft and Discard draft post to the reply address; Draft with AI posts the SAME text to the draft address (formaction), so the server can tell that text was typed and ask before replacing it (CRM-08). %>
     <form method="post" action="<%= here %>/reply" novalidate data-once>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- onceField() %>
       <% if (draft) { %><input type="hidden" name="draft_id" value="<%= draft.id %>"><% } %>
       <div class="field <%= replyError ? 'has-error' : '' %>">
         <label for="reply-body">Reply to <%= contact.email %> <% if (draft) { %><span class="pill pill-new"><%- icon('sparkle', { size: 14 }) %> AI draft &middot; not sent</span><% } %></label>
@@ -40,19 +42,24 @@
         <span class="hint" id="reply-hint">Nothing is sent until you press Send. <%= draft ? 'Check and edit the AI draft first.' : '' %></span>
       </div>
       <div class="button-row">
-        <button class="button" type="submit" name="action" value="send" data-confirm="Send this reply to <%= contact.email %>?"><%- icon('mail') %> <%= draft ? 'Review and send' : 'Send reply' %></button>
+        <%# data-confirm-filled: the page script asks "Send this reply?" only when there is text; an empty box goes to the server, which says so. %>
+        <button class="button" type="submit" name="action" value="send" data-confirm-filled="Send this reply to <%= contact.email %>?"><%- icon('mail') %> <%= draft ? 'Review and send' : 'Send reply' %></button>
         <% if (draft) { %>
           <button class="button button-outline" type="submit" name="action" value="save">Save draft</button>
           <button class="button button-outline" type="submit" name="action" value="discard" data-confirm="Discard this draft? Nothing has been sent.">Discard draft</button>
         <% } %>
         <a class="button button-outline" href="<%= here %>" data-modal-cancel>Cancel</a>
       </div>
-    </form>
-    <form method="post" action="<%= here %>/draft" class="draft-form" data-once>
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <button class="button button-outline" type="submit" <% if (draft) { %>data-confirm="Replace the current draft with a new one?"<% } %>><%- icon('sparkle') %> <%= draft ? 'Draft again with AI' : 'Draft with AI' %></button>
-      <span class="hint">The AI sees the first name, inquiry type, pillars and message only. A person always edits and sends.</span>
+      <div class="draft-form">
+        <% if (confirmReplace) { %>
+          <button class="button button-outline" type="submit" formaction="<%= here %>/draft" name="replace" value="1"><%- icon('sparkle') %> Replace my text with an AI draft</button>
+        <% } else { %>
+          <%# data-draft-ai: with JavaScript, asks first when the box has text (the server asks too, for browsers without it). %>
+          <button class="button button-outline" type="submit" formaction="<%= here %>/draft" data-draft-ai><%- icon('sparkle') %> <%= draft ? 'Draft again with AI' : 'Draft with AI' %></button>
+        <% } %>
+        <span class="hint">The AI sees the first name, inquiry type, pillars and message only. A person always edits and sends.</span>
+      </div>
     </form>
   </div>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-crm.js'] }) %>

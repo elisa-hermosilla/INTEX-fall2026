@@ -20,7 +20,7 @@
 <div class="field <%= errs.type ? 'has-error' : '' %>">
   <label for="<%= p %>-type">Type</label>
   <select id="<%= p %>-type" name="type" required>
-    <% types.forEach(function (t) { %><option value="<%= t.id %>" <%= current.type === t.id ? 'selected' : '' %>><%= t.label %><%= triage.suggested_inquiry_type_id === t.id ? ' (suggested)' : '' %></option><% }) %>
+    <% types.forEach(function (t) { %><option value="<%= t.id %>" <%= current.type === t.id ? 'selected' : '' %>><%= t.label %><%= t.is_active === false ? ' (deactivated)' : '' %><%= triage.suggested_inquiry_type_id === t.id ? ' (suggested)' : '' %></option><% }) %>
   </select>
   <%- err('type') %>
 </div>
@@ -42,7 +42,7 @@
   <label for="<%= p %>-owner">Owner</label>
   <select id="<%= p %>-owner" name="owner" aria-describedby="<%= p %>-owner-hint">
     <option value="">Unassigned</option>
-    <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= current.owner === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %><%= triage.suggested_owner_user_id === o.id ? ' (suggested)' : '' %></option><% }) %>
+    <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= current.owner === o.id ? 'selected' : '' %>><%= fullName(o.first_name, o.last_name) %><%= o.deactivated ? ' (deactivated)' : '' %><%= triage.suggested_owner_user_id === o.id ? ' (suggested)' : '' %></option><% }) %>
   </select>
   <span class="hint" id="<%= p %>-owner-hint">A new owner is emailed.</span>
   <%- err('owner') %>

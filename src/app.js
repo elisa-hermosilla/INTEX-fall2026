@@ -73,6 +73,14 @@ app.use((req, res, next) => {
   return next();
 });
 
+// Who is signed in is worked out BEFORE the body is read (v0.4, AUTH-03): a body
+// that is too large is refused while it is being read, and that error page
+// (413) must still know whether the person is inside the admin site, so it can
+// keep the admin layout. Nothing here needs the body.
+app.use(sessionMiddleware);
+app.use(loadUser);
+app.use(csrfLocals);
+
 // Body parsers: ordinary HTML forms and small JSON bodies (field app sync).
 app.use(express.urlencoded({ extended: true, limit: '200kb' }));
 app.use(express.json({ limit: '200kb' }));
@@ -100,10 +108,6 @@ app.use((req, res, next) => {
   Object.defineProperty(req, 'query', { value: clean(req.query || {}), writable: true, configurable: true, enumerable: true });
   next();
 });
-
-app.use(sessionMiddleware);
-app.use(loadUser);
-app.use(csrfLocals);
 
 // Values every template can use, plus one-time "flash" messages that survive
 // the redirect after a successful form post (POST/Redirect/GET).
@@ -134,6 +138,11 @@ const isApi = (req) => req.path.toLowerCase().startsWith('/app/api/');
 // elsewhere (see views/error.ejs).
 function errorPage(req, res, status, locals) {
   if (res.headersSent) return res.end();
+  // An error raised while the body was being read comes before the middleware
+  // that sets currentPath and flash; views/error.ejs needs them to choose and fill
+  // the admin layout.
+  if (res.locals.currentPath === undefined) res.locals.currentPath = req.path;
+  if (res.locals.flash === undefined) res.locals.flash = null;
   return res.status(status).render('error', locals);
 }
 

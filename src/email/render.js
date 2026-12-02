@@ -187,9 +187,10 @@ const TEMPLATES = {
     type: 'owner_notification',
     label: 'New inquiry assigned (to the staff owner)',
     subject: (d) => `${d.heading}: ${d.contactName}`,
-    preheader: (d) => `${d.contactName} is waiting for a reply. Please answer within 5 business days.`,
+    // addedBy is set for a contact staff added by hand (no inquiry was sent), v0.4 CRM-11.
+    preheader: (d) => (d.addedBy ? `${d.contactName} was added by ${d.addedBy} and you are the owner.` : `${d.contactName} is waiting for a reply. Please answer within 5 business days.`),
     reason: 'You received this email because you are the SR&C staff member responsible for this contact.',
-    sample: { heading: 'A new inquiry was assigned to you', ownerFirstName: 'Alex', contactName: 'Hannah Whitlock', link: `${base}/admin/inquiries/1` },
+    sample: { heading: 'A new inquiry was assigned to you', ownerFirstName: 'Alex', contactName: 'Hannah Whitlock', addedBy: null, link: `${base}/admin/inquiries/1` },
   },
   staff_reply: {
     type: 'staff_reply',

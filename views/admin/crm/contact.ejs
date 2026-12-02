@@ -1,7 +1,7 @@
 <%# A contact's page: details, owner, status with its history, notes, every inquiry, colleagues and emails sent. %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <%
-  const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, '');
+  const name = fullName(contact.first_name, contact.last_name);
   const here = `/admin/contacts/${contact.id}`;
   const canEdit = user.can.can_edit_crm;
   const erased = Boolean(contact.erased_at);
@@ -31,7 +31,7 @@
 
 <div class="cols cols-main-rail">
   <div class="stack">
-    <section class="card">
+    <section class="card" id="inquiries">
       <h2>Inquiries</h2>
       <% if (allInquiries.length === 0) { %><p class="muted">No inquiries. This contact was added by staff.</p><% } %>
       <ul class="item-list">
@@ -50,9 +50,10 @@
           </li>
         <% }) %>
       </ul>
+      <%- include('partials/pager', { paging: inquiryPaging, base: here, query: query, anchor: 'inquiries', noun: 'inquiries' }) %>
     </section>
 
-    <%- include('partials/notes', { contact: contact, notes: notes, back: here }) %>
+    <%- include('partials/notes', { contact: contact, notes: notes, paging: notesPaging, query: query, back: here }) %>
 
     <section class="card">
       <h2>Emails sent</h2>
@@ -85,7 +86,7 @@
     <section class="card">
       <h2>Owner</h2>
       <%# The card shows who owns the contact; changing it happens in a pop-up. %>
-      <p class="owner-now"><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'Unassigned' %></p>
+      <p class="owner-now"><%= contact.owner_first ? fullName(contact.owner_first, contact.owner_last) : 'Unassigned' %><%= contact.owner_first && contact.owner_active === false ? ' (deactivated)' : '' %></p>
       <% if (canEdit && !erased) { %>
         <a class="button button-outline" href="<%= here %>/owner" data-modal>Change owner</a>
       <% } %>
@@ -98,7 +99,7 @@
         <% history.forEach(function (h) { %>
           <li>
             <span class="pill <%= pillClass(h.to_code) %>"><%= h.to_label %></span>
-            <span class="small muted"><%= h.from_label ? `from ${h.from_label}, ` : '' %><%= fmtDateTime(h.changed_at) %> &middot; <%= h.first_name ? `${h.first_name} ${h.last_name}` : 'System' %></span>
+            <span class="small muted"><%= h.from_label ? `from ${h.from_label}, ` : '' %><%= fmtDateTime(h.changed_at) %> &middot; <%= h.first_name ? fullName(h.first_name, h.last_name) : 'System' %></span>
           </li>
         <% }) %>
       </ol>
@@ -113,7 +114,7 @@
       <% } %>
       <ul class="plain-list">
         <% additional.forEach(function (a) { %>
-          <li><a href="/admin/contacts/<%= a.id %>"><%= a.first_name %> <%= a.last_name %></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
+          <li><a href="/admin/contacts/<%= a.id %>"><%= fullName(a.first_name, a.last_name) %></a><br><span class="small muted"><%= [a.job_title, a.email].filter(Boolean).join(' · ') %></span></li>
         <% }) %>
       </ul>
       <% if (canEdit && contact.organization) { %>

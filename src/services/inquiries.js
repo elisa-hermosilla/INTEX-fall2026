@@ -65,8 +65,9 @@ async function validate(body, { quick = false } = {}) {
     typeId: type ? type.id : null,
     name: fullName,
     firstName: (firstName || '').slice(0, 100),
-    // A single-word name is stored with an empty last name placeholder.
-    lastName: rest.join(' ').slice(0, 100) || '-',
+    // A single-word name is stored with an EMPTY last name (v0.4, CRM-11),
+    // never a placeholder such as "-".
+    lastName: rest.join(' ').slice(0, 100),
     email: clean(body.email, 254).toLowerCase(),
     phone: clean(body.phone, 30),
     organization: clean(body.organization, 200),
@@ -281,25 +282,44 @@ async function assignOwner(contactId, ownerId, req, { inquiryId = null, automati
 
 async function notifyOwner(owner, contact, inquiryId, subject) {
   const link = inquiryId ? `${config.appBaseUrl}/admin/inquiries/${inquiryId}` : `${config.appBaseUrl}/admin/contacts/${contact.id}`;
-  const message = await renderEmail('owner_notification', { heading: subject, ownerFirstName: owner.first_name, contactName: `${contact.first_name} ${contact.last_name}`, link });
+  // A contact staff added by hand never sent an inquiry, so the notice says who
+  // added them instead (v0.4, CRM-11). A contact that did write in keeps the usual wording.
+  const adder = !inquiryId && contact.created_by ? await knex('staff_user').where({ id: contact.created_by }).first('first_name', 'last_name') : null;
+  const message = await renderEmail('owner_notification', {
+    heading: adder ? 'A contact was assigned to you' : subject,
+    ownerFirstName: owner.first_name,
+    contactName: [contact.first_name, contact.last_name].filter(Boolean).join(' '),
+    addedBy: adder ? [adder.first_name, adder.last_name].filter(Boolean).join(' ') : null,
+    link,
+  });
   await email.send({ to: owner.email, ...message, contactId: contact.id, inquiryId });
   await knex('contact_note').insert({ contact_id: contact.id, author_user_id: null, body: `${owner.first_name} ${owner.last_name} was notified by email.` });
 }
 
 // The background steps after an inquiry is saved.
-async function afterCreate(inquiryId) {
-  const triage = await runTriage(inquiryId);
+//
+// reuseTriage: true is for "This is not spam" (v0.4, CRM-09). The inquiry was
+// triaged when it arrived and its follow-up was skipped because it was
+// flagged as spam; now staff cleared the flag, so the skipped steps run
+// without asking the AI again (which could flag it as spam a second time).
+// Each step is skipped if its email already went out, so clearing the flag
+// twice never sends a second auto-reply or a second owner notice.
+async function afterCreate(inquiryId, { reuseTriage = false } = {}) {
+  const triage = reuseTriage ? await knex('ai_triage').where({ inquiry_id: inquiryId }).first() : await runTriage(inquiryId);
   const inquiry = await loadInquiry(inquiryId);
   if (!inquiry || inquiry.is_spam) return; // no auto-reply and no owner email for spam
+  const alreadySent = async (type) => reuseTriage && Boolean(await knex('email_message').where({ inquiry_id: inquiryId, email_type: type }).whereNot({ status: 'failed' }).first('id'));
 
-  const receipt = await renderEmail('auto_reply', { firstName: inquiry.first_name, message: inquiry.message });
-  await email.send({ to: inquiry.email, ...receipt, contactId: inquiry.contact_id, inquiryId });
-  await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: 'Auto-reply sent to submitter.' });
+  if (!(await alreadySent('auto_reply'))) {
+    const receipt = await renderEmail('auto_reply', { firstName: inquiry.first_name, message: inquiry.message });
+    await email.send({ to: inquiry.email, ...receipt, contactId: inquiry.contact_id, inquiryId });
+    await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: 'Auto-reply sent to submitter.' });
+  }
 
   const contact = await knex('contact').where({ id: inquiry.contact_id }).first();
   if (contact.owner_user_id) {
     const owner = await knex('staff_user').where({ id: contact.owner_user_id, is_active: true }).first();
-    if (owner) await notifyOwner(owner, contact, inquiryId, 'New inquiry from one of your contacts');
+    if (owner && !(await alreadySent('owner_notification'))) await notifyOwner(owner, contact, inquiryId, 'New inquiry from one of your contacts');
     return;
   }
   const candidates = (await ownerCandidates()).map((o) => o.id);
@@ -433,6 +453,7 @@ module.exports = {
   runTriage,
   assignOwner,
   ownerCandidates,
+  afterCreate,
   loadInquiry,
   businessDaysSince,
   acceptTriage,
