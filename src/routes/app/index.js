@@ -360,6 +360,10 @@ api.put('/photos/:id', express.raw({ type: ['image/*', 'application/octet-stream
     throw err;
   }
   const isNew = !photo.alreadyStored;
+  // v0.4 (ENT-04): remember that the worker chose "No identifiable people" for
+  // this photo (the app sends none=1). Without it, a photo with nobody linked
+  // counts as possibly showing anyone recorded on the entry.
+  if (isNew && req.query.none === '1') await knex('photo').where({ id }).update({ no_people: true });
 
   // Who is in the photo. Only people recorded on the same entry are accepted,
   // and only for a photo that is new in this request or still waiting for
@@ -419,6 +423,11 @@ api.put('/edit-requests/:id', async (req, res) => {
 
   try {
     await knex.transaction(async (trx) => {
+      // Lock the entry and read its version and status again (v0.4): two change
+      // requests for one entry arriving in the same moment now take turns, so the
+      // second one sees the first and becomes a conflict, as designed.
+      const now = (await trx.raw('select e.version, rs.code as status from field_entry e join review_status rs on rs.id = e.review_status_id where e.id = ? for update of e', [entryId])).rows[0];
+      if (now) Object.assign(entry, now);
       // Conflict: the entry changed since the phone last saw it, or another
       // request is already waiting. Nothing is overwritten; a reviewer decides.
       const open = await trx('entry_edit_request').where({ entry_id: entryId }).whereIn('status_id', [statuses.byCode.pending, statuses.byCode.conflict]).first('id');

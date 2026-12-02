@@ -164,7 +164,8 @@
     if (outboxIds[item.entryId]) return Promise.resolve({ kind: 'held' });
     return db.get('photos', item.id).then(function (photo) {
       if (!photo) return { kind: 'ok' };
-      var url = '/app/api/photos/' + photo.id + '?entry=' + photo.entryId + '&people=' + (photo.people || []).join(',');
+      // none=1: the worker chose "No identifiable people" for this photo (the server records it).
+      var url = '/app/api/photos/' + photo.id + '?entry=' + photo.entryId + '&people=' + (photo.people || []).join(',') + (photo.none && !(photo.people || []).length ? '&none=1' : '');
       return request(url, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: photo.blob }, 180000)
         .then(outcome)
         .then(function (result) {

@@ -1,0 +1,19 @@
+<%#
+  "Showing 51 to 100 of 268" with Previous / Next links (v0.4, LOAD-09).
+  Shared by Field Entries, Stories and the newsletter's source entries: each
+  shows 50 rows a page, so no list page grows with the data.
+  Plain links, so it works without JavaScript and keeps the search and filters.
+  Locals: pager ({ page, pageSize, total, pages }), base (path), params (query values to keep), noun.
+%>
+<% if (pager.total > 0) { %>
+  <nav class="pagination" aria-label="Pages">
+    <span>Showing <%= fmtNumber((pager.page - 1) * pager.pageSize + 1) %> to <%= fmtNumber(Math.min(pager.page * pager.pageSize, pager.total)) %> of <%= fmtNumber(pager.total) %> <%= noun %></span>
+    <% if (pager.pages > 1) { %>
+      <span class="button-row">
+        <% if (pager.page > 1) { %><a class="button button-outline button-small" rel="prev" href="<%= base %><%= qs(Object.assign({}, params, { page: pager.page - 1 === 1 ? '' : pager.page - 1 })) %>">Previous page</a><% } %>
+        <span class="small">Page <%= fmtNumber(pager.page) %> of <%= fmtNumber(pager.pages) %></span>
+        <% if (pager.page < pager.pages) { %><a class="button button-outline button-small" rel="next" href="<%= base %><%= qs(Object.assign({}, params, { page: pager.page + 1 })) %>">Next page</a><% } %>
+      </span>
+    <% } %>
+  </nav>
+<% } %>

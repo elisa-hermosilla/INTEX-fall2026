@@ -22,6 +22,10 @@ t.run(async ({ client, signIn, sql, http }) => {
   }
   const ids = (await sql(`select e.id from field.field_entry e join field.review_status rs on rs.id = e.review_status_id where rs.code = 'pending' order by e.recorded_at limit ?`, [want])).map((r) => r.id);
   t.check(`pool is smaller than the number of approvals (${config.db.poolMax} < ${ids.length})`, config.db.poolMax < ids.length);
+  // Since v0.4 (ENT-10) an entry flagged as a possible duplicate cannot be
+  // approved until that is decided. This test is about the pool, so the
+  // question is answered ("not a duplicate") for the entries it approves.
+  await sql('update field.field_entry set possible_duplicate_of_id = null where id = any(?)', [ids]);
 
   const token = await admin.token('/admin/entries');
   const started = Date.now();

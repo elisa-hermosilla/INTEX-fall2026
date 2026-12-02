@@ -157,3 +157,51 @@ details summary {
 form[aria-busy="true"] button[type="submit"] {
   cursor: progress;
 }
+
+/* ---------------------------------------------------------------- v0.4
+   "Figures have changed", invalid placeholders, and the progress of a send. */
+.figures-changed .table-wrap {
+  margin: var(--space-3) 0;
+  background: var(--surface);
+}
+
+.figures-changed form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* A mistyped placeholder such as {{f1}} or {F2}: it would be emailed as typed. */
+mark.bad-placeholder,
+code.raw-number {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-weight: 700;
+}
+
+.send-progress {
+  margin-bottom: var(--space-5);
+}
+
+.send-progress form {
+  margin-top: var(--space-3);
+}
+
+/* "Send to subscribers" while the figures need refreshing: visible, clearly off. */
+.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* The alert is a flex row; its text column must be allowed to shrink, so the
+   comparison table scrolls inside its own region on a phone instead of
+   widening the page. */
+.figures-changed > div,
+.send-progress .alert > div {
+  min-width: 0;
+  flex: 1;
+}

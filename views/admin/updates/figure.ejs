@@ -1,22 +1,45 @@
-<%# The source entries behind one figure. Locals: update, figure, entries, figureKey(), formatValue(). %>
+<%#
+  The source entries behind one figure, 50 a page.
+  For a draft or approved newsletter only entries that still count are listed
+  (approved, dated inside the period). For one that is being sent or was
+  sent, the list is the record of what was counted; an entry that is no
+  longer approved is marked.
+  Locals: update, figure, entries, live, changed (or null), pager, figureKey(), formatValue().
+%>
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
 <a class="back-link" href="/admin/updates/<%= update.id %>"><%- icon('arrow-left', { size: 16 }) %> Back to the newsletter</a>
 <div class="page-head">
   <div>
     <h1><%= figure.label %></h1>
-    <p>Placeholder <code>{{<%= figureKey(figure) %>}}</code> &middot; value <strong><%= formatValue(figure) %></strong> &middot; calculated from <%= entries.length %> approved field entr<%= entries.length === 1 ? 'y' : 'ies' %>.</p>
+    <p>
+      Placeholder <code>{{<%= figureKey(figure) %>}}</code> &middot; value <strong><%= formatValue(figure) %></strong> &middot;
+      <% if (figure.unit === 'businesses') { %>
+        counted from the list of active businesses on the day the figures were calculated, not from field entries.
+      <% } else if (live) { %>
+        <%= fmtNumber(pager.total) %> approved field entr<%= pager.total === 1 ? 'y' : 'ies' %> in the period count toward it now.
+      <% } else { %>
+        calculated from <%= fmtNumber(pager.total) %> field entr<%= pager.total === 1 ? 'y' : 'ies' %> that were approved when it was sent.
+      <% } %>
+    </p>
   </div>
   <a class="button button-outline" href="/admin/updates/<%= update.id %>"><%- icon('chevron-left') %> Back to the newsletter</a>
 </div>
 
+<% if (changed) { %>
+  <div class="alert alert-error" role="alert">
+    <%- icon('alert') %>
+    <div><strong>Figures have changed since this draft was created.</strong> The newsletter says <%= changed.before %>; the approved entries now give <%= changed.after === null ? 'no value' : changed.after %>. Go back to the newsletter and press Refresh figures.</div>
+  </div>
+<% } %>
+
 <div class="table-wrap" role="region" aria-label="Source entries" tabindex="0">
   <table>
     <thead>
-      <tr><th>Date</th><th>Project or business</th><th>Entry type</th><th class="num">People served</th><th class="num">Employees</th><th class="num">Revenue (SBD)</th><th>Recorded by</th></tr>
+      <tr><th>Date</th><th>Project or business</th><th>Entry type</th><th class="num">People served</th><th class="num">Employees</th><th class="num">Revenue (SBD)</th><th>Recorded by</th><% if (!live) { %><th>Status now</th><% } %></tr>
     </thead>
     <tbody>
       <% if (entries.length === 0) { %>
-        <tr><td colspan="7">No entries are linked to this figure. It is a count that does not come from individual entries, or there was no approved data in the period.</td></tr>
+        <tr><td colspan="<%= live ? 7 : 8 %>"><%= figure.unit === 'businesses' ? 'This figure is a count of businesses. No field entries are behind it.' : 'No approved entries in the period count toward this figure.' %></td></tr>
       <% } %>
       <% entries.forEach(function (e) { %>
         <tr>
@@ -27,9 +50,11 @@
           <td class="num"><%= fmtNumber(e.employees) %></td>
           <td class="num"><%= fmtNumber(e.monthly_revenue) %></td>
           <td><%= e.recorded_by %></td>
+          <% if (!live) { %><td><% if (e.status === 'approved') { %>Approved<% } else { %><span class="bad"><%= e.status_label %> since</span><% } %></td><% } %>
         </tr>
       <% }) %>
     </tbody>
   </table>
 </div>
+<%- include('../entries/_pager', { pager: pager, base: '/admin/updates/' + update.id + '/figures/' + figure.id, params: {}, noun: 'entries' }) %>
 <%- include('../partials/bottom') %>

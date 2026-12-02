@@ -207,39 +207,57 @@ Field staff record entries in the SR&C app. Each entry arrives as **Pending**. O
 
 ### Reviewing an entry
 
-1. Open **Field Entries**. The **Pending** tab is shown first. The other tabs are **Approved** and **Rejected**.
+1. Open **Field Entries**. The **Pending** tab is shown first. The other tabs are **Approved** and **Rejected**. Each tab shows 50 entries a page.
 2. Select an entry. It opens on its own page with its details, photos, the people in it with their consent, and any warnings.
 3. Choose one:
    - **Approve and publish.** The entry becomes public data.
    - **Edit entry.** Correct the project, date, numbers, note or location, then approve. Every edit is recorded with the old and new values.
    - **Reject.** You must write a note. The worker sees your note in the app.
 
-After you approve or reject, the next entry in the list opens. **Previous** and **Next** move through the list in order, and **Back to list** returns to the tab and search you came from.
+After you approve or reject, the next entry in the list opens. **Previous** and **Next** move through the whole list in order, and **Back to list** returns to the tab, search and page you came from.
 
 There is no bulk approve. Each entry is checked by a person.
+
+If two reviewers decide the same entry at the same moment, the first decision counts. The second reviewer sees "Already approved by" or "Already rejected by" with the first reviewer's name, and nothing changes. Pressing a button twice does the action once.
+
+### Editing an entry that is already approved
+
+You can correct an approved entry. It stays approved and the public numbers update at once. The entry page then shows **Edited after approval by** with your name and the time, beside **Reviewed by**. The audit log keeps the old and new values.
+
+If a number changes by more than ten times (for example 12 to 999), the form asks you to check a box to confirm before it saves.
+
+If someone else saved the same entry while you had the form open, your save is not applied. You see "Someone else changed this while you were editing" with their values beside yours. Check them, then save again.
 
 ### Photos
 
 - A photo is published only if every person in it gave consent. A child needs a guardian's consent.
+- **No identifiable people** is shown only when the field worker chose that for the photo. If nobody was marked in a photo and the worker did not choose it, the photo counts as showing everyone recorded on the entry. It is public only when all of them gave consent.
 - You can **hide** one photo without rejecting the entry. A hidden photo never appears publicly.
-- The screen shows how many photos have arrived, for example "2 of 3 photos received". The rest arrive when the worker's phone has signal.
+- The screen shows how many photos have arrived, for example "2 of 3 photos received". The rest arrive when the worker's phone has signal. An entry holds at most 10 photos.
+- **New photos.** A photo that arrives after the entry was approved is not public. The entry returns to the **Pending** tab with a **New photos** badge. Its own status stays Approved. Open it and choose **Accept** or **Hide** for each new photo. Then the entry leaves the Pending tab.
+
+Consent is not changed on this page. See **Photos & Consent**.
 
 ### Possible duplicates
 
-If two entries have the same project, date and type, the newer one is flagged. You see both side by side and choose **Reject as duplicate** or **Not a duplicate**.
+If two entries have the same project, date and type, the newer one is flagged. You see both side by side and choose **Reject as duplicate** or **Not a duplicate**. A flagged entry cannot be approved until you choose.
+
+An entry is also flagged when a reviewer's edit gives it the same project, date and type as another entry. The flag goes away by itself when the other entry is rejected.
 
 ### Change requests
 
 Once an entry is uploaded, the worker cannot edit it. They send a **change request** with a reason. Change requests appear in the **Pending** tab. There is no separate list.
 
 - **Change request waiting** means a worker asked for a change and nobody has decided yet. The small line under the row says when the entry itself is already approved.
+- **Rejected, change requested** means the entry was rejected and the worker has asked to correct it. If you accept the request, the entry returns to Pending for a new decision.
 - **Conflict** means the request needs you to choose between values. See below.
 
-The Pending tab lists only what is waiting for a decision: entries not yet reviewed, and entries with an undecided change request or conflict. Once you accept or reject a request, the entry leaves the tab. The number on the Pending tab, the badge beside Field Entries in the sidebar and the number on the dashboard are always the same.
+The Pending tab lists only what is waiting for a decision: entries not yet reviewed, entries with an undecided change request or conflict, and approved entries with new photos. Once you decide, the entry leaves the tab. The number on the Pending tab, the badge beside Field Entries in the sidebar and the number on the dashboard are always the same.
 
 - You see the current values next to the requested values, with differences highlighted.
 - **Accept** copies the new values into the entry. **Reject** needs a note.
 - **Conflict.** If the entry was changed after the worker last saw it, or two requests overlap, the request is marked Conflict. You see the original, the current and the requested values, and you pick which value wins for each field. Nothing is overwritten without you choosing.
+- If two reviewers decide the same request at the same moment, the first decision counts and the second reviewer sees "Already decided by" with the first reviewer's name.
 
 ### Location
 
@@ -251,17 +269,27 @@ Each person shown in a photo or named in a story has a consent record: who agree
 
 **Photos & Consent** in the sidebar lists every photo and whether it can be shown. Its tabs are **All Photos**, **Can Be Shown** and **Not Public**.
 
-Select a photo to open a pop-up listing the people in it. Each person has a check mark and "Consent given", or an X and "No consent".
+Select a photo to open a pop-up listing the people in it. Each person has a check mark and "Consent given", or an X and "No consent". When a photo is not public, the pop-up lists every reason.
+
+This is the only place where consent is changed.
 
 To withdraw consent:
 
 1. Open **Photos & Consent** and select a photo the person appears in.
-2. Beside the person, select **Withdraw consent**.
+2. Beside the person, select **Withdraw consent**. A confirmation page explains what will happen.
 3. Add the reason if you have one, and confirm.
 
-Withdrawing consent is done here, not on the story page.
-
 Everything showing that person leaves the public site at once. The withdrawal is recorded in the audit log.
+
+To record consent again (after a withdrawal made by mistake, or when the person agrees later):
+
+1. Open **Photos & Consent** and select a photo the person appears in.
+2. Beside the person, select **Record consent again** (or **Record consent** if none was ever recorded).
+3. Write how consent was obtained. This note is required. For a child, name the guardian who agreed.
+
+Today becomes the consent date. The earlier withdrawal, your name and your note stay in the audit log.
+
+To remove a person from a photo (admins only): if someone was linked to a photo they are not in, select **Remove from this photo** beside their name and give the reason. The person stays on the field entry and their consent record does not change. Do not use this for someone who really is in the photo.
 
 ## 7. Site Management
 
@@ -299,28 +327,50 @@ Long text fields have a small editor like a word processor. Its buttons give you
 
 A public story is built by an editor from an approved Story entry.
 
-1. Open **Stories**. The tabs are **Unapproved** (not yet published), **Current** (on the public site) and **Archived**.
+1. Open **Stories**. The tabs are **Unapproved** (not yet published), **Current** (on the public site) and **Archived**. Each tab shows 50 stories a page.
 2. Under **Approved story entries without a story**, choose an entry and write the public version. Do not include anything the person did not agree to share.
-3. Choose a photo. Only photos with consent can be chosen.
-4. Check the **Photos and consent** box. It shows the entry's photos and one line: **Consent given**, or **Consent is not complete** with the reason. A story without complete consent cannot be made public.
+3. Choose a photo. Only photos with consent can be chosen. Pictures placed inside the story text must come from this site.
+4. Check the **Photos and consent** box. It shows the entry's photos and one line:
+   - **Consent given**: everyone recorded on the entry agreed.
+   - **Consent is not complete**, with the reason. The story cannot be on the public site until that changes.
+   - **No people recorded**: the field worker recorded nobody, so nobody's consent is on record.
 5. Save the draft, then publish.
+
+**Stories with no people recorded.** To publish one, you must check the box **No identifiable person is named or shown in this story**. Read the text and look at the photo first. If a person could be recognized, do not publish. Your confirmation is recorded in the audit log. In the list, the button for such a story reads **Check and publish** and opens the story.
+
+After you publish, the message says whether the story is on the public site. If it is not, it lists the reasons. A story that is not public cannot be **featured** on the home page.
 
 To change someone's consent, go to **Photos & Consent**.
 
-Each row has one-click buttons to move a story between tabs: **Publish**, **Unpublish**, **Archive** and **Restore**.
+Each row has one-click buttons to move a story between tabs: **Publish**, **Unpublish**, **Archive** and **Restore**. An archived story cannot be edited, published or unpublished until you restore it.
 
-A story disappears from the public site automatically if anyone in it withdraws consent.
+A story disappears from the public site automatically if anyone in it withdraws consent, and returns when consent is recorded again.
+
+**Web address name.** If you change a story's web address name, the old address keeps working and leads to the new one. A name made only of digits is not used.
+
+If someone else saved the same story while you had it open, your save is not applied. You see "Someone else changed this while you were editing" with their values beside yours. Check them, then save again.
 
 ## 9. Donor Newsletter
 
 1. Open **Donor Newsletter**, select **New newsletter** and choose a first and last day.
-2. Select **Create draft**. The system calculates the figures from approved entries in that period and the AI writes a draft around them. This takes a few seconds: the button shows "Drafting…" and cannot be pressed twice. Figures that are zero are left out.
-3. Edit the text. Each figure links to the entries behind it. If the AI typed a number itself instead of using a calculated figure, it is highlighted with a warning. Check it or remove it. Dates such as "December 1, 2026" or "Nov 1 to Nov 30" are not flagged.
+2. Select **Create draft**. The system calculates the figures from approved entries in that period and the AI writes a draft around them. This takes a few seconds: the button shows "Drafting…" and pressing it twice makes one newsletter. Figures that are zero are left out.
+3. Edit the text. Write a figure as a placeholder, for example {{F1}}. Each figure links to the entries behind it.
+   - Anything that looks like a placeholder but is not valid, such as {{f1}} or {F2}, is highlighted and must be fixed before you can approve.
+   - If the AI typed a number itself instead of using a calculated figure, it is highlighted with a warning. Check it or remove it. Dates, years, times, phone numbers and list numbers are not flagged.
+   - The text can hold 20,000 characters. A longer text is refused with a message. Nothing is cut.
 4. Approve the newsletter.
 5. Use **Preview**, then **Send test to me**.
 6. Select **Send to subscribers** and confirm the number of recipients.
 
+**Figures have changed since this draft was created.** Each time you open, approve or send a newsletter, its figures are calculated again. If an entry in the period was approved, rejected or edited since, this message appears with the old and new values. You cannot approve or send until you select **Refresh figures**. Then read the text again. If the newsletter was already approved, refreshing returns it to draft.
+
+Two figures are counted differently from the rest. **New stories published** counts only stories that are on the public site now. **Active SR&C businesses (as of today)** is today's number of active businesses. It does not come from entries in the period.
+
+**Sending.** The status is **Sending** while emails go out, and the page shows how many are sent, failed and remaining. Anyone who unsubscribes while emails are going out is left out. If sending stops part-way (for example the server restarts), the page says so and shows **Continue sending**. Nobody who already received the newsletter gets it again. When every email is sent or failed, the status becomes **Sent**.
+
 Newsletters go only to contacts who opted in. Every email has an unsubscribe link.
+
+If someone else saved the same draft while you had it open, your save is not applied. You see "Someone else changed this while you were editing" with their text beside yours.
 
 ## 10. Projects & Businesses
 

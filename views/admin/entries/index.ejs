@@ -1,7 +1,9 @@
 <%#
   Field Entries: one list with Pending, Approved and Rejected tabs.
   Change requests from the phone are part of the Pending list (v0.2), marked
-  with a "Change request" or "Conflict" badge. Each row opens a full page.
+  with a "Change request" or "Conflict" badge. Since v0.4 an approved entry
+  with photos that arrived after approval is there too ("New photos").
+  Each row opens a full page. 50 rows a page.
 %>
 <%- include('../partials/top', { styles: ['/css/admin-entries.css'] }) %>
 <%
@@ -10,6 +12,7 @@
   const listParams = { tab: ctx.tab, q: ctx.q, project: ctx.project, by: ctx.by, type: ctx.type };
   const filtered = ctx.q || ctx.project || ctx.by || ctx.type;
   const emptyText = filtered ? 'No entries match the search and filters.' : ctx.tab === 'pending' ? 'Nothing is waiting for review.' : `No ${ctx.tab} entries yet.`;
+  const waiting = (e) => e.status === 'pending' || e.status === 'conflict';
 %>
 <div class="page-head">
   <div>
@@ -38,7 +41,7 @@
 
 <section class="card entry-list" aria-label="Entries">
   <% if (list.length === 0) { %>
-    <p class="muted entry-list-empty"><%= emptyText %></p>
+    <p class="muted entry-list-empty"><%= pager.total > 0 ? 'There are no entries on this page.' : emptyText %></p>
   <% } %>
   <ul class="item-list">
     <% list.forEach(function (e) { %>
@@ -58,14 +61,19 @@
                 approved entry with a new request read "Change request,
                 Approved" and looked like a request that was already approved.
                 The entry's status is written in the small line below instead.
+                The one exception (v0.4, ENT-11): a REJECTED entry the worker
+                asked to correct says so in the badge itself.
               %>
               <% if (e.open_request_status === 'conflict') { %><span class="pill pill-danger">Conflict</span>
+              <% } else if (e.open_request_status && e.status === 'rejected') { %><span class="pill pill-danger">Rejected, change requested</span>
               <% } else if (e.open_request_status) { %><span class="pill pill-pending">Change request waiting</span>
+              <% } else if (e.new_photos > 0 && !waiting(e)) { %><span class="pill pill-pending">New photos</span>
               <% } else { %><span class="pill <%= pillClass(e.status) %>"><%= e.status_label %></span><% } %>
             </span>
           </span>
           <span class="small muted">
-            <% if (e.open_request_status && e.status !== 'pending' && e.status !== 'conflict') { %>On an entry that is already <%= e.status_label.toLowerCase() %> &middot; <% } %>
+            <% if (e.open_request_status && !waiting(e) && e.status !== 'rejected') { %>On an entry that is already <%= e.status_label.toLowerCase() %> &middot; <% } %>
+            <% if (!e.open_request_status && e.new_photos > 0 && !waiting(e)) { %><%= e.new_photos === 1 ? '1 photo' : e.new_photos + ' photos' %> arrived after this entry was <%= e.status_label.toLowerCase() %> &middot; <% } %>
             <%= e.entry_type_label %> &middot; <%= fmtDate(e.entry_date) %> &middot; <%= e.recorded_by_name %> &middot; Synced <%= fmtDate(e.synced_at, { year: false }) %>
             <% if (e.expected_photos > 0) { %>&middot; <%= e.photos_received %> of <%= e.expected_photos %> photos<% } %>
             <% if (e.possible_duplicate_of_id) { %>&middot; <span class="bad">Possible duplicate</span><% } %>
@@ -76,5 +84,5 @@
     <% }) %>
   </ul>
 </section>
-<% if (list.length === 200) { %><p class="hint">Showing the 200 most recent. Use the search or Filters to narrow the list.</p><% } %>
+<%- include('_pager', { pager: pager, base: '/admin/entries', params: listParams, noun: 'entries' }) %>
 <%- include('../partials/bottom') %>
