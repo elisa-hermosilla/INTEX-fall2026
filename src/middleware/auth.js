@@ -6,6 +6,7 @@ const knex = require('../db/knex');
 
 const PERMISSIONS = ['can_edit_crm', 'can_review_entries', 'can_publish', 'can_export', 'can_manage_users'];
 const ADMIN_SITE_ROLES = ['admin', 'editor', 'viewer'];
+const FIELD_ROLE = 'field_staff';
 
 /** Loads a staff user with their role codes and combined permissions. */
 async function findUser(where) {
@@ -25,6 +26,9 @@ async function findUser(where) {
     isAdmin: codes.includes('admin'),
     // Field staff alone get the phone app only, never the admin site.
     hasAdminAccess: codes.some((c) => ADMIN_SITE_ROLES.includes(c)),
+    // The field app is only for people who hold the Field staff role (v0.3).
+    // An admin who should record entries is given that role as well.
+    hasFieldAccess: codes.includes(FIELD_ROLE),
   };
 }
 

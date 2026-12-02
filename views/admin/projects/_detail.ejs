@@ -41,7 +41,8 @@
 
   <div class="button-row project-actions">
     <% if (user.isAdmin) { %>
-      <a class="button" href="/admin/data/projects/<%= p.id %>"><%- icon('pencil') %> Edit</a>
+      <%# Opens the edit form in a pop-up, on top of this one when this is the details pop-up. %>
+      <a class="button" href="/admin/data/projects/<%= p.id %>" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit<span class="visually-hidden"> <%= p.name %></span></a>
       <% if (p.is_active) { %>
         <form class="inline-form" method="post" action="/admin/projects/<%= p.id %>/active" data-confirm="Deactivate &quot;<%= p.name %>&quot;? It leaves the public site and the field app. Its entries are kept and you can reactivate it.">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">

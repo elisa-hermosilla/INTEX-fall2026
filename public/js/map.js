@@ -1,22 +1,37 @@
-// Impact map (Info page). The page already lists every project as plain
-// HTML; this script turns that list into map pins.
+// Impact map (Impact & Results page).
+//
+// The pins come from a JSON data block the server puts in the page
+// (<script type="application/json" data-map-points>). Without JavaScript the
+// page links to Projects & Businesses, which lists the same places.
 //
 // To keep the first load small, Leaflet (about 150 KB) and the map tiles are
 // requested only when the map box scrolls into view. Leaflet is served from
 // our own /vendor/ folder, not a CDN.
+//
+// Scrolling (v0.3). A map that zooms whenever the pointer passes over it
+// traps people who are only trying to scroll down the page. So:
+//   - Mouse: the wheel scrolls the PAGE until the map has been clicked or
+//     focused. After that the wheel zooms the map, until the pointer leaves it.
+//   - Touch: one finger scrolls the page; two fingers move and zoom the map.
+//   - Keyboard: Tab reaches the map and each pin; arrow keys move the map,
+//     + and - zoom, Enter opens a pin. This is Leaflet's own behavior, kept on.
 
 (function () {
   'use strict';
 
   var box = document.querySelector('[data-map]');
-  var list = document.querySelector('[data-map-list]');
-  if (!box || !list) return;
+  var dataBlock = document.querySelector('[data-map-points]');
+  if (!box || !dataBlock) return;
 
-  // Choosing a pillar reloads the page with the filter applied on the server,
-  // so the list and the pins always agree.
+  // Choosing a pillar reloads the page with the filter applied on the server.
   var filter = document.querySelector('[data-map-filter] select');
   if (filter) filter.addEventListener('change', function () { filter.form.submit(); });
 
+  var points = [];
+  try { points = JSON.parse(dataBlock.textContent); } catch (e) { points = []; }
+
+  var selectedId = Number(box.getAttribute('data-selected')) || null;
+  var help = document.querySelector('[data-map-help]');
   var started = false;
 
   function loadLeaflet() {
@@ -34,40 +49,51 @@
   }
 
   // Popup content is built with DOM nodes and textContent (never HTML
-  // strings), using the text already on the page.
-  function popupFor(item) {
+  // strings), so a project name can never be read as markup.
+  // v0.3: no link in the pop-up. There are no project pages to link to.
+  function popupFor(point) {
     var wrap = document.createElement('div');
     wrap.className = 'map-popup';
-    var photo = item.getAttribute('data-photo');
-    if (photo) {
+    if (point.photo) {
       var img = document.createElement('img');
-      img.src = photo;
-      img.alt = item.getAttribute('data-photo-alt') || '';
+      img.src = point.photo;
+      img.alt = point.photoAlt || '';
       img.width = 200;
       img.height = 150;
       img.loading = 'lazy';
       wrap.appendChild(img);
     }
-    function line(selector, tag, className) {
-      var source = item.querySelector(selector);
-      if (!source) return;
+    function line(text, tag, className) {
+      if (!text) return;
       var node = document.createElement(tag);
       if (className) node.className = className;
-      node.textContent = source.textContent.replace(/\s+/g, ' ').trim();
+      node.textContent = text;
       wrap.appendChild(node);
     }
-    line('[data-kind]', 'p', 'eyebrow');
-    line('[data-name]', 'strong');
-    line('[data-place]', 'p', 'small');
-    line('[data-numbers]', 'p', 'small');
-    var link = item.querySelector('[data-link]');
-    if (link) {
-      var a = document.createElement('a');
-      a.href = link.getAttribute('href');
-      a.textContent = link.textContent.replace(/\s+/g, ' ').trim();
-      wrap.appendChild(a);
-    }
+    line(point.kind, 'p', 'eyebrow');
+    line(point.name, 'strong');
+    line(point.place, 'p', 'small');
+    line(point.numbers, 'p', 'small');
     return wrap;
+  }
+
+  // The wheel zooms only between "clicked or focused" and "pointer left".
+  function wireScrollZoom(map) {
+    function arm() {
+      map.scrollWheelZoom.enable();
+      box.classList.add('map-active');
+    }
+    function disarm() {
+      map.scrollWheelZoom.disable();
+      box.classList.remove('map-active');
+    }
+    box.addEventListener('click', arm);
+    box.addEventListener('focusin', arm);
+    box.addEventListener('mouseleave', disarm);
+    box.addEventListener('focusout', function (event) {
+      // Focus moving between the map and one of its own pins is not leaving.
+      if (!box.contains(event.relatedTarget)) disarm();
+    });
   }
 
   function start() {
@@ -77,42 +103,68 @@
       function () {
         var L = window.L;
         box.textContent = '';
-        // Centerd on the Solomon Islands; pins set the final view below.
-        var map = L.map(box, { scrollWheelZoom: false }).setView([-9.2, 160.2], 6);
+        // A finger is "coarse". There, dragging with one finger is switched
+        // off so that finger scrolls the page; Leaflet's two-finger gesture
+        // (touchZoom) still moves and zooms the map.
+        var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        // Centered on the Solomon Islands; the pins set the final view below.
+        var map = L.map(box, { scrollWheelZoom: false, dragging: !touch }).setView([-9.2, 160.2], 6);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 13,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         }).addTo(map);
+        wireScrollZoom(map);
+        if (help) help.hidden = false;
 
-        var points = [];
-        list.querySelectorAll('li[data-lat]').forEach(function (item) {
-          var lat = parseFloat(item.getAttribute('data-lat'));
-          var lng = parseFloat(item.getAttribute('data-lng'));
-          if (isNaN(lat) || isNaN(lng)) return;
-          var isBusiness = item.getAttribute('data-type') === 'business';
-          var name = item.querySelector('[data-name]').textContent.trim();
-          var marker = L.marker([lat, lng], {
+        var spots = [];
+        var selectedMarker = null;
+        points.forEach(function (point) {
+          if (isNaN(point.lat) || isNaN(point.lng)) return;
+          var marker = L.marker([point.lat, point.lng], {
             // A CSS-drawn pin: teal for projects, orange for businesses.
-            icon: L.divIcon({ className: '', html: '<span class="map-pin' + (isBusiness ? ' map-pin-business' : '') + '"></span>', iconSize: [22, 22], iconAnchor: [11, 22], popupAnchor: [0, -20] }),
-            title: name + (isBusiness ? ' (business)' : ' (project)'),
-            alt: name,
+            icon: L.divIcon({ className: '', html: '<span class="map-pin' + (point.business ? ' map-pin-business' : '') + '"></span>', iconSize: [22, 22], iconAnchor: [11, 22], popupAnchor: [0, -20] }),
+            title: point.name + (point.business ? ' (business)' : ' (project)'),
+            alt: point.name,
             keyboard: true,
           });
-          marker.bindPopup(function () { return popupFor(item); }, { maxWidth: 240 });
+          marker.bindPopup(function () { return popupFor(point); }, { maxWidth: 240 });
           marker.addTo(map);
-          points.push([lat, lng]);
+          spots.push([point.lat, point.lng]);
+          if (point.id === selectedId) selectedMarker = marker;
         });
-        if (points.length > 1) map.fitBounds(points, { padding: [30, 30], maxZoom: 9 });
-        else if (points.length === 1) map.setView(points[0], 9);
+
+        if (selectedMarker) {
+          // Arrived from a "Show ... on the map" button: go to that pin and
+          // open it. Several pins share a town, so zoom in close enough to
+          // tell them apart.
+          map.setView(selectedMarker.getLatLng(), 11);
+          selectedMarker.openPopup();
+        } else if (spots.length > 1) {
+          map.fitBounds(spots, { padding: [30, 30], maxZoom: 9 });
+        } else if (spots.length === 1) {
+          map.setView(spots[0], 9);
+        }
       },
       function () {
-        // No connection to our own files: the list below still has everything.
-        box.textContent = 'The map could not be loaded. The list below shows the same projects.';
+        // Our own files could not be fetched: point to the list instead.
+        box.textContent = '';
+        var p = document.createElement('p');
+        p.appendChild(document.createTextNode('The map could not be loaded. '));
+        var a = document.createElement('a');
+        a.href = '/projects';
+        a.textContent = 'See the projects and businesses as a list instead';
+        p.appendChild(a);
+        p.appendChild(document.createTextNode('.'));
+        box.appendChild(p);
       }
     );
   }
 
-  if ('IntersectionObserver' in window) {
+  // A visitor sent to one pin wants the map now, wherever it is on the page.
+  if (selectedId) {
+    start();
+    box.scrollIntoView({ block: 'center' });
+  } else if ('IntersectionObserver' in window) {
     var observer = new IntersectionObserver(
       function (entries) {
         if (entries.some(function (e) { return e.isIntersecting; })) {

@@ -84,7 +84,7 @@ function businesses() {
     .leftJoin('v_business_latest_metrics as m', 'm.project_id', 'p.id')
     .where({ 'p.is_active': true, 't.code': 'business' })
     .orderBy('p.name')
-    .select('p.id', 'p.name', 'p.slug', 'p.description', 'p.village', 'p.start_date', 'pr.name as province', 'm.employees', 'm.monthly_revenue', 'm.entry_date as metrics_date', knex.raw(PROJECT_PHOTO));
+    .select('p.id', 'p.name', 'p.slug', 'p.description', 'p.village', 'p.latitude', 'p.longitude', 'p.start_date', 'pr.name as province', 'm.employees', 'm.monthly_revenue', 'm.entry_date as metrics_date', knex.raw(PROJECT_PHOTO));
 }
 
 async function businessBySlug(slug) {
@@ -106,7 +106,7 @@ async function allBusinessMonthly() {
 }
 
 /** Published stories, newest first. Optional search text and pillar. */
-function stories({ q = '', pillarId = null, limit = 24 } = {}) {
+function stories({ q = '', pillarId = null, limit = 24, offset = 0 } = {}) {
   return knex('v_public_story as s')
     .leftJoin('v_publishable_photo as ph', 'ph.id', 's.photo_id')
     .modify((query) => {
@@ -114,8 +114,11 @@ function stories({ q = '', pillarId = null, limit = 24 } = {}) {
       if (q) query.where((w) => w.whereILike('s.title', `%${q}%`).orWhereILike('s.body', `%${q}%`).orWhereILike('s.project_name', `%${q}%`));
       if (pillarId) query.where('s.pillar_id', pillarId);
     })
-    .orderBy([{ column: 's.is_featured', order: 'desc' }, { column: 's.published_at', order: 'desc' }])
+    // s.id last, so the order never changes between two requests and a
+    // "load more" request cannot skip or repeat a story.
+    .orderBy([{ column: 's.is_featured', order: 'desc' }, { column: 's.published_at', order: 'desc' }, { column: 's.id', order: 'desc' }])
     .limit(limit)
+    .offset(offset)
     .select('s.id', 's.title', 's.slug', 's.body', 's.published_at', 's.is_featured', 's.pillar_id', 's.pillar_name', 's.project_name', knex.raw(`case when ph.id is null then null else ${PHOTO_JSON('ph')} end as photo`));
 }
 

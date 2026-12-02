@@ -1,7 +1,7 @@
 <%- include('../partials/head', { title: 'Check your email', noindex: true, styles: ['/css/admin.css'] }) %>
 <main class="auth-page">
   <div class="card auth-card">
-    <a class="auth-brand" href="/"><%- include('../partials/logo', { name: 'SR&C', sub: 'Staff only' }) %></a>
+    <a class="auth-brand" href="/"><%- include('../partials/logo', { variant: 'stacked' }) %></a>
     <p class="eyebrow">Step 2 of 2</p>
     <h1>Check your email</h1>
     <p>We emailed a 6-digit code to <strong><%= maskedEmail %></strong>. It expires in 10 minutes.</p>

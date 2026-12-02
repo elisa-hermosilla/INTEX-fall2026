@@ -19,7 +19,9 @@ Step-by-step instructions for common tasks. Commands are run from the project fo
 5. Run `npm run dev`.
 6. Open `http://localhost:3000`. The admin site is at `/admin` and the field app at `/app/`. The terminal also prints the computer's address on the local network, which a phone on the same Wi-Fi can open. Offline mode, install, the camera and GPS only work over HTTPS, so test those on the deployed site.
 
-In development the sign-in code is printed in the terminal where the app is running.
+In development the sign-in code is printed in the terminal where the app is running. Every email is also saved as an HTML file in `storage/dev-emails/`; the terminal prints the path.
+
+If it does not start, see "If it doesn't start" in the README. To prove that the committed code runs on a clean computer, run `npm run check:clone`.
 
 ### Run migrations
 
@@ -49,7 +51,11 @@ The baseline script creates one admin account, `admin@example.org`, with a tempo
 
 ### Reset a password
 
-1. Sign in as an admin and open **Users**.
+The person can do it themselves: **Forgot your password?** on the sign-in page emails a link that lasts 60 minutes and works once. Resetting signs them out everywhere and clears a lockout.
+
+If they cannot (for example the reset email does not arrive):
+
+1. Sign in as an admin and open **Users & Access**.
 2. Open the person's page.
 3. Select **Send set-password link**. The link lasts 72 hours and works once.
 
@@ -85,12 +91,57 @@ Each change is a configuration change followed by a restart. No code changes.
 
 ### Email: dev to Amazon SES
 
-1. Verify SR&C's sending domain in SES and set up SPF, DKIM and DMARC. `[TBD: domain and DNS owner]`
-2. Move the SES account out of the sandbox so it can send to any address.
-3. Give the app's instance role permission to send email with SES.
-4. Set `EMAIL_MODE=ses`, `EMAIL_FROM` to an address on the verified domain, and `AWS_REGION` to the SES region.
-5. Restart the app.
-6. Sign in. The code should arrive by email. Check `crm.email_message` for a row with status `sent`.
+Every email the app sends is a branded HTML email with a plain-text copy. Admins can look at each one, with sample data, at **Email templates** in the admin site (`/admin/email-templates`). In dev mode nothing is sent: the text is printed in the terminal and the HTML is saved in `storage/dev-emails/` so it can be opened in a browser.
+
+SES checklist. Work in the AWS console, in the same region the app will use (`AWS_REGION`).
+
+**1. Verify the sending domain** `[TBD: domain and DNS owner]`
+
+- In SES, create an identity for the domain (for example `srandc.org`), with Easy DKIM turned on.
+- SES shows three CNAME records. Add all three to the domain's DNS. They are the DKIM records: they let mail programs check that an email really came from SR&C.
+- Wait until the identity shows "Verified" (minutes to a day).
+
+**2. Add SPF and DMARC records**
+
+- SPF: set a custom MAIL FROM domain in SES (for example `mail.srandc.org`) and add the MX and TXT records SES shows for it. The TXT record is `v=spf1 include:amazonses.com ~all`.
+- DMARC: add a TXT record named `_dmarc.<domain>`. Start with `v=DMARC1; p=none; rua=mailto:<an inbox SR&C reads>` so reports arrive but nothing is blocked. Move to `p=quarantine` once the reports look clean.
+- Without these, Gmail and Outlook are likely to put the emails in spam.
+
+**3. Request production access**
+
+- A new SES account is in the "sandbox": it can only send to addresses that were verified one by one, and only a few hundred emails a day.
+- In SES, open Account dashboard and choose "Request production access". Describe the mail: sign-in codes, replies to inquiries, and a newsletter people opt in to, each with an unsubscribe link.
+- Until AWS approves (usually within a day), verify each tester's own address as an identity so they can receive mail.
+
+**4. Give the app permission to send**
+
+- Production (Elastic Beanstalk): add `ses:SendEmail` to the instance role. No keys go in the settings: the app uses the role.
+- A laptop: put `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for a user with only `ses:SendEmail` in `.env`. The app never contains credentials; the AWS SDK finds them itself.
+
+**5. Set the environment variables**
+
+| Variable | Value |
+| --- | --- |
+| `EMAIL_MODE` | `ses` |
+| `EMAIL_FROM` | An address on the verified domain, address only, for example `no-reply@srandc.org` |
+| `EMAIL_FROM_NAME` | The name people see. Default: Solomon Rise & Care Association |
+| `EMAIL_REPLY_TO` | Optional. The inbox replies should go to, for example the office address |
+| `AWS_REGION` | The SES region |
+| `APP_BASE_URL` | The public address of the site, for example `https://srandc.org`. Every link and the logo in an email use it, so a wrong value means broken links and a missing logo |
+
+Restart the app after changing them.
+
+**6. Test**
+
+- Sign in as an admin, open **Email templates**, pick a template and press **Send test email to me**. The page says whether SES accepted it, or shows SES's error message.
+- SES has test addresses that never reach a real inbox and do not hurt the account's reputation. To try them, create a test contact or user with one of these addresses:
+  - `success@simulator.amazonses.com`: accepted and delivered.
+  - `bounce@simulator.amazonses.com`: accepted, then bounces.
+  - `complaint@simulator.amazonses.com`: accepted, then marked as spam.
+- Sign in on a new device. The code should arrive by email. Check `crm.email_message` for a row with status `sent`.
+- Send a Donor Newsletter test to a Gmail address and confirm Gmail shows its own "Unsubscribe" link beside the sender. That link uses the `List-Unsubscribe` headers the newsletter carries.
+
+Not handled by the app yet: SES bounce and complaint notices. Watch the SES reputation dashboard, and remove addresses that bounce.
 
 ### AI: mock to Claude
 
@@ -136,6 +187,7 @@ Check `core.ai_call_log` for rows with status `error` or `timeout` and their mes
 1. Ask what the app shows.
    - **Offline:** they have no signal. Entries are safe on the phone.
    - **Sign in to upload:** their sign-in ended. They sign in again where there is signal.
+   - **"This account does not have the Field staff role":** give them the Field staff role on their user page. Entries already on the phone are kept and upload afterwards.
    - **Needs attention** on an entry: the server refused it. They open the entry, read the message, fix it and save.
 2. Ask them to open **Settings** and tap **Sync now** while they have signal.
 3. Check that their account is active in **Users**.
@@ -164,6 +216,8 @@ Photos and documents are in S3, not in the database. `[TBD: S3 versioning or bac
 
 ### Deploy a new version
 
+Before sharing or merging a branch, run `npm run check:clone`. It clones the branch into a temporary folder, installs packages and loads the app, so a file that was never committed fails there and not on a teammate's computer.
+
 1. Merge the change into `main` through a pull request.
 2. Run the migrations against the production database **before** the new code receives traffic: `npm run migrate` with the production settings. `[TBD: who runs this and from where]`
 3. Deploy the new version to Elastic Beanstalk. `[TBD: deploy command or console steps]`
@@ -171,10 +225,15 @@ Photos and documents are in S3, not in the database. `[TBD: S3 versioning or bac
 
 The field app updates itself. Phones download the new version in the background and use it the next time the app is opened.
 
-### Replace the placeholder logo
+### Change the logo
 
-1. Put the real files in `public/brand/` with the same names: `icon.svg`, `icon-white.svg`, `logo.svg`, `logo-white.svg`, `favicon.ico`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`.
-2. Deploy. No other file changes.
+The files in `public/brand/` are made from the original artwork by a script, at the sizes the pages show.
+
+1. Put the new artwork in `project-instructions/Logos/` (same file names as before; see `Logos/README.md`).
+2. Run `npm run brand:build`. It rewrites the logo, favicon and app icon files in `public/brand/`.
+3. Commit the changed files and deploy. Installed field apps pick up the new icons by themselves.
+
+The horizontal `logo-full-*` artwork received in December 2026 misspells "Association" as "Assocation", so the site shows the icon with the name as text beside it. When corrected files arrive, see the note at the top of `scripts/build-brand.js`.
 
 ### Rotate secrets
 

@@ -32,7 +32,7 @@
 <% if (problems.rawNumbers.length) { %>
   <div class="alert alert-warning" role="status">
     <%- icon('alert') %>
-    <div><strong>Typed numbers found:</strong> <% problems.rawNumbers.forEach(function (n, i) { %><span class="raw-number"><%= n %></span><%= i < problems.rawNumbers.length - 1 ? ' ' : '' %><% }) %>. These did not come from the data. Replace each with a placeholder such as {{F1}}, or check it by hand (a year is fine).</div>
+    <div><strong>Typed numbers found:</strong> <% problems.rawNumbers.forEach(function (n, i) { %><span class="raw-number"><%= n %></span><%= i < problems.rawNumbers.length - 1 ? ' ' : '' %><% }) %>. These did not come from the data. Replace each with a placeholder such as {{F1}}, or check it by hand. Dates and years are not flagged.</div>
   </div>
 <% } %>
 
@@ -112,9 +112,11 @@
             <button class="button" type="submit" <%= !update.body.trim() || problems.unknown.length ? 'disabled' : '' %>><%- icon('check') %> Approve</button>
           </form>
           <hr class="rule">
-          <form method="post" action="/admin/updates/<%= update.id %>/regenerate" data-confirm="Replace the saved text with a new AI draft? Your edits to the text will be lost." data-once>
+          <%# data-ai-draft: admin-updates.js shows a loading state while the server waits for the AI. %>
+          <form method="post" action="/admin/updates/<%= update.id %>/regenerate" data-confirm="Replace the saved text with a new AI draft? Your edits to the text will be lost." data-ai-draft>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button button-outline" type="submit"><%- icon('sparkle') %> Draft again with AI</button>
+            <button class="button button-outline" type="submit" data-busy-label="Drafting&hellip;"><%- icon('sparkle') %> Draft again with AI</button>
+            <p class="ai-status" role="status" data-ai-status="The AI is writing the draft. This can take up to a minute. Please keep this page open." hidden></p>
           </form>
           <form method="post" action="/admin/updates/<%= update.id %>/delete" data-confirm="Delete this draft for good? It has not been sent to anyone.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -143,4 +145,4 @@
   </div>
 </div>
 <%- include('../partials/editor-assets') %>
-<%- include('../partials/bottom') %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-updates.js'] }) %>

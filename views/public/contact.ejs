@@ -19,7 +19,8 @@
   </section>
 
   <section class="band band-flush">
-    <div class="container split split-contact">
+    <%# The two cards appear one after the other, like the cards on every other page. %>
+    <div class="container split split-contact" data-reveal-group>
       <%# No named contact person yet (v0.2), so the card shows the office. All of it is editable in Site Management. %>
       <div class="card card-static">
         <h2 class="h2-small"><%= page.contact_name.text %></h2>

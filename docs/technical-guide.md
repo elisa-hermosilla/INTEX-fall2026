@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 1, 2026. Updated for version 0.2.
+December 1, 2026. Updated for version 0.3.
 
 Check against the finished build before publishing.
 
@@ -45,22 +45,24 @@ src/app.js                 Express setup and middleware order
 src/config.js              The only file that reads environment variables
 src/view-helpers.js        icon(), date and number formatters for templates
 src/middleware/            session.js, security.js (headers, CSRF, rate limits), auth.js
-src/routes/auth.js         Sign-in, MFA, invites, sign-out
+src/routes/auth.js         Sign-in, MFA, invites, forgot password, sign-out
 src/routes/media.js        Serves photos and documents with consent checks
 src/routes/public/         Public pages and forms
 src/routes/admin/          Admin site, one file per area (crm, entries, stories, updates, projects,
                            university, site, users, data, audit)
 src/routes/app/            Field app shell, service worker template, sync API
-src/services/              accounts, audit, entries, consent, images, inquiries, markdown, charts,
-                           content (versions), donor-updates, university, site-contact
+src/services/              accounts, password-reset, audit, entries, consent, images, inquiries,
+                           markdown, charts, content (versions), donor-updates, university, site-contact
 src/storage/               File storage (disk or S3)
-src/email/                 Email (dev or SES)
+src/email/                 Email: index.js sends (dev or SES), render.js builds each message
 src/ai/                    AI features (mock or Claude)
 src/db/                    Knex config, migrations/, seed.js, seed-data/
-views/                     EJS templates; shared pieces in views/partials/ and views/admin/partials/
+views/                     EJS templates; shared pieces in views/partials/ and views/admin/partials/;
+                           email templates in views/emails/
 public/                    Static files: css/, js/, brand/, app/ (field app),
                            vendor/ (Leaflet map, Toast UI Editor)
-scripts/                   One-off scripts (placeholder brand files, photo import, AI accuracy test)
+scripts/                   One-off scripts (logo and icon build, photo import, fresh clone check,
+                           AI accuracy test)
 tests/                     Playwright acceptance scripts
 docs/                      These documents
 ```
@@ -75,7 +77,7 @@ docs/                      These documents
 6. **Report views.** `report.v_approved_entry` and the views built on it include approved entries only. `report.v_publishable_photo` and `report.v_public_story` also apply the consent rules.
 7. **Public pages.** Public routes read the report views directly, with no caching.
 
-An item leaves the phone's outbox only after the server confirms it. If the session has expired, the API answers 401, the phone keeps everything, and the app asks the worker to sign in.
+An item leaves the phone's outbox only after the server confirms it. If the session has expired, the API answers 401, the phone keeps everything, and the app asks the worker to sign in. If the account does not hold the Field staff role, the API answers 403 `not_field`; the phone also keeps everything and tries again later, so nothing is lost if the role is given back.
 
 ## Configuration
 
@@ -85,7 +87,7 @@ All settings are environment variables read in `src/config.js`. `.env.example` l
 | --- | --- |
 | `PORT` | Port the app listens on. Default 3000. The app listens on every network interface (`0.0.0.0`) and prints its local network address at start, so a phone on the same Wi-Fi can open it. Offline mode, install, camera and GPS need HTTPS, so test those on the deployed site. |
 | `NODE_ENV` | `development` or `production`. Production turns on secure cookies, the HTTPS redirect and HSTS. |
-| `APP_BASE_URL` | Public address of the site, used in emailed links. |
+| `APP_BASE_URL` | Public address of the site, used for every link and for the logo image in emails. Default `http://localhost:3000`. |
 | `SESSION_SECRET` | Signs session cookies and hashes codes and tokens. Required in production. |
 | `DATABASE_URL` | PostgreSQL connection string. |
 | `DATABASE_SSL` | `true` for Supabase and RDS. `false` only for a local database. |
@@ -94,8 +96,10 @@ All settings are environment variables read in `src/config.js`. `.env.example` l
 | `STORAGE_MODE` | `disk` (development) or `s3` (production). |
 | `STORAGE_DIR` | Folder used in disk mode. |
 | `S3_BUCKET` | Bucket used in s3 mode. |
-| `EMAIL_MODE` | `dev` (save and print, do not send) or `ses` (Amazon SES). |
-| `EMAIL_FROM` | From address. In ses mode it must be on the verified domain. |
+| `EMAIL_MODE` | `dev` (save, print the text and write the HTML to `storage/dev-emails/`; do not send) or `ses` (Amazon SES). |
+| `EMAIL_FROM` | From address, the address only. In ses mode it must be on the verified domain. The older form `Name <address>` is still understood. |
+| `EMAIL_FROM_NAME` | The name shown beside the From address. Default "Solomon Rise & Care Association". |
+| `EMAIL_REPLY_TO` | Optional address replies go to, when it is not `EMAIL_FROM`. |
 | `AI_MODE` | `mock` (built-in fake answers) or `claude` (the Claude API). |
 | `ANTHROPIC_API_KEY` | Key for the Claude API. |
 | `AI_MODEL` | Model name. Default `claude-haiku-5-5`. |
@@ -110,10 +114,31 @@ Each has one entry file. No other code touches the service behind it. Changing m
 | Module | File | Modes | Notes |
 | --- | --- | --- | --- |
 | Storage | `src/storage/index.js` | `disk`, `s3` | `save()`, `get()`, `delete()` by storage key, for example `photos/2026/12/<uuid>.jpg`. |
-| Email | `src/email/index.js` | `dev`, `ses` | Every message is saved to `crm.email_message` first. A failed send is recorded as failed and never throws. |
+| Email | `src/email/index.js` | `dev`, `ses` | Every message is saved to `crm.email_message` first. A failed send is recorded as failed and never throws. See "Email" below. |
 | AI | `src/ai/index.js` | `mock`, `claude` | Every call is logged to `core.ai_call_log`. A failed call returns `{ ok: false }` and never throws. |
 
 All images and documents are served through `src/routes/media.js`, never straight from storage. Each request re-checks consent, hidden status and publication.
+
+## Email
+
+Every email is a branded HTML message with a plain-text version (version 0.3).
+
+- **Sending:** `send()` in `src/email/index.js` takes `to`, `subject`, `text`, `html`, `type`, and optionally `headers` (a list of `{ name, value }`), `replyTo`, `contactId`, `inquiryId`, `sentByUserId` and `storedBody`. It resolves to `{ ok: true, id, devFile }` or `{ ok: false, id, error }` and never throws.
+- **What is saved:** the plain-text version goes in `crm.email_message.body`. For sign-in codes, invite links and reset links in ses mode, the short `storedBody` is saved instead, so a working code or link is never kept.
+- **SES mode:** sends both parts (`Body: { Html, Text }`), From as `"Name" <address>`, the Reply-To address, and any extra headers. No credentials are passed: the AWS SDK's default chain finds them (access keys in `.env` on a laptop, the instance role on Elastic Beanstalk).
+- **Dev mode:** prints the text version to the terminal and writes the HTML to `storage/dev-emails/<timestamp>-<type>.html`, printing that path, so the email can be opened in a browser.
+- **Building a message:** `render(name, data)` in `src/email/render.js` is async and resolves to `{ subject, html, text, type }`. The usual call is `email.send({ to, ...(await render('invite', data)) })`.
+- **Templates:** `views/emails/layout.ejs` is the shared HTML layout (600 px table, inline styles, the stacked logo on a white header, footer with the office address and why the person got the email, a hidden preheader). Each email is `views/emails/<name>.ejs` plus `<name>.txt.ejs` for the text version; `layout.txt.ejs` wraps the text.
+- **Colors:** email programs ignore CSS variables, so the brand colors are repeated once as constants in `render.js`, copied from `public/css/tokens.css`. Change both together.
+- **Donor Newsletter:** carries the unsubscribe link in the footer and the `List-Unsubscribe` and `List-Unsubscribe-Post` headers. `POST /unsubscribe/:contactId/:token` in `src/routes/public/updates.js` answers the mail program's one-click request.
+- **Preview:** `/admin/email-templates` (admins only, `src/routes/admin/emails.js`) shows every template with sample data, as HTML and as text, and has **Send test email to me**. Test sends are saved with type `other` and a `[TEST]` subject.
+
+### Add an email
+
+1. Add an entry to `TEMPLATES` in `src/email/render.js`: `type` (the value saved in `crm.email_message.email_type`), `label`, `subject`, `preheader`, `reason` and `sample` data.
+2. Add `views/emails/<name>.ejs` and `views/emails/<name>.txt.ejs`. Print every value with `<%= %>`. Use the `button()` helper for a button; it also writes the link out as text under it.
+3. If `type` is new, add it to the CHECK constraint on `crm.email_message.email_type` in a migration (see `20261203000100_v03_email_types.js`).
+4. Open `/admin/email-templates` to check it.
 
 ## Sessions and security
 
@@ -122,9 +147,12 @@ Middleware order is set in `src/app.js`.
 - **HTTPS redirect and headers** (`src/middleware/security.js`): redirect to HTTPS in production, a content security policy that allows only our own scripts, and HSTS in production.
 - **Sessions** (`src/middleware/session.js`): stored in `public.session` through the Knex pool. The cookie `srca.sid` is httpOnly, secure in production, and SameSite=Lax. Admin sessions end after 8 hours of inactivity. Field app sessions last 30 days and renew on each request.
 - **Sign-in** (`src/routes/auth.js`, `src/services/accounts.js`): bcrypt passwords, a 6-digit emailed code valid for 10 minutes, a 30-day trusted-device cookie `srca.td`, lockout for 15 minutes after 5 failed passwords. Codes and tokens are stored as keyed hashes.
-- **Roles** (`src/middleware/auth.js`): `requireAdminSite`, `requirePermission('can_publish')` and `requireAdmin` check the yes/no columns on `core.role` on the server for every route.
-- **CSRF:** one token per signed-in session, sent as the hidden field `_csrf`. Multipart forms send it in the URL (`?_csrf=`). The field app API instead requires the header `X-Requested-With: srca-app`.
-- **Rate limits:** 5 public form submissions per IP per hour, and 30 sign-in attempts per IP per 15 minutes. Counters are in memory per instance.
+- **Roles** (`src/middleware/auth.js`): `requireAdminSite`, `requirePermission('can_publish')` and `requireAdmin` check the yes/no columns on `core.role` on the server for every route. Each loaded user also has `hasAdminAccess` (holds Admin, Editor or Viewer) and `hasFieldAccess` (holds Field staff).
+- **Where people land** (`destination()` in `src/routes/auth.js`): anyone with `hasAdminAccess` gets an admin session and lands on `/admin`. Someone with Field staff alone gets a field session and lands on `/app/`. A `next` address under `/app` is honored for an admin-site user only if they also hold Field staff; then they get a field session.
+- **Field app access:** `GET /app/` redirects a signed-in admin-site user without Field staff to `/admin`. Every `/app/api` route answers 403 `not_field` to a user without `hasFieldAccess`. People with both kinds of role see **Field app** in the admin sidebar and **Admin site** on the app's home screen (the bootstrap response carries `user.adminSite`). A field session is still refused by the admin site, so that button leads to sign-in.
+- **Forgot your password** (`src/services/password-reset.js`, routes in `src/routes/auth.js`): `/forgot-password` always shows the same message. An active user is emailed a link holding a random token; only its keyed hash is stored in `core.user_invite` with purpose `reset`, valid 60 minutes, single use. A new request cancels earlier unused links. `/reset-password/:token` applies the usual password rules. A finished reset ends all of that user's sessions, deletes their trusted devices, writes a `password_reset` marker row in `core.sign_in` (which lifts a lockout), clears `must_change_password`, and sends a "password changed" email. The email is sent without waiting, so known and unknown addresses answer in the same time.
+- **CSRF:** one token per signed-in session, sent as the hidden field `_csrf`. Multipart forms send it in the URL (`?_csrf=`). The field app API instead requires the header `X-Requested-With: srca-app`. The forgot-password and reset forms are used signed out, so they carry a token kept in the visitor's anonymous session (`anonymousCsrfToken`, `anonymousCsrfValid`).
+- **Rate limits:** 5 public form submissions per IP per hour, 30 sign-in attempts per IP per 15 minutes, and for reset requests 5 per IP per hour and 3 per typed email address per hour. When the per-address limit is reached the usual page is shown and no email is sent. Counters are in memory per instance.
 - **Audit log:** `src/services/audit.js`. Call `audit.log()` from every route that writes.
 
 ## The service worker and versions
@@ -139,7 +167,18 @@ Middleware order is set in `src/app.js`.
 - `db/srandc_database.sql` is the baseline. `npm run db:setup` rebuilds from it and **wipes all data**. Development only.
 - Later schema changes are Knex migrations in `src/db/migrations/`. Run them with `npm run migrate`.
 - `npm run db:seed` rebuilds the demo data. It clears projects, entries, contacts, inquiries, stories and university data first. It keeps staff accounts, lookups and the audit log.
-- `npm run photos:import` copies the photos SR&C gave the team into file storage through the storage module, at three sizes each. iPhone HEIC files are converted to JPEG with the `heic-convert` package (a development dependency). Run it once per computer or bucket, before `db:seed`. The seed reads the manifest the import writes (`photos/srandc/manifest.json`) and creates the `core.photo` rows, alt text and consent records. Without the import, the seed uses placeholder pictures. Photos are never committed to Git.
+- `npm run photos:import` copies the photos SR&C gave the team into file storage through the storage module, at three sizes each. iPhone HEIC files are converted to JPEG with the `heic-convert` package (a development dependency). Run it once per computer or bucket. If the source folder (`project-instructions/Usable SR&C Resources/`) is missing it says so and stops without an error; the app still runs and photos show as placeholders. After a database rebuild, run it before `db:seed`. The seed reads the manifest the import writes (`photos/srandc/manifest.json`) and creates the `core.photo` rows, alt text and consent records. Without the import, the seed uses placeholder pictures. Photos are never committed to Git.
+
+### Logo and icons
+
+- The files in `public/brand/` are built from SR&C's artwork by `npm run brand:build` (`scripts/build-brand.js`) and are committed. The artwork lives in `project-instructions/Logos/`, which is not in Git and is never read while the app runs. Run the script only when the artwork changes.
+- It writes each logo at the size shown and at double size (`name.png`, `name@2x.png`), plus `favicon.ico` (16, 32, 48), `favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `apple-touch-icon.png`.
+- `views/partials/logo.ejs` is the only place a page asks for the logo. `variant` is `white` (white icon with the name as text, for teal backgrounds), `color` (color icon with the name as text), `icon` (the icon alone; add `tone: 'white'` on teal) or `stacked` (the full color logo, used on sign-in pages and in emails).
+- **The horizontal `logo-full-*` artwork is deliberately not used.** In the files received in December 2026 its small print reads "Rise & Care Assocation". The site shows the icon with the name as real text instead. When corrected files arrive, see the note at the top of `scripts/build-brand.js`.
+
+### Check that a fresh clone runs
+
+`npm run check:clone` (`scripts/check-clone.js`) clones the current branch into a temporary folder outside the project, runs `npm ci`, loads the app with a dummy environment and resolves every `require()` in `src/` and `scripts/`. It only sees committed files. Run it before sharing a branch. It exists because a `.gitignore` rule once hid `src/storage/` from Git; top-level ignore rules now start with `/`.
 
 ### What is real in the seed
 
@@ -184,6 +223,23 @@ Update the ERD and the database documentation with these.
 | Titles changed for pages `get-involved`, `info` (now "Impact & Results") and `business-profiles` (now "Projects & Businesses") | The slugs are kept as identifiers so text and version history stay |
 | New blocks `tagline` (home) and `contact_phone_1`, `contact_phone_2`, `contact_address` (contact) | Real tagline and office contact details |
 
+**Migration `20261203000100_v03_email_types.js`** (version 0.3)
+
+| Change | Why |
+| --- | --- |
+| `password_reset` and `password_changed` added to the values allowed in `crm.email_message.email_type` (CHECK constraint `email_message_ck2`); column comment updated | The two forgot-password emails |
+
+**Migration `20261203000200_v03_password_reset_and_roles.js`** (version 0.3)
+
+| Change | Why |
+| --- | --- |
+| `core.user_invite.purpose varchar(20) NOT NULL DEFAULT 'invite'`, with CHECK `user_invite_purpose_ck` (`invite` or `reset`); table and column comments updated | Reset links share the invite table: `invite` is an admin-sent set-password link (72 hours), `reset` is a link requested on the Forgot your password page (60 minutes) |
+| `password_reset` added to the values allowed in `core.sign_in.end_reason` (CHECK `sign_in_ck2`) | Sessions ended by a password reset |
+| `password_reset` added to the values allowed in `core.sign_in.outcome` (CHECK `sign_in_ck3`); column comment updated | A marker row written when a password is reset. It is not a sign-in; it is what lifts a lockout |
+| Demo data only: a `core.user_role` row giving `admin.demo@example.org` the Field staff role, if that account exists | To show the switch between the admin site and the field app. Does nothing in production |
+
+No tables were added in version 0.3.
+
 Check `src/db/migrations/` for the full list.
 
 ## How to extend
@@ -205,9 +261,26 @@ Shared public pieces:
 
 Include `views/admin/partials/list-head.ejs` for the tabs with counts, the search box, the Filters pop-up and Clear filters. Its header comment lists the values to pass. `public/js/admin-list.js` applies filters at once and loads more rows on scroll for a link marked `data-load-more`. Use `<a class="back-link">` instead of breadcrumbs.
 
+### Put a short form in a pop-up
+
+Short add and edit forms open in a pop-up (version 0.3). Each is still written once, as a normal page. `public/js/admin-modal.js` is loaded on every admin page; its header comment is the full contract.
+
+1. Write the form as a full page with its own GET route. Wrap the part to show in `<div data-modal-form>`. The page's `<h1>` becomes the pop-up title, or set `data-modal-title`.
+2. Give the form's Cancel link `data-modal-cancel`.
+3. Open it with an ordinary link: `<a href="/admin/..." data-modal>`. Add `data-modal-size="wide"` for a wider pop-up. Without JavaScript the link simply opens the page.
+4. In the POST route keep POST/Redirect/GET with `req.flash`. On a validation error, render the same form page again with status 400; the pop-up shows it in place.
+
+How it works:
+
+- The script fetches the page, takes the `data-modal-form` part and shows it in one shared `<dialog>`. Saving posts the form in the background with the header `X-Modal: 1`.
+- For those posts, a middleware at the top of `src/routes/admin/index.js` answers a redirect as JSON, `{ redirect: url }`, instead of a 302. Otherwise `fetch()` would follow the redirect itself and use up the one-time flash message before the person saw the page.
+- After new content is put in a pop-up, the event `admin:content` is sent from it. Scripts that set up fields listen for it: `admin-editor.js` (the visual editor) and `admin-picker.js` (the searchable project picker).
+- A `<dialog>` already in the page (opened with `data-open-dialog="id"`) gets the same head with a title and an X button, closes on Escape and on a click outside, asks first if a form in it has unsaved changes, and scrolls inside its rounded corners. Add `data-no-upgrade` to a dialog that must be left alone (the Site Management preview).
+- Flash messages in the admin site get a dismiss button from the same script. `data-clear-query="name"` on an element removes that marker from the address, so a reload does not show a message again.
+
 ### Add a long text field with the visual editor
 
-Put `data-rich-editor` on the `<textarea>` and include `views/admin/partials/editor-assets.ejs` on the page. `public/js/admin-editor.js` turns it into a Word-style editor (Toast UI Editor, vendored in `public/vendor/toastui/`, loaded only on admin editing pages). The value still saves as Markdown, and the server renders Markdown with raw HTML off (`src/services/markdown.js`). Without JavaScript the plain textarea is used.
+Put `data-rich-editor` on the `<textarea>` and include `views/admin/partials/editor-assets.ejs` on the page. `public/js/admin-editor.js` turns it into a Word-style editor (Toast UI Editor, vendored in `public/vendor/toastui/`, loaded only on admin editing pages). The value still saves as Markdown, and the server renders Markdown with raw HTML off (`src/services/markdown.js`). Without JavaScript the plain textarea is used. The editor also starts on a textarea that arrives inside a pop-up, as long as the page that opens the pop-up includes the editor assets.
 
 ### Change what Site Management can edit
 
@@ -236,12 +309,19 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 | `npm run test:field-sync` | Records 10 entries with photos offline in Chrome, reconnects, and checks nothing is lost or duplicated. |
 | `node tests/edit-conflict.test.js` | A change request made offline that conflicts with a reviewer's edit. |
 | `node tests/handoff.test.js` | Publish a page update, approve a field entry and export the CRM, each within three clicks of the dashboard. |
+| `npm run test:reset` | Forgot your password, end to end: request, read the link from the dev email output, reset, old password fails, new one works, the link cannot be reused, an unknown address gets the same page. Uses its own account, `reset.test@example.org`, which it leaves deactivated. Needs `EMAIL_MODE=dev`. |
+| `npm run test:roles` | Where each demo account lands after sign-in, and that only Field staff can use the field app and its API. Changes nothing. |
+| `npm run check:clone` | Proves the committed code runs from a fresh clone. |
 | `node tests/page-weight.js` | First-load size of the field app and every public page against the 1 MB budget. |
 | `node tests/shots.js <dir> <email> <password> <paths>` | Screenshots pages at phone and desktop widths. |
 | `npm run ai:accuracy` | Runs AI triage on the sample inquiries and reports accuracy. |
 
-In `EMAIL_MODE=dev` the sign-in code is printed to the server console and saved in `crm.email_message`.
+In `EMAIL_MODE=dev` the sign-in code is printed to the server console and saved in `crm.email_message`. The HTML of every email is also written to `storage/dev-emails/`.
+
+### One count for "waiting for review"
+
+`whereWaitingForReview` and `countWaitingForReview` in `src/services/entries.js` define what is waiting: an entry whose review status is pending or conflict, or an entry with an undecided change request. The Field Entries Pending tab, its count, the sidebar badge and the dashboard number all use it. Change the rule there and nowhere else.
 
 ## Known limits
 
-See `docs/BUILD-REPORT.md` (first draft) and `docs/BUILD-REPORT-v0.2.md` (version 0.2) for what is finished, what is not, and every `TODO:` left in the code.
+See `docs/BUILD-REPORT.md` (first draft), `docs/BUILD-REPORT-v0.2.md` (version 0.2) and `docs/BUILD-REPORT-v0.3.md` (version 0.3) for what is finished, what is not, and every `TODO:` left in the code.

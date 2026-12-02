@@ -1,60 +1,80 @@
-<%# Projects & Businesses: a card per project (with its primary photo) and a card per SR&C business. %>
+<%#
+  Projects & Businesses: a card per project and a card per SR&C business.
+  v0.3: two tabs (Projects / Businesses) that stay under the top bar while
+  scrolling, instead of one long page. Each tab is an ordinary link to
+  /projects or /projects?tab=businesses, so it works without JavaScript.
+  Locals: page, tab ('projects' | 'businesses'), projects, businesses, rate.
+%>
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
 <%- include('../partials/public-header', { active: 'info' }) %>
+<%
+  // The round map-pin button at the bottom-right of a card. It opens Impact &
+  // Results with this place's pin selected. Only shown when the place has
+  // coordinates, because otherwise it has no pin.
+  const mapButton = (item) => item.latitude === null || item.longitude === null ? '' :
+    `<p class="card-foot card-foot-end"><a class="map-pin-button" href="/impact?project=${item.id}#map" aria-label="Show ${escapeHtml(item.name)} on the map" title="Show on the map">${icon('map-pin', { size: 20 })}</a></p>`;
+%>
 <main id="main">
-  <section class="band band-intro band-compact">
+  <section class="band band-intro band-compact" data-reveal>
     <div class="container">
       <h1 class="page-title">Projects &amp; Businesses</h1>
       <p class="lead">Where SR&amp;C is working now, and the small businesses it has started. Numbers come from field entries a reviewer approved.</p>
-      <p class="pill-row"><a class="pill-link" href="#projects">Projects</a> <a class="pill-link" href="#businesses">Businesses</a> <a class="pill-link" href="/impact">See them on the impact map</a></p>
     </div>
   </section>
 
-  <section class="band" id="projects" aria-labelledby="projects-title">
+  <%# aria-current marks the tab being shown, for screen readers and for the highlight. %>
+  <nav class="page-tabs" aria-label="Projects or businesses">
     <div class="container">
-      <h2 id="projects-title">Projects</h2>
+      <ul>
+        <li><a href="/projects" <% if (tab === 'projects') { %>aria-current="page"<% } %>>Projects <span class="page-tabs-count"><%= projects.length %></span></a></li>
+        <li><a href="/projects?tab=businesses" <% if (tab === 'businesses') { %>aria-current="page"<% } %>>Businesses <span class="page-tabs-count"><%= businesses.length %></span></a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <% if (tab === 'projects') { %>
+  <section class="band band-follow" id="projects" aria-labelledby="projects-title">
+    <div class="container">
+      <h2 class="visually-hidden" id="projects-title">Projects</h2>
       <% if (projects.length === 0) { %><p class="muted">Projects will be listed here.</p><% } %>
       <div class="grid grid-3" data-reveal-group>
         <% projects.forEach(function (p) { %>
-          <article class="card project-card">
+          <article class="card project-card card-static">
             <%- include('partials/photo', { photo: p.photo, placeholder: 'Project photo', sizes: '(min-width: 860px) 33vw, (min-width: 640px) 50vw, 100vw' }) %>
             <p class="eyebrow"><%= p.pillar_name %></p>
             <h3 class="card-title"><%= p.name %></h3>
             <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= p.village %>, <%= p.province %></p>
             <p><%= p.description %></p>
             <p class="small muted"><%= fmtNumber(p.people_served) %> people served &middot; <%= fmtNumber(p.visits) %> visits<% if (p.last_updated) { %> &middot; updated <%= fmtDate(p.last_updated) %><% } %></p>
-            <p class="pill-row card-foot">
-              <a class="pill-link" href="/pillars/<%= p.pillar_slug %>">More about <%= p.pillar_name %><span class="visually-hidden"> (<%= p.name %>)</span></a>
-              <a class="pill-link" href="/impact?pillar=<%= p.pillar_code %>">On the map<span class="visually-hidden">: <%= p.name %></span></a>
-            </p>
+            <%- mapButton(p) %>
           </article>
         <% }) %>
       </div>
     </div>
   </section>
-
-  <section class="band band-surface" id="businesses" aria-labelledby="business-title">
+  <% } else { %>
+  <section class="band band-follow" id="businesses" aria-labelledby="business-title">
     <div class="container">
-      <h2 id="business-title">Businesses</h2>
+      <h2 class="visually-hidden" id="business-title">Businesses</h2>
       <p class="section-intro"><%= page.intro.text %></p>
       <% if (businesses.length === 0) { %><p class="muted">Business profiles will appear here.</p><% } %>
       <div class="grid grid-3" data-reveal-group>
         <% businesses.forEach(function (b) { %>
           <article class="card project-card">
             <%- include('partials/photo', { photo: b.photo, placeholder: 'Business photo', sizes: '(min-width: 860px) 33vw, (min-width: 640px) 50vw, 100vw' }) %>
-            <h3 class="card-title"><%= b.name %></h3>
+            <%# The name is the way into the business profile (v0.3: no separate button). %>
+            <h3 class="card-title"><a class="card-title-link" href="/businesses/<%= b.slug %>"><%= b.name %></a></h3>
             <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= b.village %>, <%= b.province %></p>
             <p><%= excerpt(b.description, 140) %></p>
             <p class="small muted">
               <% if (b.start_date) { %>Started <%= fmtDate(b.start_date) %> &middot; <% } %>
               <% if (b.employees !== null) { %><%= fmtNumber(b.employees) %> employed<% } else { %>No approved metrics yet<% } %>
             </p>
-            <%# No hand-typed "progress" bar: the trend comes from approved monthly reports. %>
-            <%- include('partials/sparkline', { rows: b.monthly }) %>
+            <%# v0.3: no growth chart on the card (a business can also shrink); the profile page has the full history. %>
             <% if (b.monthly_revenue !== null) { %>
               <p class="small">Latest month: <%= fmtMoney(b.monthly_revenue, 'SBD') %><% if (b.revenueUsd !== null) { %> (about <%= fmtMoney(b.revenueUsd) %> USD)<% } %></p>
             <% } %>
-            <p class="pill-row card-foot"><a class="pill-link" href="/businesses/<%= b.slug %>">Business profile<span class="visually-hidden">: <%= b.name %></span></a></p>
+            <%- mapButton(b) %>
           </article>
         <% }) %>
       </div>
@@ -63,5 +83,6 @@
       <% } %>
     </div>
   </section>
+  <% } %>
 </main>
 <%- include('../partials/public-footer') %>

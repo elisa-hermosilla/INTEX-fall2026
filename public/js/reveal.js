@@ -45,6 +45,20 @@
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
 
+    // Every section loads in, including ones nobody marked (v0.3). A section
+    // of <main> that has no data-reveal anywhere in it gets it here, on its
+    // container. public.css hides exactly these sections from the first paint
+    // with a :has() selector, so this is only done in browsers that
+    // understand :has(); elsewhere those sections are simply shown.
+    var hasSupport = window.CSS && CSS.supports && CSS.supports('selector(:has(*))');
+    if (hasSupport) {
+      document.querySelectorAll('main > section:not([data-reveal])').forEach(function (section) {
+        if (section.querySelector('[data-reveal], [data-reveal-group]')) return;
+        var box = section.querySelector(':scope > .container');
+        if (box) box.setAttribute('data-reveal', '');
+      });
+    }
+
     document.querySelectorAll('[data-reveal], [data-reveal-group]').forEach(function (el) { observer.observe(el); });
 
     // Safety net: if something goes wrong and items are still hidden after a

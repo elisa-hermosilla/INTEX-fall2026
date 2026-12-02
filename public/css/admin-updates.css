@@ -121,3 +121,39 @@ details summary {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------------------------------------------------------------- AI draft loading state (v0.3)
+   A small spinner inside the button while the server waits for the AI.
+   People who ask for reduced motion get the words only ("Drafting..."). */
+.spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.125em;
+  animation: spinner-turn 0.8s linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    display: none;
+  }
+}
+
+.ai-status {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
+}
+
+form[aria-busy="true"] button[type="submit"] {
+  cursor: progress;
+}

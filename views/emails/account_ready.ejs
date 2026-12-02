@@ -1,0 +1,6 @@
+<%# Sent once the password is set. Locals: firstName, link, fieldOnly. %>
+<h1 style="<%= S.h1 %>">Your account is ready</h1>
+<p style="<%= S.p %>">Hello <%= firstName %>,</p>
+<p style="<%= S.p %>">Your password is set and your account is ready to use<%= fieldOnly ? ' in the SR&C field app' : '' %>.</p>
+<%- button(fieldOnly ? 'Open the field app' : 'Sign in', link) %>
+<p style="<%= S.small %>">Each time you sign in on a new device we email you a 6-digit code.</p>

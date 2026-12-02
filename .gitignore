@@ -1,5 +1,8 @@
+# Top-level folders start with / so the rule cannot also match a folder of
+# the same name deeper in the project (that is how src/storage/ went missing).
+
 # Dependencies
-node_modules/
+/node_modules/
 
 # Secrets and local config (copy .env.example to .env)
 .env
@@ -7,17 +10,17 @@ node_modules/
 !.env.example
 
 # Team planning material: kept local, not part of the app
-project-instructions/
+/project-instructions/
 
 # Logs and OS/editor noise
 *.log
 npm-debug.log*
 .DS_Store
 Thumbs.db
-.vscode/
+/.vscode/
 
 # Local file storage (disk mode)
-storage/
+/storage/
 
 # Test output
-test-results/
+/test-results/

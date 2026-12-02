@@ -21,7 +21,7 @@
 
   <section class="band" id="focus-areas" aria-labelledby="focus-title">
     <div class="container">
-      <div class="section-head">
+      <div class="section-head" data-reveal>
         <div>
           <h2 id="focus-title">Three pillars of focus</h2>
           <p>Everything we do sits under one of three pillars. Each has its own page with goals, projects, stories and results.</p>
@@ -33,9 +33,9 @@
 
   <section class="band band-surface" id="board" aria-labelledby="board-title">
     <div class="container">
-      <h2 id="board-title">Board and leadership</h2>
+      <h2 id="board-title" data-reveal>Board and leadership</h2>
       <% if (board.length === 0) { %><p class="muted">Board members will be listed here.</p><% } %>
-      <ul class="grid grid-5 people">
+      <ul class="grid grid-5 people" data-reveal-group>
         <% board.forEach(function (m) { %>
           <%# "Read bio" is pushed to the bottom of every card so the row lines up whatever the title length. %>
           <li class="card card-flat person-card">
@@ -56,7 +56,7 @@
 
   <section class="band" id="legal-status" aria-labelledby="legal-title">
     <div class="container">
-      <div class="card card-static">
+      <div class="card card-static" data-reveal>
         <h2 class="h2-small" id="legal-title"><%- icon('shield', { size: 24 }) %> Legal status</h2>
         <div class="prose"><%- md(about.legal_status.text) %></div>
         <p><a class="pill-link" href="/documents">See annual reports and governance documents</a></p>

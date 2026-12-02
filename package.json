@@ -1,6 +1,6 @@
 {
   "name": "srca-intex",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Solomon Rise & Care Association: public site, admin site and field app (BYU INTEX Fall 2026)",
   "private": true,
   "main": "src/server.js",
@@ -15,13 +15,16 @@
     "migrate": "knex migrate:latest",
     "migrate:make": "knex migrate:make",
     "db:seed": "node src/db/seed.js",
-    "brand:placeholders": "node scripts/make-brand-placeholders.js",
+    "brand:build": "node scripts/build-brand.js",
     "ai:accuracy": "node scripts/ai-accuracy.js",
     "test:field-sync": "node tests/field-sync.test.js",
     "test:conflict": "node tests/edit-conflict.test.js",
     "test:handoff": "node tests/handoff.test.js",
     "test:weight": "node tests/page-weight.js",
-    "photos:import": "node scripts/import-photos.js"
+    "test:reset": "node tests/password-reset.test.js",
+    "test:roles": "node tests/roles.test.js",
+    "photos:import": "node scripts/import-photos.js",
+    "check:clone": "node scripts/check-clone.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

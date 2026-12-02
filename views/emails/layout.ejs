@@ -1,0 +1,77 @@
+<%#
+  The frame around every HTML email (see src/email/render.js for why emails
+  are built this way: tables and inline styles are the only things every
+  mail program draws the same).
+
+  Locals: subject, preheader, body (HTML, already escaped by its template),
+          reason, unsubscribeUrl (newsletter only), baseUrl, siteName,
+          office { address, email }, C (colors), S (styles), FONT.
+
+  Readable everywhere:
+    - Phone: the 600 px table shrinks to the screen (width 100%, max 600).
+    - Images off: the logo has alt text with its own color and size, and no
+      information is in a picture.
+    - Dark mode: the <style> block below swaps to light text on dark teal in
+      mail programs that honor it. Programs that remove <style> show the
+      light version, which sets both text and background itself, so it stays
+      readable whatever the program's own background is.
+  The <style> block holds only those two extras. Everything a mail program
+  needs to draw the email normally is inline.
+%><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title><%= subject %></title>
+<style>
+  @media only screen and (max-width: 620px) {
+    .pad { padding-left: 20px !important; padding-right: 20px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .page, .card, .foot { background: <%= C.darkCanvas %> !important; }
+    .card p, .card li, .card h1, .card h2, .card h3, .card td, .card th, .card div, .card blockquote { color: <%= C.darkText %> !important; }
+    .card blockquote, .card .box { background: transparent !important; border-color: <%= C.darkLink %> !important; }
+    .card a, .foot a { color: <%= C.darkLink %> !important; }
+    .foot, .foot p { color: <%= C.darkText %> !important; }
+    /* The button keeps its teal with white text in both modes. */
+    .card .btn a { color: <%= C.accentText %> !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:<%= C.canvas %>;">
+<%# Preview text an inbox shows after the subject. Hidden in the open email.
+    The trailing spaces stop the inbox from filling the preview with the
+    first words of the body. %>
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;"><%= preheader %><% for (let i = 0; i < 40; i++) { %>&nbsp;&zwnj;<% } %></div>
+<table role="presentation" class="page" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="<%= C.canvas %>" style="background:<%= C.canvas %>;">
+<tr><td align="center" style="padding:24px 12px;">
+
+  <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;">
+    <%# White header in both light and dark mode: the color logo needs it. %>
+    <tr><td align="center" bgcolor="<%= C.surface %>" style="padding:24px 24px 20px;background:<%= C.surface %>;border:1px solid <%= C.border %>;border-bottom:4px solid <%= C.accent %>;border-radius:10px 10px 0 0;">
+      <a href="<%= baseUrl %>/" style="text-decoration:none;"><img src="<%= baseUrl %>/brand/logo-stacked-color@2x.png" width="168" height="122" alt="Solomon Rise &amp; Care Association" style="display:block;border:0;width:168px;height:122px;font-family:<%= FONT %>;font-size:18px;line-height:1.3;font-weight:700;color:<%= C.ink %>;"></a>
+    </td></tr>
+
+    <tr><td class="card pad" bgcolor="<%= C.surface %>" style="padding:32px 40px 24px;background:<%= C.surface %>;border-left:1px solid <%= C.border %>;border-right:1px solid <%= C.border %>;font-family:<%= FONT %>;font-size:16px;line-height:1.55;color:<%= C.ink %>;">
+<%- body %>
+    </td></tr>
+
+    <tr><td class="foot pad" bgcolor="<%= C.canvas %>" style="padding:20px 40px 8px;background:<%= C.canvas %>;border:1px solid <%= C.border %>;border-radius:0 0 10px 10px;font-family:<%= FONT %>;font-size:13px;line-height:1.5;color:<%= C.muted %>;">
+      <p style="margin:0 0 12px;font-family:<%= FONT %>;font-size:13px;line-height:1.5;color:<%= C.muted %>;">
+        <strong><%= siteName %></strong><br>
+        <%= office.address %><br>
+        <a href="mailto:<%= office.email %>" style="color:<%= C.link %>;text-decoration:underline;"><%= office.email %></a>
+      </p>
+      <p style="margin:0 0 12px;font-family:<%= FONT %>;font-size:13px;line-height:1.5;color:<%= C.muted %>;"><%= reason %></p>
+      <% if (unsubscribeUrl) { %>
+      <p style="margin:0 0 12px;font-family:<%= FONT %>;font-size:13px;line-height:1.5;color:<%= C.muted %>;"><a href="<%= unsubscribeUrl %>" style="color:<%= C.link %>;text-decoration:underline;">Unsubscribe with one click</a></p>
+      <% } %>
+    </td></tr>
+  </table>
+
+</td></tr>
+</table>
+</body>
+</html>

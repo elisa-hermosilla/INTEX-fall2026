@@ -5,13 +5,14 @@
   <h1>Withdraw consent</h1>
 </div>
 
-<div class="card" style="max-width: 40rem">
+<%# data-modal-form: this part is what the pop-up shows when the page is opened from Photos & Consent (public/js/admin-modal.js). %>
+<div class="card withdraw-card" data-modal-form data-modal-title="Withdraw consent">
   <h2><%= person.full_name %></h2>
   <p>Current record: <%= status.label %><% if (person.is_child && person.guardian_name) { %> (guardian: <%= person.guardian_name %>)<% } %>.</p>
 
   <% if (person.withdrawn_at) { %>
     <div class="alert alert-info">Consent was already withdrawn on <%= fmtDate(person.withdrawn_at) %>. Nothing more to do.</div>
-    <p><a class="button button-outline" href="<%= back %>">Back</a></p>
+    <p><a class="button button-outline" href="<%= back %>" data-modal-cancel>Back</a></p>
   <% } else { %>
     <div class="alert alert-warning" role="note">
       <%- icon('alert') %>
@@ -33,7 +34,7 @@
         <span class="hint" id="reason-hint">For example: asked in person, or asked by a guardian. Do not record anything sensitive.</span>
       </div>
       <div class="button-row">
-        <a class="button button-outline" href="<%= back %>">Cancel</a>
+        <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
         <button class="button button-danger" type="submit">Withdraw consent for <%= person.full_name %></button>
       </div>
     </form>

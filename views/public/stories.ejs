@@ -1,8 +1,15 @@
-<%# Stories: every published story whose people have all given consent (report.v_public_story), with search. %>
+<%#
+  Stories: every published story whose people have all given consent
+  (report.v_public_story), with search.
+  v0.3: stories load a page at a time. "Load more" is an ordinary link (it
+  shows this page plus the next one), and load-more.js follows it by itself
+  when it scrolls into view, so the list just keeps going.
+  Locals: page, stories, search, moreUrl (null when everything is shown).
+%>
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
 <%- include('../partials/public-header', { active: 'info' }) %>
 <main id="main">
-  <section class="band band-intro band-compact">
+  <section class="band band-intro band-compact" data-reveal>
     <div class="container">
       <div class="section-head">
         <div>
@@ -19,16 +26,17 @@
     </div>
   </section>
 
-  <section class="band" aria-label="All stories">
+  <section class="band band-follow" aria-label="All stories">
     <div class="container">
       <% if (search) { %>
-        <p role="status"><%= stories.length %> <%= stories.length === 1 ? 'story matches' : 'stories match' %> &ldquo;<%= search %>&rdquo;. <a class="pill-link" href="/stories">Show all stories</a></p>
+        <p role="status"><% if (moreUrl) { %>Stories that match<% } else { %><%= stories.length %> <%= stories.length === 1 ? 'story matches' : 'stories match' %><% } %> &ldquo;<%= search %>&rdquo;. <a class="pill-link" href="/stories">Show all stories</a></p>
       <% } else if (stories.length === 0) { %>
-        <p class="muted">Stories appear here after a field entry is reviewed and everyone in it has given consent.</p>
+        <p class="muted">No stories have been published yet.</p>
       <% } %>
-      <div class="grid grid-3" data-reveal-group>
+      <div class="grid grid-3" id="story-list" data-reveal-group>
         <% stories.forEach(function (s) { %>
-          <article class="card story-card">
+          <%# data-item is how load-more.js tells which cards it already has. %>
+          <article class="card story-card" data-item="<%= s.id %>">
             <%- include('partials/photo', { photo: s.photo, placeholder: 'Story photo', sizes: '(min-width: 860px) 33vw, (min-width: 640px) 50vw, 100vw' }) %>
             <p class="eyebrow"><%= s.pillar_name %> &middot; <%= fmtDate(s.published_at) %></p>
             <h2 class="card-title"><%= s.title %></h2>
@@ -37,8 +45,12 @@
           </article>
         <% }) %>
       </div>
-      <p class="small muted page-note">Stories come from field staff and are published only after review, with the consent of everyone named or shown.</p>
+      <% if (moreUrl) { %>
+        <p class="load-more-row"><a class="pill-link" href="<%= moreUrl %>" data-load-more="#story-list">Load more stories</a></p>
+      <% } %>
+      <%# Tells screen reader users when more stories have been added. %>
+      <p class="visually-hidden" role="status" data-load-more-status></p>
     </div>
   </section>
 </main>
-<%- include('../partials/public-footer') %>
+<%- include('../partials/public-footer', { scripts: ['/js/load-more.js'] }) %>

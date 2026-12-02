@@ -64,22 +64,61 @@
   margin-top: 0;
 }
 
+/* The first band of content after a short intro band: v0.3 asked for less
+   empty space between a page's description and its cards. */
+.band-follow {
+  padding-top: var(--space-4);
+}
+
+/* A title row inside the intro band (Stories: title and search box) should
+   not add its own gap under the description. */
+.band-compact .section-head {
+  margin-bottom: 0;
+}
+
 /* ---------------------------------------------------------------- impact map
-   The team asked for a much taller map: most of the screen, but never so
-   tall that the heading and the "view as a list" link fall off a phone. */
+   v0.3: the map was wider than the page margins and taller than the window,
+   so part of it was always cut off. It now sits in the normal page container
+   and is short enough that the whole map, its heading and the top bar fit on
+   one screen (60% of the window height, within sensible limits). */
 .band-map {
   padding-top: var(--space-4);
-  padding-bottom: var(--space-4);
+  padding-bottom: var(--space-5);
 }
 
-.container-wide {
-  max-width: 96rem;
+.map-frame.map-fit {
+  height: 60vh;
+  min-height: 300px;
+  max-height: 560px;
+  /* Leaflet stacks its layers and buttons up to z-index 1000. "isolate" keeps
+     all of that inside the map box, so the map can never slide over the
+     sticky top bar or a pop-up form. */
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
 }
 
-.map-frame.map-tall {
-  height: 78vh;
-  min-height: 360px;
-  max-height: 900px;
+/* The map is "armed" for wheel zoom after a click or focus (see map.js).
+   A thicker border shows that state, so it is not signaled by behavior alone. */
+.map-frame.map-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Pop-up photos get a fixed 4:3 box. Without it the pop-up grows when the
+   photo arrives, after the map has already moved to fit it, and a tall photo
+   pushed the top of the pop-up out of the map. */
+.map-popup img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.map-help {
+  margin: var(--space-2) 0 0;
+}
+
+.map-help + p {
+  margin: var(--space-1) 0 0;
 }
 
 .band-map .section-head {
@@ -88,6 +127,122 @@
 
 .band-map .map-legend {
   margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- projects & businesses
+   Two tabs that stay under the top bar while the page scrolls. They are
+   ordinary links; the one for the page being shown has aria-current. */
+.page-tabs {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 10; /* above cards, below the top bar (40) and its menu */
+  background: var(--canvas);
+  border-bottom: 1px solid var(--border);
+}
+
+.page-tabs ul {
+  display: flex;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) 0 0;
+}
+
+.page-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-bottom: 3px solid transparent;
+  color: var(--ink-muted);
+  font-weight: 650;
+  text-decoration: none;
+  transition: color 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+.page-tabs a:hover,
+.page-tabs a:focus-visible {
+  color: var(--ink);
+  border-bottom-color: var(--border-strong);
+}
+
+/* The selected tab: darker text and a teal bar, not color alone. */
+.page-tabs a[aria-current='page'] {
+  color: var(--accent-dark);
+  border-bottom-color: var(--accent);
+}
+
+.page-tabs-count {
+  min-width: 1.6em;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* The round "show on the map" button at the bottom-right of a card. */
+.card-foot-end {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+
+.map-pin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px; /* a comfortable touch target */
+  height: 44px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent-dark);
+  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+.map-pin-button:hover,
+.map-pin-button:focus-visible {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* A card title that is a link (business cards): looks like the title,
+   underlines on hover and focus so it is still recognizable as a link. */
+.card-title-link {
+  color: var(--link);
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+.card-title-link:hover,
+.card-title-link:focus-visible {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- stories */
+.load-more-row {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-5) 0 0;
+}
+
+/* ---------------------------------------------------------------- privacy policy
+   Headings sat too close to the paragraph before them. */
+.prose-policy h2,
+.prose-policy h3,
+.policy-heading {
+  margin-top: var(--space-6);
+}
+
+.prose-policy h3 {
+  margin-top: var(--space-5);
+}
+
+.prose-policy > :first-child {
+  margin-top: 0;
 }
 
 /* ---------------------------------------------------------------- documents */
@@ -149,7 +304,9 @@
 @media (prefers-reduced-motion: reduce) {
   .project-card,
   .story-card,
-  .problem-card {
+  .problem-card,
+  .page-tabs a,
+  .map-pin-button {
     transition: none;
   }
 }

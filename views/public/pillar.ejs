@@ -43,7 +43,7 @@
     </div>
   </section>
 
-  <section class="band" id="projects" aria-labeledby="projects-title">
+  <section class="band" id="projects" aria-labelledby="projects-title">
     <div class="container">
       <h2 id="projects-title"><%= pillar.code === 'job_creation' ? 'Businesses' : 'Projects' %></h2>
       <% if (projects.length === 0) { %><p class="muted">Projects under this pillar will be listed here.</p><% } %>
@@ -57,7 +57,7 @@
             <% if (p.type !== 'business' || Number(p.people_served) > 0) { %><p class="small muted"><%= fmtNumber(p.people_served) %> people served &middot; <%= fmtNumber(p.visits) %> visits</p><% } %>
             <p class="pill-row card-foot">
               <% if (p.type === 'business') { %><a class="pill-link" href="/businesses/<%= p.slug %>">Business profile<span class="visually-hidden">: <%= p.name %></span></a><% } %>
-              <a class="pill-link" href="/impact?pillar=<%= pillar.code %>">On the map<span class="visually-hidden">: <%= p.name %></span></a>
+              <a class="pill-link" href="/impact?project=<%= p.id %>#map">On the map<span class="visually-hidden">: <%= p.name %></span></a>
             </p>
           </article>
         <% }) %>
@@ -66,7 +66,7 @@
   </section>
 
   <% if (story) { %>
-    <section class="band band-tint" aria-labeledby="story-title">
+    <section class="band band-tint" aria-labelledby="story-title">
       <div class="container split" data-reveal>
         <%- include('partials/photo', { photo: story.photo, placeholder: 'Story photo', sizes: '(min-width: 860px) 50vw, 100vw' }) %>
         <div>

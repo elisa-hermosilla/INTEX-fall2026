@@ -1,4 +1,4 @@
-<%# Create a story from an approved Story field entry. Locals: entry, people, defs, data, errors, photos. %>
+<%# Create a story from an approved Story field entry. Locals: entry, people, defs, data, errors, photos, photosOfEntry. %>
 <%- include('../partials/top') %>
 <a class="back-link" href="/admin/stories"><%- icon('arrow-left', { size: 16 }) %> Back to stories</a>
 <div class="page-head">
@@ -24,7 +24,7 @@
       <p class="small muted">Recorded by <%= entry.recorded_by_name %>. This is the raw story; rewrite it for the public.</p>
       <p class="note source-note"><%= entry.note %></p>
     </section>
-    <%- include('_people', { canWithdraw: false, back: '/admin/stories' }) %>
+    <%- include('_consent') %>
   </div>
 </div>
 <%- include('../partials/bottom') %>

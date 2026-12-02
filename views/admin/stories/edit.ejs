@@ -1,7 +1,8 @@
 <%#
-  Edit one story: draft, publish, version history, plus the consent of
-  everyone in it. Locals: story, base, defs, data, errors, draft, history,
-  entry, people, photosOfEntry, hiddenReasons, photos, md, canEdit, canWithdraw.
+  Edit one story: draft, publish and version history. Consent is only
+  shown here (the photos and one indicator); it is managed in Photos & Consent.
+  Locals: story, base, defs, data, errors, draft, history, entry, people,
+  photosOfEntry, hiddenReasons, photos, md, canEdit.
 %>
 <%- include('../partials/top') %>
 <a class="back-link" href="/admin/stories?tab=<%= story.archived_at ? 'archived' : story.published_at ? 'current' : 'unapproved' %>"><%- icon('arrow-left', { size: 16 }) %> Back to stories</a>
@@ -50,7 +51,7 @@
         <p class="hint">Saving a draft changes nothing on the public site. Publishing makes it live.</p>
       <% } %>
     </form>
-    <section aria-labeledby="preview-title">
+    <section aria-labelledby="preview-title">
       <h2 id="preview-title">Preview<%= draft ? ' (draft)' : '' %></h2>
       <%- include('../site/_preview', { record: {} }) %>
     </section>
@@ -88,21 +89,7 @@
       <% } %>
     </section>
 
-    <%- include('_people', { back: base }) %>
-
-    <section class="card">
-      <h2>Photos from this entry</h2>
-      <% if (photosOfEntry.length === 0) { %><p class="muted">The entry has no photos.</p><% } %>
-      <div class="photo-grid">
-        <% photosOfEntry.forEach(function (p) { %>
-          <figure>
-            <img class="photo" src="/media/<%= p.id %>/400" alt="<%= p.alt_text || 'Photo without a description' %>" width="400" height="300" loading="lazy">
-            <figcaption><span class="pill <%= p.is_public ? 'pill-success' : 'pill-danger' %>"><%= p.is_public ? 'Can be shown' : 'Not public' %></span></figcaption>
-          </figure>
-        <% }) %>
-      </div>
-      <p class="hint">Only photos that can be shown are offered as the story photo. <a href="/admin/stories/consent">See why a photo is not public</a>.</p>
-    </section>
+    <%- include('_consent') %>
 
     <section class="card">
       <h2>From the field</h2>

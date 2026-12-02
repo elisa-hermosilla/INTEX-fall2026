@@ -1,13 +1,13 @@
 <%# Privacy policy. Locals: body (Markdown). The cookie list below is always shown, whatever the policy text says. %>
-<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
+<%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
 <%- include('../partials/public-header') %>
 <main id="main">
   <section class="band band-intro">
     <div class="container story">
       <h1 class="page-title">Privacy policy</h1>
-      <div class="prose"><%- md(body) %></div>
+      <div class="prose prose-policy"><%- md(body) %></div>
 
-      <h2 class="h2-small" id="cookies">Cookies this site uses</h2>
+      <h2 class="h2-small policy-heading" id="cookies">Cookies this site uses</h2>
       <p>We use only the cookies the site needs to work. There are no advertising or tracking cookies, so there is no cookie banner.</p>
       <div class="table-wrap" role="region" aria-label="Cookies" tabindex="0">
         <table>

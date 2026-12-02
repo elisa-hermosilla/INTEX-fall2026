@@ -52,12 +52,20 @@
           <span class="item-title">
             <span><%= e.project_name %></span>
             <span class="entry-badges">
+              <%#
+                A row with an undecided change request shows only that badge.
+                Before v0.3 it also showed the entry's own status, so an
+                approved entry with a new request read "Change request,
+                Approved" and looked like a request that was already approved.
+                The entry's status is written in the small line below instead.
+              %>
               <% if (e.open_request_status === 'conflict') { %><span class="pill pill-danger">Conflict</span>
-              <% } else if (e.open_request_status) { %><span class="pill pill-talking">Change request</span><% } %>
-              <% if (e.status !== 'conflict') { %><span class="pill <%= pillClass(e.status) %>"><%= e.status_label %></span><% } %>
+              <% } else if (e.open_request_status) { %><span class="pill pill-pending">Change request waiting</span>
+              <% } else { %><span class="pill <%= pillClass(e.status) %>"><%= e.status_label %></span><% } %>
             </span>
           </span>
           <span class="small muted">
+            <% if (e.open_request_status && e.status !== 'pending' && e.status !== 'conflict') { %>On an entry that is already <%= e.status_label.toLowerCase() %> &middot; <% } %>
             <%= e.entry_type_label %> &middot; <%= fmtDate(e.entry_date) %> &middot; <%= e.recorded_by_name %> &middot; Synced <%= fmtDate(e.synced_at, { year: false }) %>
             <% if (e.expected_photos > 0) { %>&middot; <%= e.photos_received %> of <%= e.expected_photos %> photos<% } %>
             <% if (e.possible_duplicate_of_id) { %>&middot; <span class="bad">Possible duplicate</span><% } %>

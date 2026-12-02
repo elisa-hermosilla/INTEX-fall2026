@@ -209,3 +209,62 @@
     if (!inside) dialog.close();
   });
 })();
+
+// ---------------------------------------------------------------- partners strip
+// The strip of partner names scrolls by itself (a CSS animation, see
+// partners.ejs). Stopping it dead under the pointer looked abrupt, so here
+// the animation's speed is turned down gradually to a stop on hover or
+// keyboard focus, and back up to full speed afterwards (v0.3).
+//
+// Without this script the CSS still pauses the strip, and for people who ask
+// their device for reduced motion the strip does not move at all.
+(function () {
+  'use strict';
+
+  var strip = document.querySelector('[data-partner-strip]');
+  if (!strip || !strip.getAnimations || !window.requestAnimationFrame) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var track = strip.querySelector('.partner-track');
+  var animation = track && track.getAnimations()[0];
+  if (!animation) return;
+
+  // From here on the script is in charge; the CSS pause rule steps aside.
+  strip.classList.add('is-eased');
+
+  var RAMP_MS = 700; // time to go from full speed to a stop, or back
+  var rate = 1; // 1 = normal speed, 0 = stopped
+  var target = 1;
+  var frame = null;
+  var last = 0;
+  var hovering = false;
+  var focused = false;
+
+  // Changing the speed a little on every frame makes the strip glide to a
+  // stop instead of freezing.
+  function step(now) {
+    var change = (now - last) / RAMP_MS;
+    last = now;
+    rate = target > rate ? Math.min(target, rate + change) : Math.max(target, rate - change);
+    animation.playbackRate = rate;
+    frame = rate === target ? null : window.requestAnimationFrame(step);
+  }
+
+  function update() {
+    target = hovering || focused ? 0 : 1;
+    if (frame === null && rate !== target) {
+      last = window.performance.now();
+      frame = window.requestAnimationFrame(step);
+    }
+  }
+
+  // Only a real mouse counts as hovering. A finger tap also reports "enter"
+  // but never a matching "leave", which would leave the strip stopped.
+  strip.addEventListener('pointerenter', function (event) {
+    if (event.pointerType !== 'mouse') return;
+    hovering = true;
+    update();
+  });
+  strip.addEventListener('pointerleave', function () { hovering = false; update(); });
+  strip.addEventListener('focusin', function () { focused = true; update(); });
+  strip.addEventListener('focusout', function () { focused = false; update(); });
+})();

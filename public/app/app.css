@@ -780,3 +780,17 @@ input[type='radio'] {
     animation: none !important;
   }
 }
+
+/* The color icon on the sign-in screen and in the install pop-up. */
+.app-logo {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto var(--space-4);
+}
+
+/* "Forgot your password?" under the sign-in button on the first screen. */
+.setup-forgot {
+  text-align: center;
+  margin-top: var(--space-3);
+}

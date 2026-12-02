@@ -18,7 +18,7 @@
   <aside class="sidebar">
     <details open>
       <summary>
-        <span class="sidebar-brand"><%- include('../../partials/logo', { onDark: true, name: 'SR&C Admin', sub: 'Solomon Rise & Care' }) %></span>
+        <span class="sidebar-brand"><%- include('../../partials/logo', { variant: 'white', name: 'SR&C Admin', sub: 'Solomon Rise & Care' }) %></span>
         <span class="sidebar-menu-label"><%- icon('menu', { size: 18 }) %> Menu</span>
       </summary>
       <nav aria-label="Admin">
@@ -27,12 +27,14 @@
           <%- item('inquiries', '/admin/inquiries', 'mail', 'Inquiries', counts.inquiries) %>
           <%- item('entries', '/admin/entries', 'list', 'Field Entries', counts.entries) %>
           <%- item('stories', '/admin/stories', 'image', 'Stories') %>
-          <%# Photos & Consent belongs to Stories, so it sits indented under it. %>
-          <%- item('consent', '/admin/stories/consent', 'shield', 'Photos &amp; Consent', null, true) %>
+          <%# Photos & Consent is a top-level item (v0.3), no longer indented under Stories. %>
+          <%- item('consent', '/admin/stories/consent', 'shield', 'Photos &amp; Consent') %>
           <%- item('updates', '/admin/updates', 'send', 'Donor Newsletter') %>
           <%- item('projects', '/admin/projects', 'map-pin', 'Projects &amp; Businesses') %>
           <%- item('university', '/admin/university', 'graduation-cap', 'University Board') %>
           <%- item('site', '/admin/site', 'pencil', 'Site Management') %>
+          <%# Only for people who hold Field staff as well as an admin-site role. %>
+          <% if (user.hasFieldAccess) { %><%- item('fieldapp', '/app/', 'smartphone', 'Field app') %><% } %>
         </ul>
         <% if (user.isAdmin) { %>
           <p class="sidebar-group" id="nav-access">Admin only</p>
@@ -40,6 +42,7 @@
             <%- item('users', '/admin/users', 'users', 'Users &amp; Access') %>
             <%- item('data', '/admin/data', 'database', 'Manage Data') %>
             <%- item('audit', '/admin/audit', 'clock', 'Audit Log') %>
+            <%- item('emails', '/admin/email-templates', 'file', 'Email templates') %>
           </ul>
         <% } %>
       </nav>

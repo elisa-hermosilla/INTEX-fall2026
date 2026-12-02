@@ -1,0 +1,56 @@
+<%#
+  One photo: who is in it and whether each person gave consent (v0.3).
+  Photos & Consent opens this in a pop-up when a photo card is pressed; the
+  part marked data-modal-form is what the pop-up shows. Without JavaScript the
+  card is an ordinary link and this is a normal page.
+
+  Each person has a check or an X WITH words ("Consent given" / the reason),
+  so the meaning never depends on color. Consent is withdrawn from here; that
+  link opens the same confirmation page as before, inside the pop-up.
+
+  Locals: photo (with people and reasons), back, canWithdraw.
+%>
+<%- include('../partials/top') %>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
+<div class="page-head">
+  <h1>People in this photo</h1>
+</div>
+
+<div class="card consent-detail" data-modal-form data-modal-title="People in this photo">
+  <img class="photo" src="/media/<%= photo.id %>/800" alt="<%= photo.alt_text || 'Photo without a description' %>" width="800" height="600">
+  <p class="small muted">
+    <% if (photo.entry_id) { %><a href="/admin/entries/<%= photo.entry_id %>"><%= photo.project_name %></a>, <%= fmtDate(photo.entry_date) %><% } else { %>Staff upload<% } %>
+  </p>
+
+  <% if (photo.is_public) { %>
+    <p class="consent-indicator ok"><%- icon('check', { size: 20 }) %> <strong>Can be shown on the public site</strong></p>
+  <% } else { %>
+    <p class="consent-indicator bad"><%- icon('x', { size: 20 }) %> <strong>Not public</strong></p>
+    <ul class="small"><% photo.reasons.forEach(function (r) { %><li><%= r %></li><% }) %></ul>
+  <% } %>
+
+  <h2 class="consent-people-title">People</h2>
+  <% if (photo.people.length === 0) { %>
+    <p class="muted">No identifiable people were recorded in this photo.</p>
+  <% } else { %>
+    <ul class="consent-people">
+      <% photo.people.forEach(function (person) { %>
+        <li>
+          <span class="consent-mark <%= person.consent.ok ? 'ok' : 'bad' %>"><%- icon(person.consent.ok ? 'check' : 'x', { size: 20 }) %></span>
+          <div>
+            <strong><%= person.full_name %></strong><% if (person.is_child) { %> <span class="pill pill-contacted">Child</span><% } %><br>
+            <span class="<%= person.consent.ok ? 'ok' : 'bad' %>"><%= person.consent.ok ? 'Consent given' : 'No consent' %></span>
+            <span class="small muted">&middot; <%= person.consent.label %><% if (person.consent_given_at && !person.withdrawn_at) { %>, <%= fmtDate(person.consent_given_at) %><% } %><% if (person.withdrawn_at) { %>, <%= fmtDate(person.withdrawn_at) %><% } %></span>
+            <% if (canWithdraw && !person.withdrawn_at && person.consent_given_at) { %>
+              <br><a class="small" href="/admin/stories/people/<%= person.id %>/withdraw?back=<%= encodeURIComponent(back) %>" data-modal>Withdraw consent<span class="visually-hidden"> for <%= person.full_name %></span></a>
+            <% } %>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+  <div class="button-row">
+    <a class="button button-outline" href="<%= back %>" data-modal-cancel>Close</a>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

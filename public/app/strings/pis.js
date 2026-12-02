@@ -28,6 +28,9 @@
     'setup.loading': 'Tekem olketa projek blong iu…',
     'setup.ready': 'Redi fo waka nomata no netwok ✓',
     'setup.retry': 'Traem moa',
+    'setup.forgot': 'Iu fogetem paswod blong iu?',
+    'setup.notField': 'Akaon ia no garem Field staff rol, so hem no save iusim app ia. Askem wanfala SR&C admin fo putim rol ia.',
+    'setup.adminSite': 'Go long admin saet',
 
     'unsupported.heading': 'Openem link ia long Chrome',
     'unsupported.text': 'Braosa ia no save kipim waka blong iu taem no eni netwok. Kopi link ia and openem long Chrome.',
@@ -51,6 +54,7 @@
     'home.noProjects': 'No eni projek olketa givim long iu. Iu save raetem ripot fo eni projek nomoa.',
     'home.lastSync': 'Las taem sendem: {when}. Diswan hem data wea stap long fon.',
     'home.neverSynced': 'No sendem iet.',
+    'home.adminSite': 'Admin saet',
 
     'project.back': 'Hom',
     'project.record': 'Raetem ripot',

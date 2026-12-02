@@ -1,0 +1,6 @@
+<%# Invite to set a password. Locals: firstName, link, hours. %>
+<h1 style="<%= S.h1 %>">Set your password</h1>
+<p style="<%= S.p %>">Hello <%= firstName %>,</p>
+<p style="<%= S.p %>">An SR&amp;C admin has created an account for you. Choose your password to start using it.</p>
+<%- button('Set your password', link) %>
+<p style="<%= S.small %>">The link works once and expires in <%= hours %> hours. If it has expired, ask an SR&amp;C admin to send a new one.</p>

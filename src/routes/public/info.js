@@ -2,8 +2,8 @@
 // long /info page; the team asked for separate pages so each has its own
 // address and the map can be much larger:
 //   /impact               Impact & Results: map and key results charts
-//   /stories              Stories (with search)
-//   /projects             Projects & Businesses
+//   /stories              Stories (with search, loaded a page at a time)
+//   /projects             Projects & Businesses (two tabs)
 //   /documents            Documents (called "Accountability" in v0.1)
 //   /university-projects  University Projects: the project board
 // /info and its old links redirect to the matching new page.
@@ -19,10 +19,46 @@ const exchangeRate = require('../../services/exchange-rate');
 
 const router = express.Router();
 
+// How many stories the Stories page shows at first and adds with each "Load
+// more". Kept on an object so the acceptance script can make it tiny (the
+// demo data has only a few stories) without changing any code.
+const settings = { storiesPageSize: 12 };
+router.settings = settings;
+
+const { fmtNumber, fmtDate } = require('../../view-helpers');
+
+// The text of one map pin's pop-up, built here so the page and the script
+// never disagree. v0.3: the map no longer has a list of project cards under
+// it (Projects & Businesses is that list), so the pins come from this data.
+function mapPoint(p) {
+  const isBusiness = p.type === 'business';
+  const parts = [];
+  // Businesses report employees and revenue, not people served.
+  if (!isBusiness || Number(p.people_served) > 0) parts.push(`${fmtNumber(p.people_served)} people served`, `${fmtNumber(p.visits)} visits`);
+  if (p.last_updated) parts.push(`Last updated ${fmtDate(p.last_updated)}`);
+  return {
+    id: p.id,
+    lat: Number(p.latitude),
+    lng: Number(p.longitude),
+    business: isBusiness,
+    name: p.name,
+    kind: `${p.pillar_name} \u00b7 ${isBusiness ? 'Business' : 'Project'}`,
+    place: `${p.village}, ${p.province}`,
+    numbers: parts.join(' \u00b7 '),
+    photo: p.photo ? `/media/${p.photo.id}/400` : '',
+    photoAlt: p.photo ? p.photo.alt || '' : '',
+  };
+}
+
 // ---------------------------------------------------------------- Impact & Results
 router.get('/impact', async (req, res) => {
   const [page, pillars, projects, key] = await Promise.all([q.pageBlocks('info'), q.pillars(), q.projects(), q.keyResults()]);
-  const mapPillar = pillars.find((p) => p.code === req.query.pillar) || null;
+  // ?project=<id> comes from the map-pin buttons on project and business
+  // cards: the map opens with that pin selected. It wins over a pillar filter,
+  // which could otherwise hide the very pin that was asked for.
+  const wanted = /^\d{1,9}$/.test(String(req.query.project || '')) ? Number(req.query.project) : null;
+  const selected = wanted && projects.some((p) => p.id === wanted) ? wanted : null;
+  const mapPillar = selected ? null : pillars.find((p) => p.code === req.query.pillar) || null;
 
   // Charts are small inline SVG drawn here on the server (no chart library),
   // so they cost almost nothing on first load.
@@ -33,34 +69,57 @@ router.get('/impact', async (req, res) => {
     charts.barChart({ title: 'Entries by pillar', data: key.byPillar.map((r) => ({ label: r.pillar_name, value: r.entries })), asOf: key.asOf, note, variant: 'warm', categoryLabel: 'Pillar', valueLabel: 'Approved entries' }),
   ];
 
+  const shown = mapPillar ? projects.filter((p) => p.pillar_code === mapPillar.code) : projects;
+  const points = shown.filter((p) => p.latitude !== null && p.longitude !== null).map(mapPoint);
   res.render('public/impact', {
     title: 'Impact & Results',
     description: page.intro.text,
-    page, pillars, mapPillar, chartHtml,
-    projects: mapPillar ? projects.filter((p) => p.pillar_code === mapPillar.code) : projects,
+    page, pillars, mapPillar, chartHtml, selected,
+    pointCount: points.length,
+    // Put in the page as a JSON data block (not a script that runs). "<" is
+    // written as \u003c so no project name can close the block early.
+    mapData: JSON.stringify(points).replace(/</g, '\\u003c'),
   });
 });
 
 // ---------------------------------------------------------------- Stories
+// Stories load a page at a time. /stories?page=2 shows pages 1 AND 2, so the
+// "Load more" link works as an ordinary link without JavaScript (the visitor
+// keeps the stories they had). With JavaScript, load-more.js fetches that same
+// address when the link scrolls into view and adds only the new cards.
 router.get('/stories', async (req, res) => {
   const search = String(req.query.q || '').trim().slice(0, 100);
-  const [page, stories] = await Promise.all([q.pageBlocks('stories'), q.stories({ q: search, limit: 48 })]);
-  res.render('public/stories', { title: 'Stories', description: page.intro.text, page, stories, search });
+  const size = settings.storiesPageSize;
+  const pageNo = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 50);
+  // One extra row tells us whether there is anything after this page.
+  const [page, rows] = await Promise.all([q.pageBlocks('stories'), q.stories({ q: search, limit: pageNo * size + 1 })]);
+  const hasMore = rows.length > pageNo * size;
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  params.set('page', String(pageNo + 1));
+  res.render('public/stories', {
+    title: 'Stories', description: page.intro.text, page, search,
+    stories: rows.slice(0, pageNo * size),
+    moreUrl: hasMore ? `/stories?${params}` : null,
+  });
 });
 
 // ---------------------------------------------------------------- Projects & Businesses
+// v0.3: two tabs instead of one long page. The tab is part of the address
+// (/projects or /projects?tab=businesses), so the tabs are ordinary links:
+// they work without JavaScript, can be bookmarked, and the Back button works.
 router.get('/projects', async (req, res) => {
-  const [page, all, businesses, rate, monthly] = await Promise.all([
-    q.pageBlocks('business-profiles'), q.projects(), q.businesses(), exchangeRate.sbdToUsd(), q.allBusinessMonthly(),
+  const tab = req.query.tab === 'businesses' ? 'businesses' : 'projects';
+  const [page, all, businesses, rate] = await Promise.all([
+    q.pageBlocks('business-profiles'), q.projects(), q.businesses(), exchangeRate.sbdToUsd(),
   ]);
   res.render('public/projects', {
-    title: 'Projects & Businesses',
+    title: tab === 'businesses' ? 'Businesses' : 'Projects',
     description: 'The projects Solomon Rise & Care Association runs and the small businesses it has started in the Solomon Islands.',
-    page, rate,
-    // Businesses are also rows in the project table; they get their own cards below.
+    page, rate, tab,
+    // Businesses are also rows in the project table; they get their own tab.
     projects: all.filter((p) => p.type !== 'business'),
-    // Each business card gets its month-by-month revenue for a small trend line.
-    businesses: businesses.map((b) => ({ ...b, monthly: monthly[b.id] || [], revenueUsd: exchangeRate.toUsd(b.monthly_revenue, rate) })),
+    businesses: businesses.map((b) => ({ ...b, revenueUsd: exchangeRate.toUsd(b.monthly_revenue, rate) })),
   });
 });
 

@@ -18,6 +18,7 @@ const config = require('../config');
 const knex = require('../db/knex');
 const ai = require('../ai');
 const email = require('../email');
+const { render: renderEmail } = require('../email/render');
 const markdown = require('./markdown');
 const { fmtNumber, fmtDate, escapeHtml } = require('../view-helpers');
 
@@ -173,11 +174,80 @@ function figuresFor(updateId) {
     .select('f.*', knex.raw('(select count(*)::int from update_figure_entry e where e.figure_id = f.id) as entry_count'));
 }
 
+// ---------------------------------------------------------------- typed numbers and dates
+// A number typed by hand (by the AI or a person) did not come from the data,
+// so it is flagged for a person to check. Dates are not figures and are never
+// flagged (v0.3): a newsletter is full of them ("results up to December 1,
+// 2026") and flagging them taught people to ignore the warning.
+//
+// How it works: find every date in the text first, then flag only the digits
+// that are not inside one of those dates.
+//
+//   Not flagged (dates)                    Still flagged (typed figures)
+//   December 1, 2026    Dec 1              about 40 families
+//   1 December 2026     1st of December    1,250 people
+//   November 2026       Nov. 2026          3 water tanks
+//   Nov 1 to Nov 30     November 1-30      SBD 12,500.50
+//   1 to 30 November    12/01/2026         40%
+//   2026-12-01          2026               20261 (not a year)
+//   Q3 2026
+//
+// TODO: a bare number from 1900 to 2099 is always read as a year, so "2026
+// families" would not be flagged. The team accepted "a year is fine"; revisit
+// if that turns out to hide real mistakes.
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+const DAY = '(?:3[01]|[12]\\d|0?[1-9])(?:st|nd|rd|th)?';
+const YEAR = '(?:19|20)\\d\\d';
+const TO = '\\s*(?:to|through|until|and|-|\u2013|\u2014)\\s*'; // "to", a hyphen or a dash between two days
+
+// Longest forms first, so "December 1, 2026" is taken whole before "December 1".
+const DATE_PATTERNS = [
+  `\\b${MONTH}\\s+${DAY}${TO}${DAY}(?:,?\\s+${YEAR})?\\b`, // November 1-30, 2026    Nov 1 to 30
+  `\\b${MONTH}\\s+${DAY}(?:,?\\s+${YEAR})?\\b`, //            December 1, 2026       Dec 1
+  `\\b${DAY}${TO}${DAY}\\s+(?:of\\s+)?${MONTH}(?:,?\\s+${YEAR})?`, // 1 to 30 November 2026
+  `\\b${DAY}\\s+(?:of\\s+)?${MONTH}(?:,?\\s+${YEAR})?`, //    1 December 2026        1st of December
+  `\\b${MONTH},?\\s+${YEAR}\\b`, //                           November 2026
+  `\\b${YEAR}-\\d{2}-\\d{2}\\b`, //                           2026-12-01
+  `\\b\\d{1,2}[/.]\\d{1,2}[/.](?:\\d{4}|\\d{2})\\b`, //       12/01/2026             1.12.26
+  `\\bQ[1-4]\\s+${YEAR}\\b`, //                               Q3 2026
+  `(?<![\\d.,])${YEAR}(?![\\d]|[.,]\\d)`, //                  2026 (a year standing alone)
+];
+const DATE = new RegExp(DATE_PATTERNS.join('|'), 'gi');
+const DIGITS = /\d[\d,.]*\d|\d/g;
+
+/**
+ * Calls onNumber(digits) for each typed number in a piece of prose that is
+ * not part of a date, and returns the prose with each of those numbers
+ * replaced by what onNumber returned (or unchanged when it returns nothing).
+ * Dates are left exactly as written.
+ */
+function replaceTypedNumbers(prose, onNumber) {
+  const text = String(prose || '');
+  let out = '';
+  let from = 0;
+  const outside = (piece) => piece.replace(DIGITS, (digits) => {
+    const replacement = onNumber(digits);
+    return replacement === undefined ? digits : replacement;
+  });
+  for (const match of text.matchAll(DATE)) {
+    out += outside(text.slice(from, match.index)) + match[0];
+    from = match.index + match[0].length;
+  }
+  return out + outside(text.slice(from));
+}
+
+/** The typed numbers in a piece of prose, dates left out. */
+function typedNumbers(prose) {
+  const found = [];
+  replaceTypedNumbers(prose, (digits) => { found.push(digits); });
+  return found;
+}
+
 // ---------------------------------------------------------------- checking and rendering
 /**
  * Finds what needs a person's attention in the text:
  *   unknown    placeholders with no matching figure, for example {{F99}}
- *   rawNumbers digit runs typed outside a placeholder
+ *   rawNumbers numbers typed outside a placeholder (dates are not counted)
  */
 function check(body, figures) {
   const keys = new Set(figures.map(figureKey));
@@ -188,8 +258,7 @@ function check(body, figures) {
   });
   // Web addresses in Markdown links are not prose, so their digits are ignored.
   const prose = stripped.replace(/\]\([^)]*\)/g, ']');
-  const rawNumbers = prose.match(/\d[\d,.]*\d|\d/g) || [];
-  return { unknown: [...new Set(unknown)], rawNumbers: [...new Set(rawNumbers)] };
+  return { unknown: [...new Set(unknown)], rawNumbers: [...new Set(typedNumbers(prose))] };
 }
 
 /**
@@ -215,7 +284,7 @@ function renderAdmin(update, figures) {
         .split(new RegExp(`(${OPEN}[^${CLOSE}]*${CLOSE})`))
         .map((piece) => {
           if (!piece.startsWith(OPEN)) {
-            return piece.replace(/\d[\d,.]*\d|\d/g, (digits) => `<mark class="raw-number" title="Typed number, not from the data">${digits}</mark>`);
+            return replaceTypedNumbers(piece, (digits) => `<mark class="raw-number" title="Typed number, not from the data">${digits}</mark>`);
           }
           const inner = piece.slice(1, -1);
           if (inner.startsWith('?')) return `<mark class="raw-number" title="No such figure">{{${escapeHtml(inner.slice(1).trim())}}}</mark>`;
@@ -273,21 +342,32 @@ function recipients() {
   return knex('contact').whereNotNull('newsletter_opt_in_at').whereNull('archived_at').whereNull('erased_at').orderBy('id').select('id', 'first_name', 'last_name', 'email');
 }
 
-function emailText(update, figures, firstName, unsubscribeLink) {
-  // The update text carries its own greeting and sign-off, so none is added.
-  const body = toPlainText(fillPlaceholders(update.body, figures));
-  return `${body}\n\n--\nYou are receiving this because you asked for the SR&C donor newsletter.\nUnsubscribe with one click: ${unsubscribeLink}`;
-}
-
-/** Sends the update to one address. contact is null for "Send test to me". */
-function sendOne(update, figures, { to, firstName, contactId = null, sentBy, test = false }) {
+/**
+ * Sends the update to one address. contactId is null for "Send test to me".
+ *
+ * The newsletter text carries its own greeting and sign-off, so the email
+ * adds only the branded layout and, in the footer, the unsubscribe link.
+ *
+ * Two extra headers go with it. Gmail, Yahoo and Outlook use them to show
+ * their own "Unsubscribe" button beside the sender's name, and expect them
+ * from anyone who sends newsletters:
+ *   List-Unsubscribe       where to unsubscribe
+ *   List-Unsubscribe-Post  says that address accepts a one-click POST
+ *                          (handled in src/routes/public/updates.js)
+ */
+async function sendOne(update, figures, { to, contactId = null, sentBy, test = false }) {
+  // A test send has no subscriber, so its link points nowhere real.
+  const unsubscribe = contactId ? unsubscribeUrl(contactId) : `${config.appBaseUrl}/unsubscribe/0/test-link`;
+  const message = await renderEmail('donor_update', { title: update.title, body: fillPlaceholders(update.body, figures), test, unsubscribeUrl: unsubscribe });
   return email.send({
     to,
-    type: 'donor_update',
+    ...message,
     contactId,
     sentByUserId: sentBy,
-    subject: `${test ? '[TEST] ' : ''}${update.title}`,
-    text: emailText(update, figures, firstName, contactId ? unsubscribeUrl(contactId) : `${config.appBaseUrl}/unsubscribe/0/test-link`),
+    headers: [
+      { name: 'List-Unsubscribe', value: `<${unsubscribe}>` },
+      { name: 'List-Unsubscribe-Post', value: 'List-Unsubscribe=One-Click' },
+    ],
   });
 }
 

@@ -18,7 +18,11 @@
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 40;
+  /* Above everything on the page. Leaflet's map layers and controls go up to
+     z-index 1000, so the bar is higher than that and can never slide under
+     the impact map (v0.3). Pop-ups use the browser's top layer and still
+     cover the bar. */
+  z-index: 1100;
   background: var(--accent-dark);
   color: var(--accent-text);
 }
@@ -128,11 +132,18 @@
   }
 }
 
+/* The arrow sits right against the word "Info" (v0.3). The button stays
+   24 px wide, the smallest target WCAG 2.2 allows; the arrow is drawn at its
+   left edge and the empty right part is pulled back with a negative margin,
+   so the space after it matches the space between the other items. */
 .menu-toggle {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
+  justify-content: flex-start;
+  width: 24px;
+  padding: 0; /* the browser's own button padding would push the arrow away from the word */
+  margin-left: 3px;
+  margin-right: -8px;
   height: 44px;
   border: 0;
   background: none;
@@ -141,8 +152,15 @@
   border-radius: var(--radius-control);
 }
 
+/* The list is hidden with "visibility", not "display", so that closing can
+   wait a moment (v0.3): when the pointer leaves "Info" the list stays for a
+   quarter of a second, long enough to reach it on a diagonal path. Opening
+   is immediate. */
 .submenu {
-  display: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 160ms var(--ease), transform 160ms var(--ease), visibility 0s linear 260ms;
+  transform: translateY(-6px);
   position: absolute;
   top: 100%;
   right: 0;
@@ -155,23 +173,31 @@
   box-shadow: var(--shadow-overlay);
 }
 
+/* An invisible margin around the open list. It belongs to the list, so the
+   pointer can stray a little outside the white panel (or cross the small gap
+   under "Info") without the list closing. */
+.submenu::before {
+  content: "";
+  position: absolute;
+  inset: 0 -16px -16px; /* sides and bottom only: the top must not cover the other top-bar links */
+  z-index: -1;
+}
+
 /* Open on hover, on keyboard focus anywhere inside, or when toggled. */
 .has-menu:hover > .submenu,
 .has-menu:focus-within > .submenu,
 .has-menu.open > .submenu {
-  display: block;
-  animation: menu-in 160ms var(--ease);
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
 }
 
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-
+/* Escape closes at once, with no waiting. */
 .has-menu.force-closed > .submenu {
-  display: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
 }
 
 /* The dropdown is a white panel, so its links go back to dark text. */
@@ -240,9 +266,6 @@
     right: var(--space-4);
   }
 
-  .menu-toggle {
-    width: 24px;
-  }
 }
 
 /* ---------------------------------------------------------------- sections */
@@ -1157,9 +1180,12 @@ ul.grid {
   animation: partner-scroll 45s linear infinite;
 }
 
-.partner-strip:hover .partner-track,
-.partner-strip:focus .partner-track,
-.partner-strip:focus-within .partner-track {
+/* Without JavaScript the strip simply stops under the pointer or on focus.
+   With JavaScript, site.js marks the strip "is-eased" and slows the
+   animation down to a stop gradually instead (v0.3). */
+.partner-strip:not(.is-eased):hover .partner-track,
+.partner-strip:not(.is-eased):focus .partner-track,
+.partner-strip:not(.is-eased):focus-within .partner-track {
   animation-play-state: paused;
 }
 
@@ -1358,10 +1384,20 @@ ul.grid {
 
 /* ---------------------------------------------------------------- reduced motion */
 @media (prefers-reduced-motion: reduce) {
+  .has-menu > .submenu {
+    transform: none;
+    transition: visibility 0s linear 260ms;
+  }
+
+  .has-menu:hover > .submenu,
+  .has-menu:focus-within > .submenu,
+  .has-menu.open > .submenu {
+    transition-delay: 0s;
+  }
+
   .breathe,
   .main-nav > ul > li > a:hover,
   .main-nav > ul > li > a:focus-visible,
-  .has-menu > .submenu,
   .inquiry-dialog,
   .inquiry-dialog[open],
   .inquiry-dialog::backdrop {
@@ -1399,4 +1435,133 @@ ul.grid {
     margin: 0 auto;
     padding: 0 var(--space-4);
   }
+}
+
+/* ================================================================ v0.3 public site
+   Fixes the team asked for after the second draft. */
+
+/* ---------------------------------------------------------------- links
+   Email and phone links, and the two small links at the foot of the page,
+   are not underlined until the pointer or keyboard focus is on them. They
+   are heavier than the text around them, so they can still be told apart
+   without relying on color alone. */
+a[href^="mailto:"],
+a[href^="tel:"],
+.footer-bottom a {
+  font-weight: 650;
+  text-decoration: none;
+}
+
+a[href^="mailto:"]:hover,
+a[href^="mailto:"]:focus-visible,
+a[href^="tel:"]:hover,
+a[href^="tel:"]:focus-visible,
+.footer-bottom a:hover,
+.footer-bottom a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Links inside running text keep a thin, pale underline and get a solid one
+   on hover or focus. The link color is only about 2.3 to 1 against the
+   surrounding dark text, and WCAG asks for 3 to 1 before color may be the
+   only sign of a link, so the thin line stays. Against the page and card
+   backgrounds the link color is 4.5 to 1 or better (see --link in tokens.css). */
+main p a:not(.button):not(.pill-link):not([href^="mailto:"]):not([href^="tel:"]),
+main .prose a {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+main p a:not(.button):not(.pill-link):not([href^="mailto:"]):not([href^="tel:"]):hover,
+main p a:not(.button):not(.pill-link):not([href^="mailto:"]):not([href^="tel:"]):focus-visible,
+main .prose a:hover,
+main .prose a:focus-visible {
+  text-decoration-thickness: 2px;
+  text-decoration-color: currentColor;
+}
+
+/* ---------------------------------------------------------------- home: what guides us
+   Three blocks stacked one under another. align-items: start keeps each
+   block as tall as its own text instead of stretching to match the others. */
+.guide-stack {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.guide-block .prose > :last-child {
+  margin-bottom: 0;
+}
+
+/* One treatment for the three labels: Mission, Vision, Values. */
+.guide-label {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--link);
+}
+
+/* The values as small cards inside the Values block. */
+.value-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.value-card {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  line-height: 1.45;
+}
+
+/* One treatment for every value name: bold, on its own line. */
+.value-card strong {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.value-card span {
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+}
+
+/* ---------------------------------------------------------------- success pop-up
+   Shown in the inquiry dialog after the form is sent. */
+.done-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 0 var(--space-3);
+  border-radius: 50%;
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
+}
+
+.inquiry-done .pill-row {
+  margin-bottom: var(--space-4);
+}
+
+/* ---------------------------------------------------------------- load-in for every section
+   Sections that have no data-reveal of their own still load in: reveal.js
+   marks them when the page is ready. This rule hides them from the very
+   first paint, with the same starting look, so nothing flashes before the
+   script gets to them. Browsers that do not understand :has() skip the rule
+   and reveal.js skips those sections too, so they are simply shown. */
+.reveal-on main > section:not([data-reveal]):not(:has([data-reveal], [data-reveal-group])) > .container {
+  opacity: 0;
+  transform: translateY(18px);
 }

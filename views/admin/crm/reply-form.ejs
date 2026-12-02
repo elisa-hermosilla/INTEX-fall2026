@@ -1,0 +1,58 @@
+<%#
+  Write a reply to an inquiry. Opened in a wide pop-up from the inquiry page
+  ("Reply", data-modal); also the page a browser without JavaScript gets.
+
+  Two forms sit here on purpose. The first sends, saves or discards the text.
+  The second asks the AI for a draft; it comes back as text in the first
+  form's box, and a person always edits and sends it. Inside the pop-up the
+  server answers "Draft with AI" with this same form (see the draft route),
+  so the draft appears without leaving the pop-up.
+
+  Locals: inquiry, contact, draft (the unsent AI draft or null), replyText
+  (text typed so far, or null), replyError, notice (a short status line).
+%>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<%
+  const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, '');
+  const here = `/admin/inquiries/${inquiry.id}`;
+%>
+<a class="back-link" href="<%= here %>"><%- icon('arrow-left', { size: 16 }) %> Back to the inquiry</a>
+<div class="page-head">
+  <div>
+    <h1>Reply to <%= name %></h1>
+    <p><%= inquiry.type_label %> inquiry, received <%= fmtDate(inquiry.submitted_at) %>.</p>
+  </div>
+</div>
+<div data-modal-form data-modal-title="Reply to <%= name %>">
+  <% if (notice) { %><div class="alert alert-info" role="status" data-keep><%= notice %></div><% } %>
+  <% if (replyError) { %><div class="alert alert-error" role="alert"><%= replyError %></div><% } %>
+  <div class="card reply-compose">
+    <details class="reply-original">
+      <summary>Their message</summary>
+      <blockquote class="quote"><%= inquiry.message %></blockquote>
+    </details>
+    <form method="post" action="<%= here %>/reply" novalidate data-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (draft) { %><input type="hidden" name="draft_id" value="<%= draft.id %>"><% } %>
+      <div class="field <%= replyError ? 'has-error' : '' %>">
+        <label for="reply-body">Reply to <%= contact.email %> <% if (draft) { %><span class="pill pill-new"><%- icon('sparkle', { size: 14 }) %> AI draft &middot; not sent</span><% } %></label>
+        <textarea id="reply-body" name="body" rows="12" maxlength="10000" aria-describedby="reply-hint" <% if (replyError) { %>aria-invalid="true"<% } %>><%= replyText !== null ? replyText : (draft ? draft.draft_text : '') %></textarea>
+        <span class="hint" id="reply-hint">Nothing is sent until you press Send. <%= draft ? 'Check and edit the AI draft first.' : '' %></span>
+      </div>
+      <div class="button-row">
+        <button class="button" type="submit" name="action" value="send" data-confirm="Send this reply to <%= contact.email %>?"><%- icon('mail') %> <%= draft ? 'Review and send' : 'Send reply' %></button>
+        <% if (draft) { %>
+          <button class="button button-outline" type="submit" name="action" value="save">Save draft</button>
+          <button class="button button-outline" type="submit" name="action" value="discard" data-confirm="Discard this draft? Nothing has been sent.">Discard draft</button>
+        <% } %>
+        <a class="button button-outline" href="<%= here %>" data-modal-cancel>Cancel</a>
+      </div>
+    </form>
+    <form method="post" action="<%= here %>/draft" class="draft-form" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="button button-outline" type="submit" <% if (draft) { %>data-confirm="Replace the current draft with a new one?"<% } %>><%- icon('sparkle') %> <%= draft ? 'Draft again with AI' : 'Draft with AI' %></button>
+      <span class="hint">The AI sees the first name, inquiry type, pillars and message only. A person always edits and sends.</span>
+    </form>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

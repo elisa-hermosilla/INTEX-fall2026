@@ -1,4 +1,16 @@
-<%# Home (v0.2): hero, headline results, what guides us, a success story, the partners strip and a closing call to action. %>
+<%# Home (v0.3 order): hero, what guides us, results so far, a success story, the partners strip and a closing call to action. %>
+<%
+  // The values are stored as a Markdown list, one value per line:
+  //   - **Name:** one sentence
+  // When every line has that shape, each value is shown as a small card.
+  // If staff rewrite the text in another shape, it is shown as ordinary text
+  // instead (the "else" further down), so nothing they type is lost.
+  const valueLines = String(about.values.text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const valueMatches = valueLines.map((l) => l.match(/^[-*]\s+\*\*(.+?)\*\*:?\s*(.*)$/));
+  const valueCards = valueLines.length && valueMatches.every(Boolean)
+    ? valueMatches.map((m) => ({ name: m[1].replace(/:$/, ''), text: m[2] }))
+    : [];
+%>
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
 <%- include('../partials/public-header', { active: 'home' }) %>
 <main id="main">
@@ -11,12 +23,48 @@
         <div class="button-row">
           <%# The one button on the page that gently "breathes" to draw the eye. %>
           <a class="button button-cta breathe" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a>
+          <%# Both filled teal (v0.3); only Donate is orange. %>
           <a class="button" href="/about">About us</a>
-          <a class="button button-outline" href="/get-involved">Get Involved</a>
+          <a class="button" href="/get-involved">Get Involved</a>
         </div>
       </div>
       <%# The largest image above the fold loads straight away; everything below is lazy. %>
       <%- include('partials/photo', { photo: home.hero_photo.photo, cls: 'photo hero-photo', placeholder: 'Leading photo: community project', eager: true, sizes: '(min-width: 860px) 50vw, 100vw' }) %>
+    </div>
+  </section>
+
+  <%#
+    What guides us (v0.3): Mission, Vision and Values are three separate
+    blocks stacked one under another, each only as tall as its own text.
+    The values are small cards inside the Values block. Each label gets the
+    same treatment: the three block labels look alike, and so do the bold
+    value names.
+  %>
+  <section class="band" id="what-guides-us" aria-labelledby="guides-title" data-reveal>
+    <div class="container">
+      <h2 id="guides-title">What guides us</h2>
+      <div class="guide-stack" data-reveal-group>
+        <article class="card card-flat card-static guide-block">
+          <h3 class="guide-label">Mission</h3>
+          <div class="prose"><%- md(about.mission.text) %></div>
+        </article>
+        <article class="card card-flat card-static guide-block">
+          <h3 class="guide-label">Vision</h3>
+          <div class="prose"><%- md(about.vision.text) %></div>
+        </article>
+        <article class="card card-flat card-static guide-block">
+          <h3 class="guide-label">Values</h3>
+          <% if (valueCards.length) { %>
+            <ul class="value-cards">
+              <% valueCards.forEach(function (v) { %>
+                <li class="value-card"><strong><%= v.name %></strong><% if (v.text) { %><span><%= v.text %></span><% } %></li>
+              <% }) %>
+            </ul>
+          <% } else { %>
+            <div class="prose"><%- md(about.values.text) %></div>
+          <% } %>
+        </article>
+      </div>
     </div>
   </section>
 
@@ -31,27 +79,6 @@
         <div class="result"><dt>People employed</dt><dd class="metric"><%= fmtNumber(results.people_employed) %></dd></div>
       </dl>
       <p><a class="pill-link pill-link-on-dark" href="/impact">See key results and the impact map</a></p>
-    </div>
-  </section>
-
-  <section class="band" id="what-guides-us" aria-labelledby="guides-title">
-    <div class="container">
-      <h2 id="guides-title">What guides us</h2>
-      <div class="grid grid-3" data-reveal-group>
-        <article class="card card-flat">
-          <h3 class="eyebrow">Mission</h3>
-          <div class="prose"><%- md(about.mission.text) %></div>
-        </article>
-        <article class="card card-flat">
-          <h3 class="eyebrow">Vision</h3>
-          <div class="prose"><%- md(about.vision.text) %></div>
-        </article>
-        <article class="card card-flat">
-          <h3 class="eyebrow">Values</h3>
-          <div class="prose"><%- md(about.values.text) %></div>
-        </article>
-      </div>
-      <p class="after-grid"><a class="pill-link" href="/about#focus-areas">See our three pillars of focus</a></p>
     </div>
   </section>
 
@@ -72,7 +99,7 @@
     </section>
   <% } %>
 
-  <section class="band" id="partners" aria-labelledby="partners-title">
+  <section class="band" id="partners" aria-labelledby="partners-title" data-reveal>
     <div class="container">
       <h2 class="h2-small" id="partners-title">Current partners</h2>
     </div>
@@ -80,14 +107,14 @@
   </section>
 
   <section class="band band-tint" aria-labelledby="cta-title">
-    <div class="container cta">
+    <div class="container cta" data-reveal>
       <div>
         <h2 class="h2-small" id="cta-title"><%= home.cta_heading.text %></h2>
         <p><%= home.cta_text.text %></p>
       </div>
       <div class="button-row">
         <a class="button button-cta" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a>
-        <a class="button button-outline" href="/get-involved">Get Involved</a>
+        <a class="button" href="/get-involved">Get Involved</a>
       </div>
     </div>
   </section>

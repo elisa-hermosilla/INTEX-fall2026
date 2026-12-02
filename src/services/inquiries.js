@@ -19,6 +19,7 @@ const config = require('../config');
 const knex = require('../db/knex');
 const ai = require('../ai');
 const email = require('../email');
+const { render: renderEmail } = require('../email/render');
 const audit = require('./audit');
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -280,14 +281,8 @@ async function assignOwner(contactId, ownerId, req, { inquiryId = null, automati
 
 async function notifyOwner(owner, contact, inquiryId, subject) {
   const link = inquiryId ? `${config.appBaseUrl}/admin/inquiries/${inquiryId}` : `${config.appBaseUrl}/admin/contacts/${contact.id}`;
-  await email.send({
-    to: owner.email,
-    type: 'owner_notification',
-    contactId: contact.id,
-    inquiryId,
-    subject: `${subject}: ${contact.first_name} ${contact.last_name}`,
-    text: `Hello ${owner.first_name},\n\n${contact.first_name} ${contact.last_name} has sent SR&C an inquiry and you are the owner.\n\nOpen it here:\n${link}\n\nPlease reply within 5 business days.${email.SIGNATURE}`,
-  });
+  const message = await renderEmail('owner_notification', { heading: subject, ownerFirstName: owner.first_name, contactName: `${contact.first_name} ${contact.last_name}`, link });
+  await email.send({ to: owner.email, ...message, contactId: contact.id, inquiryId });
   await knex('contact_note').insert({ contact_id: contact.id, author_user_id: null, body: `${owner.first_name} ${owner.last_name} was notified by email.` });
 }
 
@@ -297,14 +292,8 @@ async function afterCreate(inquiryId) {
   const inquiry = await loadInquiry(inquiryId);
   if (!inquiry || inquiry.is_spam) return; // no auto-reply and no owner email for spam
 
-  await email.send({
-    to: inquiry.email,
-    type: 'auto_reply',
-    contactId: inquiry.contact_id,
-    inquiryId,
-    subject: 'We received your message',
-    text: `Dear ${inquiry.first_name},\n\nThank you for contacting Solomon Rise & Care Association. A member of our team will read your message and reply within 5 business days.\n\nYour message:\n${inquiry.message}${email.SIGNATURE}`,
-  });
+  const receipt = await renderEmail('auto_reply', { firstName: inquiry.first_name, message: inquiry.message });
+  await email.send({ to: inquiry.email, ...receipt, contactId: inquiry.contact_id, inquiryId });
   await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: 'Auto-reply sent to submitter.' });
 
   const contact = await knex('contact').where({ id: inquiry.contact_id }).first();

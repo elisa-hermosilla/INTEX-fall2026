@@ -14,14 +14,15 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#006C73">
   <link rel="manifest" href="/app/manifest.webmanifest">
-  <link rel="icon" href="/brand/favicon.ico" sizes="32x32">
-  <link rel="apple-touch-icon" href="/brand/icon-192.png">
+  <link rel="icon" href="/brand/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/app/app.css">
 </head>
 <body class="field">
   <header class="app-header">
-    <img src="/brand/icon-white.svg" alt="" width="36" height="36">
+    <img src="/brand/icon-white.png" srcset="/brand/icon-white@2x.png 2x" alt="" width="36" height="36">
     <span class="app-title">SR&amp;C</span>
     <span class="net-pill" id="net-pill" role="status"></span>
   </header>
@@ -42,11 +43,19 @@
   <%# ---------------------------------------------------------------- first run %>
   <template id="tpl-setup">
     <section class="screen">
+      <%# The color icon on the light sign-in screen; decorative, the heading names the app. %>
+      <img class="app-logo" src="/brand/icon-color-lg.png" srcset="/brand/icon-color-lg@2x.png 2x" alt="" width="72" height="72">
       <h1 tabindex="-1" data-t="setup.heading"></h1>
       <p data-t="setup.text"></p>
       <p class="banner banner-info" data-slot="loading" role="status" hidden><%- icon('refresh') %> <span data-t="setup.loading"></span></p>
       <p class="banner banner-warn" data-slot="offline" role="alert" hidden><%- icon('wifi-off') %> <span data-t="setup.offline"></span></p>
       <a class="btn btn-primary btn-big" data-slot="signIn" href="/sign-in?next=%2Fapp%2F" hidden data-t="setup.signIn"></a>
+      <%# Shown with the sign-in button. Resetting needs a connection, like signing in. %>
+      <p class="setup-forgot" data-slot="forgot" hidden><a href="/forgot-password" data-t="setup.forgot"></a></p>
+      <div data-slot="notField" role="alert" hidden>
+        <p class="banner banner-warn"><%- icon('lock') %> <span data-t="setup.notField"></span></p>
+        <a class="btn btn-outline btn-big" href="/admin" data-t="setup.adminSite"></a>
+      </div>
       <button type="button" class="btn btn-outline btn-big" data-slot="retry" hidden data-t="setup.retry"></button>
       <div data-slot="install"></div>
     </section>
@@ -73,6 +82,7 @@
     <div class="install">
       <button type="button" class="btn btn-outline btn-big install-open" data-slot="open"><%- icon('download', { size: 22 }) %> <span data-t="install.heading"></span></button>
       <dialog class="sheet" data-slot="dialog" aria-labelledby="install-title">
+        <img class="app-logo" src="/brand/icon-color-lg.png" srcset="/brand/icon-color-lg@2x.png 2x" alt="" width="72" height="72">
         <h2 id="install-title" data-t="install.heading"></h2>
         <%# The install guide is always shown in both languages. %>
         <ol>
@@ -107,6 +117,12 @@
         <div class="tile"><b data-slot="waiting">0</b><span data-t="home.waiting"></span></div>
       </div>
       <p class="foot"><%- icon('clock', { size: 18 }) %> <span data-slot="lastSync"></span></p>
+      <%#
+        Only for people who hold an admin-site role as well as Field staff
+        (app.js shows it from the saved user). The admin site needs a
+        connection, so app.js hides it when there is no signal.
+      %>
+      <a class="btn btn-outline btn-big" data-slot="adminSite" href="/admin" hidden><%- icon('external', { size: 22 }) %> <span data-t="home.adminSite"></span></a>
       <div data-slot="install"></div>
     </section>
   </template>
@@ -123,8 +139,8 @@
   <template id="tpl-project-row">
     <li class="project-row">
       <a class="row-link" data-slot="link">
+        <%# No arrow (v0.3): the whole row is the link to the project page. %>
         <span class="row-main"><strong data-slot="title"></strong><span class="row-meta" data-slot="meta"></span></span>
-        <%- icon('chevron-right', { size: 20 }) %>
       </a>
       <a class="plus-btn" data-slot="record"><%- icon('plus', { size: 22 }) %></a>
     </li>

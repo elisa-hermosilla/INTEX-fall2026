@@ -1,7 +1,7 @@
 <%- include('../partials/head', { title: 'Sign in', noindex: true, styles: ['/css/admin.css'] }) %>
 <main class="auth-page">
   <div class="card auth-card">
-    <a class="auth-brand" href="/"><%- include('../partials/logo', { name: 'SR&C', sub: 'Staff only' }) %></a>
+    <a class="auth-brand" href="/"><%- include('../partials/logo', { variant: 'stacked' }) %></a>
     <p class="eyebrow">Step 1 of 2</p>
     <h1>Sign in</h1>
     <% if (error) { %>
@@ -16,10 +16,10 @@
       <div class="field">
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required <%= email ? 'autofocus' : '' %>>
+        <span class="hint"><a href="/forgot-password">Forgot your password?</a></span>
       </div>
       <button class="button button-block" type="submit">Continue</button>
     </form>
-    <p class="hint">Forgot your password? Ask an SR&amp;C admin to send you a new link.</p>
   </div>
   <p class="auth-note"><%- icon('lock', { size: 18 }) %> <span>Every sign-in is recorded in the audit log. Field staff use the same account in the SR&amp;C app.</span></p>
 </main>

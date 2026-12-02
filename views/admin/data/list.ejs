@@ -19,7 +19,8 @@
     <% if (cfg.note) { %><p><%= cfg.note %></p><% } %>
   </div>
   <% if (!cfg.readOnly && cfg.canCreate !== false) { %>
-    <a class="button" href="/admin/data/<%= cfg.slug %>/new"><%- icon('plus') %> Add <%= cfg.singular %></a>
+    <%# Add and Edit open the record's form in a pop-up (data-modal); each link's own page is the fallback. %>
+    <a class="button" href="/admin/data/<%= cfg.slug %>/new" data-modal data-modal-size="wide"><%- icon('plus') %> Add <%= cfg.singular %></a>
   <% } %>
 </div>
 
@@ -52,7 +53,7 @@
           <% }) %>
           <% if (!cfg.readOnly) { %>
             <td class="nowrap">
-              <a class="button button-outline button-small" href="/admin/data/<%= cfg.slug %>/<%= row.id %>">Edit<span class="visually-hidden"> <%= cfg.describe(row) %></span></a>
+              <a class="button button-outline button-small" href="/admin/data/<%= cfg.slug %>/<%= row.id %>" data-modal data-modal-size="wide">Edit<span class="visually-hidden"> <%= cfg.describe(row) %></span></a>
             </td>
           <% } %>
         </tr>
@@ -68,4 +69,6 @@
     <% if (page < pages) { %><a class="button button-outline button-small" href="<%= link({ page: page + 1 }) %>">Next</a><% } %>
   </span>
 </div>
+<%# A form with a long text field uses the visual editor inside the pop-up, so its files load here. %>
+<% if (!cfg.readOnly && cfg.fields.some(function (f) { return f.type === 'markdown'; })) { %><%- include('../partials/editor-assets') %><% } %>
 <%- include('../partials/bottom') %>

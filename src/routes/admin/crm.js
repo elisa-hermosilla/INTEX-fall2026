@@ -13,6 +13,7 @@ const express = require('express');
 const knex = require('../../db/knex');
 const ai = require('../../ai');
 const email = require('../../email');
+const { render: renderEmail } = require('../../email/render');
 const audit = require('../../services/audit');
 const inquiries = require('../../services/inquiries');
 const crm = require('../../db/queries/crm');
@@ -31,6 +32,21 @@ const clean = (v, max) => String(v === undefined || v === null ? '' : v).trim().
 function backTo(req, fallback) {
   const back = req.body && req.body.back;
   return typeof back === 'string' && back.startsWith('/admin/') && !back.includes('//') && !back.includes('\\') ? back : fallback;
+}
+
+// The same check for a "back" address that arrives in a link (?back=...),
+// which the small pop-up forms carry along so Save returns to the page the
+// button was on (the contact page or an inquiry page).
+function safeBack(value, fallback) {
+  return backTo({ body: { back: value } }, fallback);
+}
+
+// The status to offer first in "Change status": the next step in the
+// sequence (the lookup table's sort order). The last step, Closed, is never
+// offered by itself; from the step before it the current status stays chosen.
+function nextStatusCode(statuses, currentCode) {
+  const position = statuses.findIndex((s) => s.code === currentCode);
+  return position >= 0 && position < statuses.length - 2 ? statuses[position + 1].code : currentCode;
 }
 
 // ---------------------------------------------------------------- loaders
@@ -174,7 +190,7 @@ router.get('/inquiries/:id', async (req, res, next) => {
   const page = await loadInquiryPage(toId(req.params.id));
   if (!page) return next();
   const name = `${page.contact.first_name} ${page.contact.last_name}`.replace(/ -$/, '');
-  return res.render('admin/crm/inquiry', { title: name, section: 'inquiries', ...page, replyText: null, replyError: null });
+  return res.render('admin/crm/inquiry', { title: name, section: 'inquiries', ...page });
 });
 
 router.post('/inquiries/:id/spam', canEdit, async (req, res, next) => {
@@ -242,9 +258,39 @@ router.post('/inquiries/:id/triage', canEdit, async (req, res, next) => {
 // ---------------------------------------------------------------- replies
 // Nothing is ever sent automatically: the AI only fills a textarea, and a
 // staff member edits it and presses Send.
+//
+// The reply is written on its own small page (v0.3). The inquiry page opens
+// it in a pop-up; without JavaScript the "Reply" button is a link to it.
+function renderReply(res, page, extra = {}) {
+  const { contact } = page;
+  return res.status(extra.replyError ? 400 : 200).render('admin/crm/reply-form', {
+    title: `Reply to ${contact.first_name} ${contact.last_name}`.replace(/ -$/, ''),
+    section: 'inquiries',
+    ...page,
+    replyText: null,
+    replyError: null,
+    notice: null,
+    ...extra,
+  });
+}
+
+// True when the form was sent from the pop-up (public/js/admin-modal.js).
+const fromPopUp = (req) => req.get('x-modal') === '1';
+
+router.get('/inquiries/:id/reply', canEdit, async (req, res, next) => {
+  const page = await loadInquiryPage(toId(req.params.id));
+  if (!page) return next();
+  if (page.contact.erased_at) {
+    req.flash('error', 'This contact was erased, so there is nobody to reply to.');
+    return res.redirect(`/admin/inquiries/${page.inquiry.id}`);
+  }
+  return renderReply(res, page);
+});
+
 router.post('/inquiries/:id/draft', canEdit, async (req, res, next) => {
   const page = await loadInquiryPage(toId(req.params.id));
   if (!page) return next();
+  const replyPage = `/admin/inquiries/${page.inquiry.id}/reply`;
   if (page.contact.erased_at) {
     req.flash('error', 'This contact was erased, so there is nobody to reply to.');
     return res.redirect(`/admin/inquiries/${page.inquiry.id}`);
@@ -253,16 +299,24 @@ router.post('/inquiries/:id/draft', canEdit, async (req, res, next) => {
   // No email address, phone number or beneficiary information is sent.
   const result = await ai.draftReply({ firstName: page.contact.first_name, typeLabel: page.inquiry.type_label, pillars: page.pillars, message: page.inquiry.message, staffName: req.user.name }, req.user.id);
   if (!result.ok) {
-    req.flash('error', 'The AI service is not available right now. You can write the reply yourself below.');
-    return res.redirect(`/admin/inquiries/${page.inquiry.id}#reply`);
+    const sorry = 'The AI service is not available right now. You can write the reply yourself below.';
+    // In the pop-up the form is sent back as it is, so the pop-up stays open.
+    // 200 on purpose: nothing the person typed was wrong.
+    if (fromPopUp(req)) return renderReply(res, page, { notice: sorry });
+    req.flash('error', sorry);
+    return res.redirect(replyPage);
   }
   await knex.transaction(async (trx) => {
     // Only one live draft per inquiry: an older one is replaced.
     await trx('ai_reply_draft').where({ inquiry_id: page.inquiry.id, status: 'draft' }).update({ status: 'discarded', resolved_by: req.user.id, resolved_at: trx.fn.now() });
     await trx('ai_reply_draft').insert({ inquiry_id: page.inquiry.id, ai_call_id: result.callId, draft_text: result.data.text });
   });
-  req.flash('success', 'Draft ready. Edit it, then send it yourself.');
-  return res.redirect(`/admin/inquiries/${page.inquiry.id}#reply`);
+  const ready = 'Draft ready. Edit it, then send it yourself.';
+  // From the pop-up: answer with the reply form again, now holding the
+  // draft, so it appears in place. Otherwise the usual redirect.
+  if (fromPopUp(req)) return renderReply(res, await loadInquiryPage(page.inquiry.id), { notice: ready });
+  req.flash('success', ready);
+  return res.redirect(replyPage);
 });
 
 router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
@@ -285,7 +339,9 @@ router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
     return res.redirect(`${here}#reply`);
   }
 
-  const fail = (message) => res.status(400).render('admin/crm/inquiry', { title: `${contact.first_name} ${contact.last_name}`, section: 'inquiries', ...page, replyText: body, replyError: message });
+  // A problem shows on the reply form itself (inside the pop-up when that is
+  // where it was sent from), with the text the person typed kept in the box.
+  const fail = (message) => renderReply(res, page, { replyText: body, replyError: message });
   if (!body) return fail('Write the reply before saving or sending it.');
 
   if (action === 'save') {
@@ -296,15 +352,9 @@ router.post('/inquiries/:id/reply', canEdit, async (req, res, next) => {
   }
 
   if (contact.erased_at) return fail('This contact was erased, so there is nobody to reply to.');
-  const sent = await email.send({
-    to: contact.email,
-    type: 'staff_reply',
-    contactId: contact.id,
-    inquiryId: inquiry.id,
-    sentByUserId: req.user.id,
-    subject: 'Re: your message to Solomon Rise & Care Association',
-    text: body,
-  });
+  // The staff member's text (Markdown) is placed inside the branded layout.
+  const message = await renderEmail('staff_reply', { body });
+  const sent = await email.send({ to: contact.email, ...message, contactId: contact.id, inquiryId: inquiry.id, sentByUserId: req.user.id });
   if (!sent.ok) return fail('The email could not be sent. Your text is still here; please try again.');
 
   await knex.transaction(async (trx) => {
@@ -494,14 +544,25 @@ router.post('/contacts/:id', canEdit, async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------- contact: status, owner, notes
+// Each of these three has a small form page of its own (v0.3). The contact
+// and inquiry pages open it in a pop-up; without JavaScript the button is a
+// plain link to it. A mistake re-shows the same form with status 400, which
+// is what lets the pop-up show the message inside itself.
+router.get('/contacts/:id/status', canEdit, async (req, res, next) => {
+  const contact = await loadContact(toId(req.params.id));
+  if (!contact) return next();
+  const statuses = await knex('contact_status').orderBy('sort_order');
+  return res.render('admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: nextStatusCode(statuses, contact.status_code), back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), error: null });
+});
+
 router.post('/contacts/:id/status', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
   const target = await knex('contact_status').where({ code: clean(req.body.status, 30) }).first();
   if (!target) {
-    req.flash('error', 'Choose a status from the list.');
-    return res.redirect(back);
+    const statuses = await knex('contact_status').orderBy('sort_order');
+    return res.status(400).render('admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: contact.status_code, back, error: 'Choose a status from the list.' });
   }
   if (target.id !== contact.contact_status_id) {
     await knex.transaction(async (trx) => {
@@ -515,16 +576,27 @@ router.post('/contacts/:id/status', canEdit, async (req, res, next) => {
   return res.redirect(back);
 });
 
+router.get('/contacts/:id/owner', canEdit, async (req, res, next) => {
+  const contact = await loadContact(toId(req.params.id));
+  if (!contact || contact.erased_at) return next();
+  // Opened from an inquiry page, the link names that inquiry, so the change
+  // can be compared with the owner the AI suggested for it.
+  const inquiryId = toId(req.query.inquiry);
+  const inquiry = inquiryId ? await knex('inquiry').where({ id: inquiryId, contact_id: contact.id }).first('id') : null;
+  return res.render('admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners: await inquiries.ownerCandidates(), selected: contact.owner_user_id, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), inquiryId: inquiry ? inquiry.id : null, error: null });
+});
+
 router.post('/contacts/:id/owner', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
   const ownerId = toId(req.body.owner);
-  // Owners must be active staff who can edit the CRM.
+  // Owners must be active staff who can edit the CRM. Anything typed that is
+  // not empty and not a listed person is refused (not silently "Unassigned").
   const owners = await inquiries.ownerCandidates();
-  if (ownerId && !owners.some((o) => o.id === ownerId)) {
-    req.flash('error', 'Choose an active staff member who can edit the CRM.');
-    return res.redirect(back);
+  const typed = clean(req.body.owner, 20);
+  if (typed && !owners.some((o) => o.id === ownerId)) {
+    return res.status(400).render('admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners, selected: contact.owner_user_id, back, inquiryId: toId(req.body.inquiry_id), error: 'Choose an active staff member who can edit the CRM.' });
   }
   if ((ownerId || null) === (contact.owner_user_id || null)) return res.redirect(back);
 
@@ -539,14 +611,19 @@ router.post('/contacts/:id/owner', canEdit, async (req, res, next) => {
   return res.redirect(back);
 });
 
+router.get('/contacts/:id/notes/new', canEdit, async (req, res, next) => {
+  const contact = await loadContact(toId(req.params.id));
+  if (!contact) return next();
+  return res.render('admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), body: '', error: null });
+});
+
 router.post('/contacts/:id/notes', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
   const back = backTo(req, `/admin/contacts/${contact.id}`);
   const body = clean(req.body.body, 5000);
   if (!body) {
-    req.flash('error', 'Write the note before adding it.');
-    return res.redirect(`${back}#notes`);
+    return res.status(400).render('admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back, body: '', error: 'Write the note before saving it.' });
   }
   const [note] = await knex('contact_note').insert({ contact_id: contact.id, author_user_id: req.user.id, body }).returning('id');
   await audit.log(req, { action: 'create', table: 'crm.contact_note', recordId: note.id, summary: `Added a note on ${contact.first_name} ${contact.last_name}` });

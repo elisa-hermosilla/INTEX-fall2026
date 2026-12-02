@@ -1,4 +1,13 @@
-<%# Create or edit a staff user. Locals: person (null when creating), values, errors, roles, projects. %>
+<%#
+  Create or edit a staff user. Locals: person (null when creating), values,
+  errors, roles, projects, kind ('admin' | 'field' | 'any'; invites only).
+
+  When creating, the part inside data-modal-form is what the Invite User
+  buttons show in a pop-up (public/js/admin-modal.js); this page is the
+  no-JavaScript fallback. Editing an existing user stays a full page because
+  it also has the password and deactivate actions beside the form.
+%>
+<% const kind = locals.kind || 'any'; %>
 <%- include('../partials/top') %>
 <% const err = (name) => errors[name] ? `<span class="field-error" id="${name}-error">${escapeHtml(errors[name])}</span>` : ''; %>
 <a class="back-link" href="/admin/users"><%- icon('arrow-left') %> Back</a>
@@ -7,6 +16,7 @@
   <% if (person && !person.is_active) { %><span class="pill pill-closed">Deactivated</span><% } %>
 </div>
 
+<div <% if (!person) { %>data-modal-form data-modal-title="<%= kind === 'field' ? 'Invite a field staff member' : kind === 'admin' ? 'Invite an admin site user' : 'Invite User' %>"<% } %>>
 <% if (Object.keys(errors).length) { %>
   <div class="error-summary" role="alert">
     <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
@@ -14,9 +24,10 @@
   </div>
 <% } %>
 
-<div class="cols cols-main-rail">
+<div class="<%= person ? 'cols cols-main-rail' : '' %>">
   <form class="card" method="post" action="<%= person ? `/admin/users/${person.id}` : '/admin/users' %>" novalidate data-once>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (!person) { %><input type="hidden" name="invite_kind" value="<%= kind %>"><% } %>
     <div class="form-grid">
       <div class="field <%= errors.first_name ? 'has-error' : '' %>">
         <label for="first_name">First name</label>
@@ -43,10 +54,12 @@
           <label class="chip"><input type="checkbox" name="roles" value="<%= r.id %>" <%= values.roleIds.includes(r.id) ? 'checked' : '' %>> <%= r.label %></label>
         <% }) %>
       </div>
-      <span class="hint">Admin, Editor and Viewer sign in to the admin site. Field staff sign in to the SR&amp;C app only. A person can hold more than one role.</span>
+      <span class="hint">Admin, Editor and Viewer open the admin site. Only Field staff can open the SR&amp;C app and record entries. A person can hold more than one role: tick Field staff as well for an admin or editor who also records entries, and they get a button to switch between the two.</span>
       <%- err('roles') %>
     </fieldset>
 
+    <%# Field-only fields are left out of the "admin site user" invite pop-up (kind === 'admin'). %>
+    <% if (kind !== 'admin') { %>
     <div class="field">
       <label for="preferred_language">App language</label>
       <select id="preferred_language" name="preferred_language">
@@ -56,16 +69,30 @@
       <span class="hint">The SR&amp;C app starts in this language. The user can switch it in Settings.</span>
     </div>
 
-    <fieldset class="field">
+    <%#
+      Project picker (v0.3). The checkboxes below are the real form fields and
+      work by themselves. With JavaScript, public/js/admin-picker.js adds a
+      search box that filters them and shows the ticked ones as removable chips.
+    %>
+    <fieldset class="field picker" data-picker>
       <legend>Assigned projects (field staff)</legend>
       <% if (projects.length === 0) { %><p class="muted">No projects yet. Add them under Projects &amp; Businesses.</p><% } %>
-      <div class="chips">
+      <div class="picker-tools" data-picker-tools hidden>
+        <div class="picker-chosen" data-picker-chosen></div>
+        <p class="hint" data-picker-count aria-live="polite"></p>
+        <label for="project-search">Search projects</label>
+        <input id="project-search" type="search" autocomplete="off" data-picker-search aria-describedby="project-search-hint">
+        <span class="hint" id="project-search-hint">Type part of a name, then tick a project to assign it.</span>
+      </div>
+      <div class="chips picker-options" data-picker-options>
         <% projects.forEach(function (p) { %>
-          <label class="chip"><input type="checkbox" name="projects" value="<%= p.id %>" <%= values.projectIds.includes(p.id) ? 'checked' : '' %>> <%= p.name %></label>
+          <label class="chip"><input type="checkbox" name="projects" value="<%= p.id %>" <%= values.projectIds.includes(p.id) ? 'checked' : '' %>> <span data-picker-name><%= p.name %></span></label>
         <% }) %>
       </div>
+      <p class="muted" data-picker-empty hidden>No project matches that search.</p>
       <span class="hint">These appear first in the worker's project list on the phone. Other projects stay available under "Show all projects".</span>
     </fieldset>
+    <% } %>
 
     <% if (!person) { %>
       <fieldset class="field <%= errors.temp_password ? 'has-error' : '' %>">
@@ -80,7 +107,7 @@
 
     <div class="button-row">
       <button class="button" type="submit"><%= person ? 'Save changes' : 'Create account' %></button>
-      <a class="button button-outline" href="/admin/users">Cancel</a>
+      <a class="button button-outline" href="/admin/users" data-modal-cancel>Cancel</a>
     </div>
   </form>
 
@@ -115,4 +142,5 @@
     </div>
   <% } %>
 </div>
-<%- include('../partials/bottom') %>
+</div>
+<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js'] }) %>

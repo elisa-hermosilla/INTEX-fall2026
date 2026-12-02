@@ -1,0 +1,52 @@
+<%#
+  Photos and consent for one story (v0.3): the photos from the story's field
+  entry, each shown once, and ONE indicator that says whether everyone in the
+  story has given consent. Nothing is managed here. Consent is looked at
+  person by person, and withdrawn, on the Photos & Consent page, which each
+  photo links to.
+
+  The indicator is text with an icon, never color alone, and it says plainly
+  when consent is not complete, because such a story cannot appear on the
+  public site (the server checks this on every request; this card only
+  reports it).
+
+  Locals: people (from consent.peopleForEntry), photosOfEntry, entry.
+%>
+<%
+  const missing = people.filter((p) => !p.consent.ok);
+  const consentPage = '/admin/stories/consent' + qs({ project: entry.project_id });
+%>
+<section class="card">
+  <h2>Photos and consent</h2>
+  <% if (missing.length === 0) { %>
+    <p class="consent-indicator ok"><%- icon('check', { size: 20 }) %> <strong>Consent given</strong></p>
+    <p class="small muted">
+      <% if (people.length === 0) { %>No identifiable people were recorded on this story's field entry.
+      <% } else { %>All <%= people.length %> <%= people.length === 1 ? 'person' : 'people' %> recorded on this story's field entry gave consent.<% } %>
+    </p>
+  <% } else { %>
+    <p class="consent-indicator bad"><%- icon('x', { size: 20 }) %> <strong>Consent is not complete</strong></p>
+    <p class="small">
+      <%= missing.length %> of <%= people.length %> <%= people.length === 1 ? 'person' : 'people' %> in this story <%= missing.length === 1 ? 'has' : 'have' %> no consent on record, or withdrew it.
+      The story cannot appear on the public site until that changes.
+    </p>
+  <% } %>
+
+  <% if (photosOfEntry.length === 0) { %>
+    <p class="muted">The entry has no photos.</p>
+  <% } else { %>
+    <div class="photo-grid story-photos">
+      <% photosOfEntry.forEach(function (p) { %>
+        <figure>
+          <%# The photo opens its list of people in a pop-up (or as a page without JavaScript). %>
+          <a href="/admin/stories/consent/photos/<%= p.id %>?back=<%= encodeURIComponent(locals.base || '/admin/stories') %>" data-modal>
+            <img class="photo" src="/media/<%= p.id %>/400" alt="<%= p.alt_text || 'Photo without a description' %>" width="400" height="300" loading="lazy">
+            <span class="visually-hidden">See who is in this photo</span>
+          </a>
+          <% if (!p.is_public) { %><figcaption><span class="bad"><%- icon('x', { size: 16 }) %> Not public</span></figcaption><% } %>
+        </figure>
+      <% }) %>
+    </div>
+  <% } %>
+  <p class="hint">Only photos that can be shown are offered as the story photo. To see each person's consent, or to withdraw it, open <a href="<%= consentPage %>">Photos &amp; Consent</a>.</p>
+</section>

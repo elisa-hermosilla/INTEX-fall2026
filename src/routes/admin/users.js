@@ -136,6 +136,14 @@ router.get('/users', manageUsers, async (req, res) => {
 });
 
 // ---------------------------------------------------------------- create
+// The two Invite User buttons open the same form in a pop-up (v0.3). "kind"
+// only decides which optional fields are shown: an admin-site invite leaves
+// out the app language and project picker, which matter to field staff only.
+// It is carried in a hidden field so the form looks the same when it comes
+// back with a validation error. It is not a permission: roles are still
+// whatever is ticked.
+const inviteKind = (value) => (value === 'field_staff' || value === 'field' ? 'field' : ['admin', 'editor', 'viewer'].includes(value) ? 'admin' : 'any');
+
 router.get('/users/new', manageUsers, async (req, res) => {
   const options = await formOptions();
   // "?role=field_staff" ticks that role, so each Invite User button on the
@@ -145,6 +153,7 @@ router.get('/users/new', manageUsers, async (req, res) => {
     title: 'Invite User',
     section: 'users',
     person: null,
+    kind: inviteKind(req.query.role),
     values: { first_name: '', last_name: '', email: '', preferred_language: 'en', roleIds: preset ? [preset.id] : [], projectIds: [], setup: 'invite' },
     errors: {},
     ...options,
@@ -154,7 +163,7 @@ router.get('/users/new', manageUsers, async (req, res) => {
 router.post('/users', manageUsers, async (req, res) => {
   const { values, errors } = await readForm(req.body);
   if (Object.keys(errors).length) {
-    return res.status(400).render('admin/users/form', { title: 'Invite User', section: 'users', person: null, values, errors, ...(await formOptions()) });
+    return res.status(400).render('admin/users/form', { title: 'Invite User', section: 'users', person: null, kind: inviteKind(req.body.invite_kind), values, errors, ...(await formOptions()) });
   }
 
   // With an invite, the account gets an unusable random password until the

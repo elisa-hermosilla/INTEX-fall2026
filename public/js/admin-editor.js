@@ -26,8 +26,15 @@
       .trim();
   }
 
-  document.querySelectorAll('textarea[data-rich-editor]').forEach(function (area) {
+  // Turns one textarea into the visual editor. Safe to call twice: a
+  // textarea that already has its editor is skipped.
+  function upgrade(area) {
     if (area.disabled || area.readOnly) return; // view-only: leave the text as it is
+    if (area.hasAttribute('data-rich-ready')) return;
+    area.setAttribute('data-rich-ready', '');
+    // Look for the field's label and old toolbar near the textarea first: a
+    // form shown in a pop-up may repeat an id that is also on the page.
+    var scope = area.closest('form') || document;
 
     var holder = document.createElement('div');
     holder.className = 'rich-editor';
@@ -58,11 +65,11 @@
     area.required = false;
 
     // The older Markdown toolbar, hint and preview belong to the plain textarea.
-    var toolbar = document.querySelector('[data-md-toolbar="' + area.id + '"]');
+    var toolbar = scope.querySelector('[data-md-toolbar="' + area.id + '"]');
     if (toolbar) {
       toolbar.hidden = true;
       toolbar.setAttribute('data-replaced', '');
-      var oldPreview = document.getElementById(toolbar.getAttribute('data-md-preview'));
+      var oldPreview = scope.querySelector('[id="' + toolbar.getAttribute('data-md-preview') + '"]');
       if (oldPreview) oldPreview.hidden = true;
     }
     var field = area.closest('.field') || area.parentNode;
@@ -70,7 +77,7 @@
     if (hint) hint.hidden = true;
 
     // Give the editing area the field's label, and send label clicks to it.
-    var label = document.querySelector('label[for="' + area.id + '"]');
+    var label = scope.querySelector('label[for="' + area.id + '"]');
     var surface = holder.querySelector('.toastui-editor-ww-container [contenteditable]');
     if (surface) {
       surface.setAttribute('role', 'textbox');
@@ -90,7 +97,18 @@
       area.value = markdown;
       area.dispatchEvent(new Event('input', { bubbles: true }));
     });
-  });
+  }
+
+  function upgradeAll(root) {
+    root.querySelectorAll('textarea[data-rich-editor]').forEach(upgrade);
+  }
+  upgradeAll(document);
+
+  // A form opened in a pop-up arrives after the page has loaded.
+  // admin-modal.js announces it with "admin:content"; start its editors then.
+  // The textarea inside the pop-up still carries the Markdown, so the form
+  // sends the same fields whether it is posted normally or in the background.
+  document.addEventListener('admin:content', function (event) { upgradeAll(event.target); });
 
   // admin.js un-hides every Markdown toolbar when it starts, and may run
   // after this file: hide the replaced ones again once the page has loaded.
