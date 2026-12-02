@@ -487,7 +487,7 @@ async function seedSiteContent(look, users, projects) {
     about: {
       intro: 'Rising Together, Caring Forever. Solomon Rise & Care Association serves vulnerable families and communities in the Solomon Islands.',
       mission:
-        'Solomon Rise and Care exists to serve vulnerable families and communities through:\n\n' +
+        'Solomon Rise & Care Association exists to serve vulnerable families and communities through:\n\n' +
         '- Educational support from nursery to Form 7, ensuring every child has the chance to learn and grow.\n' +
         '- Housing repair and improvement, transforming shelters into safe and dignified homes.\n' +
         '- Clean water initiatives, providing tanks, sinks, and sanitation facilities for healthier living.\n' +

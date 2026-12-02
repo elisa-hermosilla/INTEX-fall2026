@@ -1,7 +1,15 @@
 <%#
   Opening of every public and admin page.
   Locals: title (required), description, styles (array of extra stylesheets),
-          bodyClass, noindex (true for private pages).
+          bodyClass, noindex (true for private pages), canonicalUrl (set for
+          public pages by routes/public/pages.js).
+
+  Stylesheet addresses go through asset(), which adds ?v=<hash of the files>
+  so browsers may keep them for a year (src/services/assets.js).
+%><%
+  // asset() is in app.locals; the fallback keeps a template that is rendered
+  // outside the app (a test, an email preview) working.
+  const A = typeof asset === 'function' ? asset : function (href) { return href; };
 %><!doctype html>
 <html lang="en">
 <head>
@@ -9,14 +17,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %><% if (title !== siteName) { %> | <%= siteName %><% } %></title>
   <meta name="description" content="<%= locals.description || 'Solomon Rise & Care Association works alongside communities in the Solomon Islands through education, basic human needs and job creation.' %>">
-  <% if (locals.noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
+  <% if (locals.noindex) { %><meta name="robots" content="noindex, nofollow"><% } else if (locals.canonicalUrl) { %><link rel="canonical" href="<%= canonicalUrl %>"><% } %>
   <meta name="theme-color" content="#006C73">
   <link rel="icon" href="/brand/favicon.ico" sizes="48x48">
   <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
-  <link rel="stylesheet" href="/css/tokens.css">
-  <link rel="stylesheet" href="/css/base.css">
-  <% (locals.styles || []).forEach(function (href) { %><link rel="stylesheet" href="<%= href %>">
+  <link rel="stylesheet" href="<%= A('/css/tokens.css') %>">
+  <link rel="stylesheet" href="<%= A('/css/base.css') %>">
+  <% (locals.styles || []).forEach(function (href) { %><link rel="stylesheet" href="<%= A(href) %>">
   <% }) %>
 </head>
 <body class="<%= locals.bodyClass || '' %>">

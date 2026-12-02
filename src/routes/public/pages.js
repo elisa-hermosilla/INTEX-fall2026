@@ -12,6 +12,8 @@ const markdown = require('../../services/markdown');
 const exchangeRate = require('../../services/exchange-rate');
 const inquiries = require('../../services/inquiries');
 const siteContact = require('../../services/site-contact');
+const config = require('../../config');
+const v = require('../../validation');
 const { fmtMoney } = require('../../view-helpers');
 
 const router = express.Router();
@@ -21,6 +23,33 @@ const router = express.Router();
 router.use((req, res, next) => {
   res.locals.md = markdown.render;
   res.locals.excerpt = markdown.excerpt;
+  // The one address a page should be known by (PUB-06): this site's address
+  // from APP_BASE_URL plus the path, and only the query parts that change what
+  // the page is (the Projects tab and pillar filter). Never the Host header.
+  const keep = new URLSearchParams();
+  if (req.path === '/projects') {
+    if (req.query.tab === 'businesses') keep.set('tab', 'businesses');
+    if (typeof req.query.pillar === 'string' && /^[a-z_]{1,30}$/.test(req.query.pillar)) keep.set('pillar', req.query.pillar);
+  }
+  res.locals.canonicalUrl = config.appBaseUrl + (req.path === '/' ? '' : req.path) + (keep.toString() ? '?' + keep : '');
+  // A story's address: its web address name, or its number when the name is
+  // all digits (a numeric name could otherwise take over another story's number).
+  res.locals.storyPath = (s) => '/stories/' + (/^[0-9]+$/.test(String(s.slug)) ? s.id : encodeURIComponent(s.slug));
+  next();
+});
+
+// Cache-Control for public pages (PUB-06): a minute, so a busy page costs the
+// database little but an edit in Site Management shows quickly. Pages that
+// contain a one-time form token override this with "private, no-store".
+// Only successful GET pages are cached: errors and posts never are.
+router.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    const original = res.render;
+    res.render = function render(...args) {
+      if (!res.get('Cache-Control') && res.statusCode === 200) res.set('Cache-Control', 'public, max-age=60');
+      return original.apply(this, args);
+    };
+  }
   next();
 });
 
@@ -76,6 +105,8 @@ router.get('/get-involved', async (req, res) => {
 // of direct links, and where validation errors are shown without JavaScript.
 // With ?fragment=1 only the form is returned, for the pop-up.
 router.get('/get-involved/form', async (req, res) => {
+  // The form holds a one-time token: no browser or cache may hand it to someone else.
+  res.set('Cache-Control', 'private, no-store');
   const options = await inquiries.formOptions();
   const fragment = req.query.fragment === '1';
   const locals = {
@@ -98,6 +129,7 @@ router.get('/get-involved/thanks', (req, res) => {
 });
 
 router.get('/contact', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store'); // the form holds a one-time token
   res.render('public/contact', {
     title: 'Contact',
     description: 'Email or call Solomon Rise & Care Association, or send a quick message. Someone from the office reads every message.',
@@ -138,7 +170,9 @@ router.get('/pillars/:slug', async (req, res) => {
 router.get('/businesses/:slug', async (req, res) => {
   const business = await q.businessBySlug(req.params.slug);
   if (!business) return notFound(res);
-  const [monthly, rate] = await Promise.all([q.businessMonthly(business.id), exchangeRate.sbdToUsd()]);
+  // The rate service is asked only when this page shows a dollar amount (PUB-05).
+  const monthly = await q.businessMonthly(business.id);
+  const rate = business.monthly_revenue !== null ? await exchangeRate.sbdToUsd() : null;
   const asOf = business.metrics_date;
   const chartHtml = charts.lineChart({
     title: 'Monthly revenue (SBD)',
@@ -157,11 +191,38 @@ router.get('/businesses/:slug', async (req, res) => {
   });
 });
 
+// Story addresses (PUB-06). A story is found by ONE query, by number first and
+// then by name (q.story), so a story named "2" never hides story number 2.
+// When the name in the address is not the story's current one:
+//   - a number leads to the readable name (301);
+//   - an OLD name (the story was renamed) is looked up in Area C's list of old
+//     names, storyByOldSlug(slug) in src/services/stories.js, and leads to the
+//     story's current address. That module may not exist in every build, so it
+//     is loaded defensively: without it an old name is simply "not found".
+let storyService;
+function oldStoryAddress(slug) {
+  if (storyService === undefined) {
+    try {
+      storyService = require('../../services/stories');
+    } catch (err) {
+      if (err.code !== 'MODULE_NOT_FOUND' || !String(err.message).includes('services/stories')) throw err;
+      storyService = null;
+    }
+  }
+  return storyService && typeof storyService.storyByOldSlug === 'function' ? storyService.storyByOldSlug(slug) : null;
+}
+
 router.get('/stories/:slug', async (req, res) => {
-  const story = await q.story(req.params.slug);
-  if (!story) return notFound(res);
-  // Old numeric links move to the readable address.
-  if (story.slug !== req.params.slug) return res.redirect(301, `/stories/${story.slug}`);
+  const key = String(req.params.slug);
+  const story = await q.story(key);
+  if (!story) {
+    const moved = await oldStoryAddress(key);
+    if (moved && moved.slug) return res.redirect(301, `/stories/${encodeURIComponent(moved.slug)}`);
+    return notFound(res);
+  }
+  // Old numeric links (and a name that differs only by what was typed) move to the readable address.
+  const canonical = res.locals.storyPath(story);
+  if (canonical !== `/stories/${encodeURIComponent(key)}`) return res.redirect(301, canonical);
   const more = (await q.stories({ limit: 4 })).filter((s) => s.id !== story.id).slice(0, 3);
   return res.render('public/story', { title: story.title, description: markdown.excerpt(story.body, 155), story, more });
 });

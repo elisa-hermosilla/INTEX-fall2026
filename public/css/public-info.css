@@ -288,6 +288,14 @@
 .rubric th[scope='row'] {
   font-weight: 400;
   text-align: left;
+  /* th is "nowrap" everywhere else; the criterion and its description are
+     sentences, which must wrap or they are cut off at phone width (A11Y-06). */
+  white-space: normal;
+  min-width: 12rem;
+}
+
+.rubric td.num {
+  white-space: nowrap;
 }
 
 .rubric th[scope='row'] span {

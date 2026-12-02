@@ -37,7 +37,8 @@
         <dl class="grid grid-3 stat-list" data-reveal-group>
           <div class="card card-flat stat-card"><dt>People served</dt><dd class="metric"><%= fmtNumber(results ? results.people_served : 0) %></dd></div>
           <div class="card card-flat stat-card"><dt>Project visits this year</dt><dd class="metric"><%= fmtNumber(results ? results.visits_this_year : 0) %></dd></div>
-          <div class="card card-flat stat-card"><dt>Active <%= pillar.code === 'job_creation' ? 'businesses' : 'projects' %></dt><dd class="metric"><%= fmtNumber(results ? results.active_projects : 0) %></dd></div>
+          <div class="card card-flat stat-card"><%# Same split as Home: "businesses" are projects of type Business, "projects" are the rest (PUB-04). %>
+          <dt>Active <%= pillar.code === 'job_creation' ? 'businesses' : 'projects' %></dt><dd class="metric"><%= fmtNumber(results ? (pillar.code === 'job_creation' ? results.active_businesses : results.active_projects) : 0) %></dd></div>
         </dl>
       </div>
     </div>
@@ -73,7 +74,7 @@
           <p class="eyebrow">Success story</p>
           <h2 id="story-title"><%= story.title %></h2>
           <p><%= excerpt(story.body, 260) %></p>
-          <p class="pill-row"><a class="pill-link" href="/stories/<%= story.slug %>">Read this story</a> <a class="pill-link" href="/stories">More stories</a></p>
+          <p class="pill-row"><a class="pill-link" href="<%= storyPath(story) %>">Read this story</a> <a class="pill-link" href="/stories">More stories</a></p>
         </div>
       </div>
     </section>
