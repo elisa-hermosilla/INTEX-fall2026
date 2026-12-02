@@ -5,12 +5,14 @@
     Archived    taken out of use; can be restored
   Each row has one-click actions to move a story between them. Photos and
   consent records have their own page (Photos & Consent in the sidebar).
-  Locals: ctx (tab, search, filters), stories, counts, pillars, projects,
-          available, excerpt, canEdit, filtersOpen.
+  Locals: ctx (tab, search, filters, page), stories, counts, pager, pillars,
+          projects, available, availableCount, excerpt, canEdit, filtersOpen.
+  50 rows a page (v0.4).
 %>
 <%- include('../partials/top') %>
 <%
-  const here = '/admin/stories' + qs({ tab: ctx.tab, q: ctx.q, pillar: ctx.pillar, project: ctx.project });
+  const listParams = { tab: ctx.tab, q: ctx.q, pillar: ctx.pillar, project: ctx.project };
+  const here = '/admin/stories' + qs(Object.assign({}, listParams, { page: ctx.page > 1 ? ctx.page : '' }));
   const filtered = ctx.q || ctx.pillar || ctx.project;
   const emptyText = filtered ? 'No stories match the search and filters.'
     : ctx.tab === 'unapproved' ? 'No stories are waiting to be published.'
@@ -28,7 +30,7 @@
 <div class="page-head">
   <div>
     <h1>Stories</h1>
-    <p>Stories come from approved field entries. A story is public only while everyone in it has given consent.</p>
+    <p>Stories come from approved field entries. A story is public only while its entry is approved and everyone recorded in it has given consent.</p>
   </div>
 </div>
 
@@ -67,7 +69,7 @@
             <% if (s.archived_at) { %><span class="pill pill-closed">Archived</span>
             <% } else if (!s.published_at) { %><span class="pill pill-pending">Not published</span>
             <% } else if (s.is_public) { %><span class="pill pill-success">Published</span>
-            <% } else { %><span class="pill pill-danger">Hidden: consent</span><% } %>
+            <% } else { %><span class="pill pill-danger">Hidden: consent or entry</span><% } %>
             <% if (s.hasDraft && s.published_at && !s.archived_at) { %><span class="pill pill-pending">Draft changes</span><% } %>
           </td>
           <td class="nowrap"><%= fmtDate(s.archived_at || s.published_at || s.updated_at) %></td>
@@ -76,7 +78,12 @@
               <a class="button button-outline button-small" href="/admin/stories/<%= s.id %>"><%= canEdit && !s.archived_at ? 'Edit' : 'Open' %><span class="visually-hidden"> <%= s.title %></span></a>
               <% if (canEdit) { %>
                 <% if (ctx.tab === 'unapproved') { %>
-                  <%- action(s, 'publish-now', 'Publish', { cls: '', confirm: `Publish "${s.title}"? It appears on the public site if everyone in it has given consent.` }) %>
+                  <%# A story with no people recorded needs a confirmation that cannot be given in one click, so its button opens the story (ENT-04). %>
+                  <% if (s.people_count === 0) { %>
+                    <a class="button button-small" href="/admin/stories/<%= s.id %>#confirm_no_people">Check and publish<span class="visually-hidden"> <%= s.title %></span></a>
+                  <% } else { %>
+                    <%- action(s, 'publish-now', 'Publish', { cls: '', confirm: `Publish "${s.title}"? It appears on the public site if its entry is approved and everyone in it has given consent.` }) %>
+                  <% } %>
                   <%- action(s, 'archive', 'Archive', { confirm: `Archive "${s.title}"? It is not deleted and can be restored from the Archived tab.` }) %>
                 <% } else if (ctx.tab === 'current') { %>
                   <%- action(s, 'unpublish', 'Unpublish', { confirm: `Take "${s.title}" off the public site? It moves to the Unapproved tab and can be published again.` }) %>
@@ -92,10 +99,12 @@
     </tbody>
   </table>
 </div>
+<%- include('../entries/_pager', { pager: pager, base: '/admin/stories', params: listParams, noun: 'stories' }) %>
 
 <% if (ctx.tab === 'unapproved') { %>
-  <section class="card" style="margin-top: var(--space-5)">
+  <section class="card story-entries">
     <h2>Approved story entries without a story</h2>
+    <% if (availableCount > available.length) { %><p class="small muted">Showing the newest <%= available.length %> of <%= fmtNumber(availableCount) %>.</p><% } %>
     <% if (available.length === 0) { %>
       <p class="muted">Every approved Story entry already has a story. New ones appear here after a reviewer approves them.</p>
     <% } %>

@@ -9,7 +9,7 @@
   <% } %>
 </div>
 
-<p class="muted"><%= subscribers %> contact<%= subscribers === 1 ? '' : 's' %> currently opted in to the newsletter.</p>
+<p class="muted"><%= fmtNumber(subscribers) %> contact<%= subscribers === 1 ? '' : 's' %> currently opted in to the newsletter.</p>
 
 <div class="table-wrap" role="region" aria-label="Donor newsletters" tabindex="0">
   <table>
@@ -24,7 +24,7 @@
         <tr>
           <td><a href="/admin/updates/<%= u.id %>"><%= u.title %></a></td>
           <td class="nowrap"><%= fmtDate(u.period_start) %> to <%= fmtDate(u.period_end) %></td>
-          <td><span class="pill <%= pillClass(u.status) %>"><%= u.status === 'draft' ? 'Draft' : u.status === 'approved' ? 'Approved' : 'Sent' %></span></td>
+          <td><span class="pill <%= u.status === 'sending' ? 'pill-pending' : pillClass(u.status) %>"><%= statusLabels[u.status] || u.status %></span></td>
           <td><%= fmtDate(u.created_at) %><br><span class="small muted"><%= u.created_by_name %></span></td>
           <td><a class="button button-outline button-small" href="/admin/updates/<%= u.id %>">Open<span class="visually-hidden"> <%= u.title %></span></a></td>
         </tr>

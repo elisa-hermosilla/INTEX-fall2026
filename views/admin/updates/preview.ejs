@@ -9,11 +9,12 @@
   <a class="button button-outline" href="/admin/updates/<%= update.id %>"><%- icon('chevron-left') %> Back to the newsletter</a>
 </div>
 
-<% if (update.problems.unknown.length || update.problems.rawNumbers.length) { %>
+<% if (update.problems.unknown.length || update.problems.rawNumbers.length || update.figureChanges.length) { %>
   <div class="alert alert-warning" role="status">
     <%- icon('alert') %>
     <div>
-      <% if (update.problems.unknown.length) { %><strong>Unknown placeholders:</strong> <%= update.problems.unknown.join(', ') %>. <% } %>
+      <% if (update.figureChanges.length) { %><strong>Figures have changed since this draft was created.</strong> Go back to the newsletter and press Refresh figures. <% } %>
+      <% if (update.problems.unknown.length) { %><strong>Not valid placeholders</strong> (they would be emailed as typed): <%= update.problems.unknown.join(', ') %>. <% } %>
       <% if (update.problems.rawNumbers.length) { %><strong>Typed numbers</strong> are highlighted below. They did not come from the data.<% } %>
     </div>
   </div>

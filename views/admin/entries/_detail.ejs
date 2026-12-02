@@ -2,6 +2,13 @@
   The review screen for one entry, shown on its full page (show.ejs).
   Locals: entry, returnTo (where forms come back to), afterUrl (where to go
   after approving or rejecting: the next entry in the list), editUrl.
+
+  v0.4:
+  - Every decision form carries a one-time token (onceField) and the status
+    the reviewer is looking at (seen_status), so a double click does nothing
+    twice and a second reviewer is told who decided first.
+  - Photos that arrived after approval are marked "New" with Accept and Hide.
+  - Consent is shown here but changed only on Photos & Consent (ENT-05).
 %>
 <%
   const canReview = user.can.can_review_entries;
@@ -10,11 +17,19 @@
   const unpublished = entry.photos.filter((p) => !p.publishable);
   const published = entry.photos.filter((p) => p.publishable);
   const hasConflict = entry.openRequests.some((r) => r.status === 'conflict');
+  const waiting = ['pending', 'conflict'].includes(entry.status);
+  // A rejected entry the worker has asked to correct (ENT-11).
+  const rejectedWithRequest = entry.status === 'rejected' && entry.openRequests.length > 0;
+  const consentPage = '/admin/stories/consent' + qs({ project: entry.project_id });
+  const photoPage = (id) => '/admin/stories/consent/photos/' + id + '?back=' + encodeURIComponent(returnTo);
 %>
 <section class="card">
   <div class="row row-between">
     <h2><%= entry.project_name %></h2>
-    <span class="pill <%= pillClass(entry.status) %>"><%= entry.status_label %></span>
+    <span class="entry-badges">
+      <span class="pill <%= pillClass(entry.status) %>"><%= rejectedWithRequest ? 'Rejected, change requested' : entry.status_label %></span>
+      <% if (entry.newPhotos.length) { %><span class="pill pill-pending">New photos</span><% } %>
+    </span>
   </div>
   <dl class="kv-grid">
     <div><dt>Entry type</dt><dd><%= entry.entry_type_label %></dd></div>
@@ -41,7 +56,14 @@
     <p class="alert alert-info"><%- icon('alert') %> <span>Not assigned to this project. <%= entry.recorded_by_name %> recorded it for a project outside their list, which is allowed.</span></p>
   <% } %>
   <% if (entry.reviewed_at) { %>
-    <p class="small muted"><%= entry.status === 'rejected' ? 'Rejected' : 'Reviewed' %> by <%= entry.reviewed_by_name %> on <%= fmtDateTime(entry.reviewed_at) %>.<% if (entry.review_note) { %> Note to worker: &ldquo;<%= entry.review_note %>&rdquo;<% } %></p>
+    <p class="small muted">
+      <%= entry.status === 'rejected' ? 'Rejected' : 'Reviewed' %> by <%= entry.reviewed_by_name %> on <%= fmtDateTime(entry.reviewed_at) %>.<% if (entry.review_note) { %> Note to worker: &ldquo;<%= entry.review_note %>&rdquo;<% } %>
+      <%# The entry stays approved after an edit, so the page says plainly that the approved values were changed later, and by whom (ENT-03). %>
+      <% if (entry.edited_after_approval_at) { %><br><strong class="edited-after">Edited after approval by <%= entry.edited_after_approval_by_name || 'a reviewer' %> on <%= fmtDateTime(entry.edited_after_approval_at) %>.</strong> The audit log has the old and new values.<% } %>
+    </p>
+  <% } %>
+  <% if (rejectedWithRequest) { %>
+    <p class="alert alert-warning"><%- icon('flag') %> <span>This entry was rejected, and the worker has asked to correct it. Accepting the change request puts the entry back in Pending for a new decision.</span></p>
   <% } %>
   <% entry.openRequests.forEach(function (r) { %>
     <p class="alert alert-<%= r.status === 'conflict' ? 'error' : 'warning' %>"><%- icon('flag') %> <span>The worker asked to change this entry<%= r.status === 'conflict' ? ', and it conflicts with a later edit' : '' %>.</span> <a class="button button-outline button-small" href="/admin/edit-requests/<%= r.id %>">Review the change request</a></p>
@@ -49,9 +71,9 @@
 </section>
 
 <% if (entry.duplicate) { %>
-  <section class="card">
+  <section class="card" id="duplicate">
     <h2>Possible duplicate</h2>
-    <p>Another entry has the same project, date and type. Compare them, then reject this one as a duplicate or keep both.</p>
+    <p>Another entry has the same project, date and type. Compare them, then reject this one as a duplicate or keep both.<% if (waiting) { %> This entry cannot be approved until you choose.<% } %></p>
     <div class="table-wrap" role="region" aria-label="Duplicate comparison" tabindex="0">
       <table>
         <thead><tr><th></th><th>This entry</th><th>Earlier entry</th></tr></thead>
@@ -65,77 +87,95 @@
       </table>
     </div>
     <% if (canReview) { %>
-      <form class="button-row" method="post" action="/admin/entries/<%= entry.id %>/duplicate" style="margin-top: var(--space-4)">
-        <%- formStart %>
-        <button class="button button-danger" type="submit" name="decision" value="reject">Reject as duplicate</button>
+      <form class="button-row duplicate-actions" method="post" action="/admin/entries/<%= entry.id %>/duplicate" data-once>
+        <%- formStart %><%- onceField() %>
+        <% if (waiting) { %><button class="button button-danger" type="submit" name="decision" value="reject">Reject as duplicate</button><% } %>
         <button class="button button-outline" type="submit" name="decision" value="keep">Not a duplicate</button>
       </form>
     <% } %>
   </section>
 <% } %>
 
-<section class="card">
+<section class="card" id="photos">
   <h2>Photos and consent</h2>
+  <% if (entry.newPhotos.length) { %>
+    <p class="alert alert-warning"><%- icon('image') %> <span><strong><%= entry.newPhotos.length === 1 ? '1 photo' : `${entry.newPhotos.length} photos` %> arrived after this entry was approved.</strong> New photos are not public until a reviewer accepts them. Accept or hide each one below. The entry itself stays approved.</span></p>
+  <% } %>
   <% if (entry.expected_photos > 0 && entry.photosReceived < entry.expected_photos) { %>
-    <p class="alert alert-warning"><%- icon('upload') %> <span><%= entry.photosReceived %> of <%= entry.expected_photos %> photos received. The rest are still uploading from the phone.</span></p>
+    <p class="alert alert-warning"><%- icon('upload') %> <span><%= entry.photosReceived %> of <%= entry.expected_photos %> photos received. The rest are still uploading from the phone.<% if (waiting) { %> You can approve now; photos that arrive later will wait here for a reviewer.<% } %></span></p>
   <% } %>
   <% if (entry.photos.length === 0) { %>
     <p class="muted">No photos with this entry.</p>
   <% } else { %>
     <div class="photo-grid">
       <% entry.photos.forEach(function (photo, i) { %>
-        <figure class="<%= photo.is_hidden ? 'is-hidden-photo' : '' %>">
-          <img class="photo" src="/media/<%= photo.id %>/400" alt="<%= photo.alt_text || `Photo ${i + 1} from this entry` %>" width="400" height="300" loading="lazy">
+        <% const isNew = photo.needs_review && !photo.is_hidden; %>
+        <figure class="<%= photo.is_hidden ? 'is-hidden-photo' : '' %> <%= isNew ? 'is-new-photo' : '' %>">
+          <a href="<%= photoPage(photo.id) %>"><img class="photo" src="/media/<%= photo.id %>/400" alt="<%= photo.alt_text || `Photo ${i + 1} from this entry` %>" width="400" height="300" loading="lazy"><span class="visually-hidden">See who is in photo <%= i + 1 %></span></a>
           <figcaption>
             Photo <%= i + 1 %>
+            <% if (isNew) { %><span class="pill pill-pending">New: needs review</span><% } %>
             <% if (photo.is_hidden) { %><span class="pill pill-closed">Hidden</span><% } %><br>
-            <% if (photo.people.length === 0) { %>
-              <span class="ok"><%- icon('check', { size: 16 }) %> No identifiable people</span>
+            <%#
+              Who is in the photo (ENT-04). "No identifiable people" is shown
+              only when the worker chose it for this photo. A photo nobody was
+              marked in is treated as possibly showing everyone on the entry,
+              so it is not public while one of them lacks consent.
+            %>
+            <% if (photo.state.kind === 'no_people') { %>
+              <span class="ok"><%- icon('check', { size: 16 }) %> No identifiable people (chosen by the worker)</span><br>
+            <% } else if (photo.state.kind === 'none_recorded') { %>
+              <span class="muted">No people recorded</span><br>
+            <% } else if (photo.state.kind === 'unmarked') { %>
+              <span class="<%= photo.state.ok ? 'muted' : 'bad' %>"><% if (!photo.state.ok) { %><%- icon('x', { size: 16 }) %> <% } %><%= photo.state.label %><% if (!photo.state.ok) { %>: <%= photo.state.blockers.map((p) => p.full_name).join(', ') %> <%= photo.state.blockers.length === 1 ? 'has' : 'have' %> no consent<% } %>.</span><br>
             <% } %>
             <% photo.people.forEach(function (p) { %>
               <span class="<%= p.consent.ok ? 'ok' : 'bad' %>"><%- icon(p.consent.ok ? 'check' : 'x', { size: 16 }) %> <%= p.full_name %>: <%= p.consent.label %></span><br>
             <% }) %>
             <% if (canReview) { %>
-              <form method="post" action="/admin/photos/<%= photo.id %>/hidden">
-                <%- formStart %>
-                <input type="hidden" name="hidden" value="<%= photo.is_hidden ? '0' : '1' %>">
-                <button class="button button-outline button-small" type="submit"><%- icon(photo.is_hidden ? 'eye' : 'eye-off', { size: 16 }) %> <%= photo.is_hidden ? 'Show' : 'Hide' %> photo <%= i + 1 %></button>
-              </form>
+              <div class="photo-actions">
+                <% if (isNew) { %>
+                  <form method="post" action="/admin/photos/<%= photo.id %>/accept" data-once>
+                    <%- formStart %>
+                    <button class="button button-small" type="submit"><%- icon('check', { size: 16 }) %> Accept photo <%= i + 1 %></button>
+                  </form>
+                <% } %>
+                <form method="post" action="/admin/photos/<%= photo.id %>/hidden" data-once>
+                  <%- formStart %>
+                  <input type="hidden" name="hidden" value="<%= photo.is_hidden ? '0' : '1' %>">
+                  <button class="button button-outline button-small" type="submit"><%- icon(photo.is_hidden ? 'eye' : 'eye-off', { size: 16 }) %> <%= photo.is_hidden ? 'Show' : 'Hide' %> photo <%= i + 1 %></button>
+                </form>
+              </div>
             <% } %>
           </figcaption>
         </figure>
       <% }) %>
     </div>
     <% if (unpublished.length) { %>
-      <p class="alert alert-error" style="margin-top: var(--space-4)"><%- icon('shield') %>
+      <p class="alert alert-error photo-summary"><%- icon('shield') %>
         <span>
-          <%= unpublished.length === 1 ? '1 photo' : `${unpublished.length} photos` %> will not be published (hidden, or someone shown has no consent).
-          Approving this entry publishes <%= published.length === 0 ? 'no photos' : published.length === 1 ? '1 photo' : `${published.length} photos` %>.
+          <%= unpublished.length === 1 ? '1 photo' : `${unpublished.length} photos` %> will not be published (hidden, waiting for review, or someone shown has no consent).
+          <%= entry.status === 'approved' ? 'This entry publishes' : 'Approving this entry publishes' %> <%= published.length === 0 ? 'no photos' : published.length === 1 ? '1 photo' : `${published.length} photos` %>.
         </span>
       </p>
     <% } %>
   <% } %>
 
-  <% if (entry.people.length) { %>
-    <h3 style="margin-top: var(--space-5)">People recorded with this entry</h3>
+  <h3 class="people-title">People recorded with this entry</h3>
+  <% if (entry.people.length === 0) { %>
+    <%# Neutral on purpose: nobody recorded is not the same as consent given (ENT-04). %>
+    <p class="muted">No people recorded. <% if (entry.entry_type === 'story') { %>If the story names or shows someone, their consent is not on record: the person publishing the story must confirm that no identifiable person is in it.<% } %></p>
+  <% } else { %>
     <ul class="item-list">
       <% entry.people.forEach(function (p) { %>
-        <li class="row row-between" style="padding: var(--space-3) 0">
-          <div>
-            <%= p.full_name %><% if (p.is_child) { %> <span class="pill pill-pending">Child</span><% } %><br>
-            <span class="small <%= p.consent.ok ? 'ok' : 'bad' %>"><%= p.consent.label %><% if (p.consent_given_at && !p.withdrawn_at) { %>, <%= fmtDate(p.consent_given_at) %><% } %><% if (p.withdrawn_at) { %> on <%= fmtDate(p.withdrawn_at) %><% } %></span>
-          </div>
-          <% if (canReview && !p.withdrawn_at && p.consent_given_at) { %>
-            <form method="post" action="/admin/people/<%= p.id %>/withdraw" data-confirm="Withdraw consent for <%= p.full_name %>? Every photo and story showing them leaves the public site immediately. This cannot be undone here.">
-              <%- formStart %>
-              <label class="visually-hidden" for="reason-<%= p.id %>">Reason for withdrawing consent for <%= p.full_name %> (optional)</label>
-              <input type="text" id="reason-<%= p.id %>" name="reason" placeholder="Reason (optional)" maxlength="500" style="margin-bottom: var(--space-2)">
-              <button class="button button-danger button-small" type="submit">Withdraw consent</button>
-            </form>
-          <% } %>
+        <li class="person-line">
+          <%= p.full_name %><% if (p.is_child) { %> <span class="pill pill-pending">Child</span><% } %><br>
+          <span class="small <%= p.consent.ok ? 'ok' : 'bad' %>"><%= p.consent.label %><% if (p.consent_given_at && !p.withdrawn_at) { %>, <%= fmtDate(p.consent_given_at) %><% } %><% if (p.withdrawn_at) { %> on <%= fmtDate(p.withdrawn_at) %><% } %></span>
         </li>
       <% }) %>
     </ul>
+    <%# Withdrawing consent hides photos and stories at once, so it is done in one place only, behind a confirmation page. %>
+    <p class="hint">To withdraw someone's consent, or to record consent again, open <a href="<%= consentPage %>">Photos &amp; Consent</a>.</p>
   <% } %>
 </section>
 
@@ -162,16 +202,21 @@
     <% if (hasConflict) { %>
       <p class="alert alert-error"><%- icon('flag') %> <span>Resolve the conflicting change request before approving.</span></p>
     <% } %>
+    <% if (entry.duplicate && waiting) { %>
+      <p class="alert alert-error"><%- icon('flag') %> <span>This may be a duplicate. Choose <a href="#duplicate">&ldquo;Not a duplicate&rdquo; or &ldquo;Reject as duplicate&rdquo;</a> before approving.</span></p>
+    <% } %>
     <form method="post" action="/admin/entries/<%= entry.id %>/approve" data-once>
-      <%- formStart %>
+      <%- formStart %><%- onceField() %>
+      <%# What this reviewer is looking at. If someone else decides first, the server says so instead of deciding twice. %>
+      <input type="hidden" name="seen_status" value="<%= entry.status %>">
       <% if (locals.afterUrl) { %><input type="hidden" name="after" value="<%= afterUrl %>"><% } %>
       <div class="field">
         <label for="review_note">Note to field staff <span class="opt">(optional when approving, required when rejecting)</span></label>
         <input type="text" id="review_note" name="review_note" maxlength="2000" value="<%= entry.status === 'pending' ? '' : entry.review_note || '' %>">
       </div>
       <div class="button-row">
-        <button class="button" type="submit" <%= hasConflict ? 'disabled' : '' %>><%- icon('check') %> Approve and publish</button>
-        <button class="button button-danger" type="submit" formaction="/admin/entries/<%= entry.id %>/reject"><%- icon('x') %> Reject</button>
+        <button class="button" type="submit" <%= hasConflict || (entry.duplicate && waiting) || entry.status === 'approved' ? 'disabled' : '' %>><%- icon('check') %> Approve and publish</button>
+        <button class="button button-danger" type="submit" formaction="/admin/entries/<%= entry.id %>/reject" <%= entry.status === 'rejected' ? 'disabled' : '' %>><%- icon('x') %> Reject</button>
         <a class="button button-outline" href="<%= locals.editUrl || '/admin/entries/' + entry.id + '/edit' %>"><%- icon('pencil') %> Edit entry</a>
       </div>
       <p class="hint">Approved entries feed the public results, pillar pages and impact map.</p>

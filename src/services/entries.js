@@ -156,15 +156,21 @@ async function findPossibleDuplicate(db, { id, projectId, entryDate, entryTypeId
 //   - the entry itself is Pending or Conflict, or
 //   - it has a change request nobody has decided yet (request status
 //     Pending or Conflict). A request that was merged or rejected is decided
-//     and does not count, whatever the entry's own status.
+//     and does not count, whatever the entry's own status, or
+//   - it has a photo that arrived after the entry was approved and that no
+//     reviewer has accepted or hidden yet (v0.4, SEC-02). The entry itself
+//     stays Approved; only the new photo waits.
 const UNDECIDED_REQUEST_CODES = ['pending', 'conflict'];
 const WAITING_ENTRY_CODES = ['pending', 'conflict'];
 const undecidedRequestSql = (entryAlias) =>
   `exists (select 1 from entry_edit_request r join edit_request_status s on s.id = r.status_id where r.entry_id = ${entryAlias}.id and s.code in ('pending', 'conflict'))`;
+// A hidden photo is decided (it can never be public), so it no longer waits.
+const newPhotoSql = (entryAlias) =>
+  `exists (select 1 from photo np where np.entry_id = ${entryAlias}.id and np.needs_review and not np.is_hidden)`;
 
 /** Narrows a query on field_entry (alias e) joined to review_status (alias rs) to entries waiting for review. */
 function whereWaitingForReview(query, { entry = 'e', status = 'rs' } = {}) {
-  return query.where((w) => w.whereIn(`${status}.code`, WAITING_ENTRY_CODES).orWhereRaw(undecidedRequestSql(entry)));
+  return query.where((w) => w.whereIn(`${status}.code`, WAITING_ENTRY_CODES).orWhereRaw(undecidedRequestSql(entry)).orWhereRaw(newPhotoSql(entry)));
 }
 
 /** How many entries are waiting for review: the number on the sidebar badge and on the Pending tab with no search or filters. */
@@ -173,4 +179,4 @@ async function countWaitingForReview() {
   return Number(row.n);
 }
 
-module.exports = { validateEntry, validatePeople, findProject, findPossibleDuplicate, isUuid, FIELDS_BY_TYPE, NUMBER_FIELDS, LABELS, whereWaitingForReview, countWaitingForReview, UNDECIDED_REQUEST_CODES };
+module.exports = { validateEntry, validatePeople, findProject, findPossibleDuplicate, isUuid, FIELDS_BY_TYPE, NUMBER_FIELDS, LABELS, whereWaitingForReview, countWaitingForReview, UNDECIDED_REQUEST_CODES, newPhotoSql };

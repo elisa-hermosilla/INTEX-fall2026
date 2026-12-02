@@ -87,10 +87,12 @@ async function sendWithConsole({ to, subject, text, html, type, headers }) {
  * { ok: false, error }, so a mail outage cannot break saving an inquiry or
  * signing in. Returns { ok: true, id, devFile } on success.
  */
-async function send({ to, subject, text, html = null, headers = null, replyTo = null, type = 'other', contactId = null, inquiryId = null, sentByUserId = null, storedBody = null }) {
+async function send({ to, subject, text, html = null, headers = null, replyTo = null, type = 'other', contactId = null, inquiryId = null, sentByUserId = null, storedBody = null, existingId = null }) {
   let rowId = null;
   try {
-    const [row] = await knex('email_message')
+    // existingId (v0.4): the Donor Newsletter writes one "queued" row per
+    // subscriber before sending. That row is completed here instead of adding a second one.
+    const [row] = existingId ? await knex('email_message').where({ id: existingId }).update({ to_email: to, subject: String(subject).slice(0, 200), body: text }).returning('id') : await knex('email_message')
       .insert({
         to_email: to,
         email_type: type,
