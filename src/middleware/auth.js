@@ -41,8 +41,12 @@ async function loadUser(req, res, next) {
 
   const user = await findUser({ id: sess.userId, is_active: true });
   // A sign-in an admin ended remotely stops working on its next request.
-  const signIn = sess.signInId ? await knex('sign_in').where({ id: sess.signInId }).first('ended_at', 'last_seen_at') : null;
+  const signIn = sess.signInId ? await knex('sign_in').where({ id: sess.signInId }).first('ended_at', 'last_seen_at', 'end_reason') : null;
   if (!user || (signIn && signIn.ended_at)) {
+    // Remember WHY the session stopped, for this one request. The field app's
+    // API passes it on, so a phone whose session an admin ended (a lost
+    // phone) can clear the data it holds (see routes/app, SEC-11).
+    req.sessionEnded = !user ? 'deactivated' : signIn.end_reason || 'ended';
     return sess.destroy(() => next());
   }
 
