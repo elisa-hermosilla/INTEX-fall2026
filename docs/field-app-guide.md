@@ -2,9 +2,9 @@
 
 **DRAFT – team to review**
 
-December 2, 2026. Updated for version 0.4.
+December 2, 2026. Updated for version 0.5.
 
-This guide is for SR&C field staff and the people who train them. The app is at `[TBD: site address]/app/`. It works on a low-cost Android phone in Chrome or Samsung Internet.
+This guide is for SR&C field staff and the people who train them. The app is at `[TBD: site address]/app/`. It works on a low-cost Android phone in Chrome or Samsung Internet, and on an iPhone in Safari. Most field staff use Chrome on Android.
 
 The app is available in English and Solomon Islands Pijin. The Pijin text is a draft and must be checked by a Pijin speaker before training.
 
@@ -16,13 +16,23 @@ If you sign in with an account that does not have the role, the app says so and 
 
 ## Install the app
 
+**On an Android phone**
+
 1. Open the app address in Chrome or Samsung Internet.
 2. Tap the menu (three dots), then tap **Add to Home screen** or **Install app**.
 3. Open **SR&C** from your home screen. Its icon is the SR&C logo: a sun rising over a hand.
 
-The Home screen of the app has a glowing **Install SR&C app** button until the app is installed. Tap it to see these steps on the phone. The button disappears once the app is installed.
+**On an iPhone or iPad**
 
-If you see "Open this link in Chrome", your browser cannot save work offline. Copy the link and open it in Chrome.
+1. Open the app address in Safari.
+2. Tap the **Share** button (a square with an arrow pointing up), then tap **Add to Home Screen**.
+3. Open **SR&C** from your Home Screen.
+
+On an iPhone, add the app to the Home Screen so it can work offline. Safari can clear a website's saved data after some days without use, and it does not sync in the background, so the app syncs when it is open. Open the app now and then, and open it when you have signal so your entries upload.
+
+The Home screen of the app has a glowing **Install SR&C app** button until the app is installed. Tap it to see these steps on the phone (the Android steps or the iPhone steps, depending on your phone). The button disappears once the app is installed.
+
+If you see "Open this link in a supported browser", your browser cannot save work offline. Copy the link and open it in Chrome, Samsung Internet, or Safari on an iPhone.
 
 ## First sign-in (needs signal)
 
@@ -53,14 +63,14 @@ Entries waiting on your phone are safe while you do this.
 - The orange **Record an Entry** button.
 - **My projects**: the projects assigned to you. Tap anywhere on a project's row to open its page, with its details and your own entries for it. Tap the **+** button beside it to record an entry for that project straight away.
 - **Entries today** and **Waiting to upload**.
-- **Admin site**: only for people who hold an admin site role as well as Field staff. It opens the admin site. It needs signal, so it is hidden when you are offline. The admin site asks you to sign in again, because the app's long sign-in does not count there.
+- **Return to Admin Site**: a teal button to the right of your greeting, only for people who hold an admin site role as well as Field staff. It opens the admin site. It needs signal, so it is hidden when you are offline. The admin site asks you to sign in again, because the app's long sign-in does not count there.
 
 ## Record an entry
 
 1. Tap **Record an Entry** on Home, or **Record** at the bottom of the screen. You can also open a project and tap the orange **Record Entry** button, which chooses the project for you.
 2. Choose the project. Your own projects are listed first. Other projects are under **Show all projects**.
 3. Choose the entry type and fill in the fields.
-4. Add people and photos if you have them.
+4. Add photos first, then the people in them, if you have any.
 5. Tap the orange **Save Entry** button.
 
 The entry is saved on the phone. It uploads by itself when signal returns.
@@ -80,7 +90,7 @@ If you already recorded the same type for the same project on the same date, the
 
 ## Photos and consent
 
-Photos are optional. An entry can have up to 10 photos. The phone makes each photo smaller before saving, to use less data.
+Photos are optional, and they come before the people in the form: take or choose the photos first, then add the people who are in them. An entry can have up to 10 photos. Tap **Take Photo** to open the camera, or **Choose Photos** to pick one or more from the phone's gallery or files. Both add to the same list. The phone makes each photo smaller before saving, to use less data.
 
 If you add a photo to an entry that was already approved, the entry screen says the photo is waiting for a reviewer. It is not shown publicly until a reviewer accepts it.
 
@@ -103,6 +113,7 @@ Everything in the app: Home, Record, My entries and Settings. You see the data s
 
 - The top of the screen shows **Online**, **Offline** or **Syncing**.
 - When signal returns, the app sends the entry text first, then photos one at a time.
+- The app syncs every time it is opened and when the phone comes back online. It does not depend on Background Sync, which some phones (including every iPhone) do not have. Where the browser does support it, uploads can also continue after the app is closed.
 - If the signal drops, the app tries again later. Nothing is sent twice and nothing is lost.
 - **My entries** shows what is waiting and what has uploaded.
 - After a reviewer checks an entry, My entries shows **Approved** or **Rejected** and the reviewer's note.
@@ -141,7 +152,7 @@ You cannot sign out while entries are waiting to upload. Two things do not stop 
 
 An admin can end the sign-in on a phone, for example when the phone is lost. The same happens when your password is reset or your account is deactivated. The next time the phone reaches the server, the app clears your saved history, your name and the project list from the phone and shows the sign-in screen with the reason.
 
-The server no longer accepts uploads from the ended sign-in, so entries that had not uploaded are kept on the phone, and they upload when you sign in again. If the phone never gets signal, nothing is cleared.
+The server no longer accepts uploads from the ended sign-in. Entries and photos that had not uploaded stay on the phone and upload after your next sign-in, so no work is lost. Everything else is cleared. The sign-in screen says so: "Entries that had not uploaded are still on this phone. Sign in to upload them." If the phone never gets signal, nothing is cleared.
 
 ### Sharing a phone
 
