@@ -2,17 +2,23 @@
 
 **DRAFT – team to review**
 
-December 1, 2026. Updated for version 0.2.
+December 1, 2026. Updated for version 0.3.
 
 This guide is for SR&C field staff and the people who train them. The app is at `[TBD: site address]/app/`. It works on a low-cost Android phone in Chrome or Samsung Internet.
 
 The app is available in English and Solomon Islands Pijin. The Pijin text is a draft and must be checked by a Pijin speaker before training.
 
+## Who can use the app
+
+Only people with the **Field staff** role can use the app. An SR&C admin gives the role on the person's user page in the admin site.
+
+If you sign in with an account that does not have the role, the app says so and shows a **Go to the admin site** button. Ask an SR&C admin to add the Field staff role.
+
 ## Install the app
 
 1. Open the app address in Chrome or Samsung Internet.
 2. Tap the menu (three dots), then tap **Add to Home screen** or **Install app**.
-3. Open **SR&C** from your home screen.
+3. Open **SR&C** from your home screen. Its icon is the SR&C logo: a sun rising over a hand.
 
 The Home screen of the app has a glowing **Install SR&C app** button until the app is installed. Tap it to see these steps on the phone. The button disappears once the app is installed.
 
@@ -29,11 +35,23 @@ Do this once, where you have signal.
 
 After this the app works with no signal.
 
+### Forgot your password
+
+Tap **Forgot your password?** under the **Sign in** button, or on the sign-in page. This needs signal, like signing in.
+
+1. Enter your email and tap **Send the link**.
+2. Open the email and tap **Choose a new password**. The link works once and lasts 60 minutes.
+3. Type the new password twice and save.
+4. Sign in again with the new password and the emailed code.
+
+Entries waiting on your phone are safe while you do this.
+
 ## The Home screen
 
 - The orange **Record an Entry** button.
-- **My projects**: the projects assigned to you. Tap a project's name to see its details and your own entries for it. Tap the **+** button beside it to record an entry for that project straight away.
+- **My projects**: the projects assigned to you. Tap anywhere on a project's row to open its page, with its details and your own entries for it. Tap the **+** button beside it to record an entry for that project straight away.
 - **Entries today** and **Waiting to upload**.
+- **Admin site**: only for people who hold an admin site role as well as Field staff. It opens the admin site. It needs signal, so it is hidden when you are offline. The admin site asks you to sign in again, because the app's long sign-in does not count there.
 
 ## Record an entry
 

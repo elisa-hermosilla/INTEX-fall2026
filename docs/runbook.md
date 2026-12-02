@@ -19,7 +19,9 @@ Step-by-step instructions for common tasks. Commands are run from the project fo
 5. Run `npm run dev`.
 6. Open `http://localhost:3000`. The admin site is at `/admin` and the field app at `/app/`. The terminal also prints the computer's address on the local network, which a phone on the same Wi-Fi can open. Offline mode, install, the camera and GPS only work over HTTPS, so test those on the deployed site.
 
-In development the sign-in code is printed in the terminal where the app is running.
+In development the sign-in code is printed in the terminal where the app is running. Every email is also saved as an HTML file in `storage/dev-emails/`; the terminal prints the path.
+
+If it does not start, see "If it doesn't start" in the README. To prove that the committed code runs on a clean computer, run `npm run check:clone`.
 
 ### Run migrations
 
@@ -49,7 +51,11 @@ The baseline script creates one admin account, `admin@example.org`, with a tempo
 
 ### Reset a password
 
-1. Sign in as an admin and open **Users**.
+The person can do it themselves: **Forgot your password?** on the sign-in page emails a link that lasts 60 minutes and works once. Resetting signs them out everywhere and clears a lockout.
+
+If they cannot (for example the reset email does not arrive):
+
+1. Sign in as an admin and open **Users & Access**.
 2. Open the person's page.
 3. Select **Send set-password link**. The link lasts 72 hours and works once.
 
@@ -181,6 +187,7 @@ Check `core.ai_call_log` for rows with status `error` or `timeout` and their mes
 1. Ask what the app shows.
    - **Offline:** they have no signal. Entries are safe on the phone.
    - **Sign in to upload:** their sign-in ended. They sign in again where there is signal.
+   - **"This account does not have the Field staff role":** give them the Field staff role on their user page. Entries already on the phone are kept and upload afterwards.
    - **Needs attention** on an entry: the server refused it. They open the entry, read the message, fix it and save.
 2. Ask them to open **Settings** and tap **Sync now** while they have signal.
 3. Check that their account is active in **Users**.
@@ -208,6 +215,8 @@ Photos and documents are in S3, not in the database. `[TBD: S3 versioning or bac
 ## Releasing
 
 ### Deploy a new version
+
+Before sharing or merging a branch, run `npm run check:clone`. It clones the branch into a temporary folder, installs packages and loads the app, so a file that was never committed fails there and not on a teammate's computer.
 
 1. Merge the change into `main` through a pull request.
 2. Run the migrations against the production database **before** the new code receives traffic: `npm run migrate` with the production settings. `[TBD: who runs this and from where]`
