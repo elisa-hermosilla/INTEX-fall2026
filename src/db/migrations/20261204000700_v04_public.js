@@ -7,7 +7,7 @@
 //     meanings other than the ones listed below are unchanged, so the Donor
 //     Newsletter and the admin dashboard keep working:
 //       v_business_latest_metrics  ties on the same date are now broken by the
-//                                  newest entry (before: an arbitrary one).
+//                                  entry approved last (before: an arbitrary one).
 //       v_business_monthly_revenue one row per business and month that holds the
 //                                  LATEST approved report of that month (before:
 //                                  revenue summed and employees maximized, which
@@ -64,8 +64,8 @@ exports.up = async function up(knex) {
            ae.project_id, ae.project_name, ae.entry_date, ae.employees, ae.hours, ae.monthly_revenue
     FROM report.v_approved_entry ae
     WHERE ae.entry_type = 'business_metrics'
-    ORDER BY ae.project_id, ae.entry_date DESC, ae.id DESC`);
-  await knex.raw(`COMMENT ON VIEW report.v_business_latest_metrics IS 'Each business''s latest approved business-metrics report (newest date; the newest entry if two share a date). Includes deactivated businesses; callers filter on core.project.is_active.'`);
+    ORDER BY ae.project_id, ae.entry_date DESC, ae.reviewed_at DESC NULLS LAST, ae.id DESC`);
+  await knex.raw(`COMMENT ON VIEW report.v_business_latest_metrics IS 'Each business''s latest approved business-metrics report (newest date; if two share a date, the one approved last). Includes deactivated businesses; callers filter on core.project.is_active.'`);
 
   // Dropped and rebuilt: the old SUM() gave an unconstrained numeric column and
   // CREATE OR REPLACE may not change a column's type.
@@ -77,7 +77,7 @@ exports.up = async function up(knex) {
            ae.monthly_revenue, ae.employees
     FROM report.v_approved_entry ae
     WHERE ae.entry_type = 'business_metrics'
-    ORDER BY ae.project_id, date_trunc('month', ae.entry_date), ae.entry_date DESC, ae.id DESC`);
+    ORDER BY ae.project_id, date_trunc('month', ae.entry_date), ae.entry_date DESC, ae.reviewed_at DESC NULLS LAST, ae.id DESC`);
   await knex.raw(`COMMENT ON VIEW report.v_business_monthly_revenue IS 'One row per business and month: the revenue and employees of the LATEST approved report in that month (not the sum or maximum of several reports).'`);
 
   await knex.raw(`
@@ -109,18 +109,26 @@ exports.up = async function up(knex) {
 
   await knex.raw(`
     CREATE VIEW report.v_people_employed_by_month AS
-    WITH months AS (
-      SELECT generate_series(MIN(month), MAX(month), interval '1 month')::date AS month
-      FROM report.v_business_monthly_revenue
+    -- The monthly rows of active businesses are worked out ONCE (MATERIALIZED),
+    -- then each month picks every business's latest row up to that month. Asking
+    -- the monthly view again for each month took 4 seconds at 100,000 entries.
+    WITH monthly AS MATERIALIZED (
+      SELECT r.project_id, r.month, r.employees
+      FROM report.v_business_monthly_revenue r
+      JOIN core.project p ON p.id = r.project_id AND p.is_active
+    ),
+    months AS (
+      SELECT generate_series(MIN(month), MAX(month), interval '1 month')::date AS month FROM monthly
     )
-    SELECT m.month,
-           (SELECT COALESCE(SUM(x.employees), 0)
-              FROM (SELECT DISTINCT ON (r.project_id) r.employees
-                      FROM report.v_business_monthly_revenue r
-                      JOIN core.project p ON p.id = r.project_id AND p.is_active
-                     WHERE r.month <= m.month
-                     ORDER BY r.project_id, r.month DESC) x)::bigint AS employees
-    FROM months m`);
+    SELECT ms.month, COALESCE(SUM(x.employees), 0)::bigint AS employees
+    FROM months ms
+    LEFT JOIN LATERAL (
+      SELECT DISTINCT ON (r.project_id) r.employees
+      FROM monthly r
+      WHERE r.month <= ms.month
+      ORDER BY r.project_id, r.month DESC
+    ) x ON true
+    GROUP BY ms.month`);
   await knex.raw(`COMMENT ON VIEW report.v_people_employed_by_month IS 'People employed by SR&C businesses per month: each ACTIVE business''s latest report up to that month is carried forward into months with no report, so the chart and the Home number agree.'`);
 
   await knex.raw('DROP VIEW report.v_public_story');

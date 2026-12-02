@@ -83,15 +83,20 @@ function projects({ pillarId = null } = {}) {
       .join('project_type as t', 't.id', 'p.project_type_id')
       .join('pillar as pl', 'pl.id', 'p.pillar_id')
       .join('province as pr', 'pr.id', 'p.province_id')
+      // The three numbers of every project in ONE pass over the approved entries
+      // (before: three subqueries per project, each reading that project's entries again).
+      .leftJoin(knex.raw(`(
+        select a.project_id, coalesce(sum(a.people_served), 0)::int as people_served,
+               count(*) filter (where a.entry_type = 'visit')::int as visits, max(a.entry_date) as last_updated
+        from v_approved_entry a group by a.project_id
+      ) as ag on ag.project_id = p.id`))
       .where('p.is_active', true)
       .modify((q) => pillarId && q.where('p.pillar_id', pillarId))
       .orderBy(['p.name', 'p.id'])
       .select(
         'p.id', 'p.name', 'p.slug', 'p.description', 'p.village', 'p.latitude', 'p.longitude', 'p.start_date',
         't.code as type', 'pl.code as pillar_code', 'pl.name as pillar_name', 'pl.slug as pillar_slug', 'pr.name as province',
-        knex.raw('(select coalesce(sum(a.people_served), 0)::int from v_approved_entry a where a.project_id = p.id) as people_served'),
-        knex.raw("(select count(*)::int from v_approved_entry a where a.project_id = p.id and a.entry_type = 'visit') as visits"),
-        knex.raw('(select max(a.entry_date) from v_approved_entry a where a.project_id = p.id) as last_updated')
+        knex.raw('coalesce(ag.people_served, 0) as people_served'), knex.raw('coalesce(ag.visits, 0) as visits'), 'ag.last_updated'
       )
   );
 }

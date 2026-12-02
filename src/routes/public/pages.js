@@ -199,17 +199,20 @@ router.get('/businesses/:slug', async (req, res) => {
 //     names, storyByOldSlug(slug) in src/services/stories.js, and leads to the
 //     story's current address. That module may not exist in every build, so it
 //     is loaded defensively: without it an old name is simply "not found".
-let storyService;
+// Contract: storyByOldSlug(slug) resolves to { slug } (the story's CURRENT address
+// name) or null. Only a successful load is remembered; a missing module is
+// looked for again on the next unknown address (rare, and cheap).
+let storyService = null;
 function oldStoryAddress(slug) {
-  if (storyService === undefined) {
+  if (!storyService) {
     try {
       storyService = require('../../services/stories');
     } catch (err) {
       if (err.code !== 'MODULE_NOT_FOUND' || !String(err.message).includes('services/stories')) throw err;
-      storyService = null;
+      return null;
     }
   }
-  return storyService && typeof storyService.storyByOldSlug === 'function' ? storyService.storyByOldSlug(slug) : null;
+  return typeof storyService.storyByOldSlug === 'function' ? storyService.storyByOldSlug(slug) : null;
 }
 
 router.get('/stories/:slug', async (req, res) => {
