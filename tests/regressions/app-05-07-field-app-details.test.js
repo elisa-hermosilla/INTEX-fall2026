@@ -93,8 +93,13 @@ t.run(async ({ base, launch, helpers, sql }) => {
   await page.focus('#f-photos');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
-  const outline = await page.evaluate(() => getComputedStyle(document.querySelector('[data-slot="photoAdd"]')).outlineStyle);
-  t.check('"Add photo" shows a focus outline for keyboard users', outline === 'solid', outline);
+  const outline = await page.evaluate(() => getComputedStyle(document.querySelector('label[for="f-photos"]')).outlineStyle);
+  t.check('"Choose Photos" shows a focus outline for keyboard users', outline === 'solid', outline);
+  await page.focus('#f-photo-take');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const outlineTake = await page.evaluate(() => getComputedStyle(document.querySelector('label[for="f-photo-take"]')).outlineStyle);
+  t.check('"Take Photo" shows a focus outline for keyboard users', outlineTake === 'solid', outlineTake);
 
   // ---------------------------------------------------------------- APP-07: nothing half-saved after a failed save
   for (const card of await page.locator('.photo-card [data-slot="none"]').all()) await card.check();

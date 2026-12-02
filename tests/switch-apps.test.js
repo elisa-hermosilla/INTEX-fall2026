@@ -1,7 +1,7 @@
 // Acceptance test: switching between the field app and the admin site (v0.4).
 //
 //   A person who holds an admin-site role and Field staff signs in through
-//   the field app, then taps "Admin site". Before v0.4 the browser showed
+//   the field app, then taps "Return to Admin Site". Before v0.4 the browser showed
 //   "redirected you too many times". Now the sign-in page appears once, with
 //   their email filled in; after signing in they land on the admin site, and
 //   the Field app item in the sidebar opens the app with no second sign-in.
@@ -60,7 +60,7 @@ async function main() {
     const waitingBefore = await outbox(page);
     check('An entry is waiting on the phone', waitingBefore >= 1, `${waitingBefore} in the outbox`);
 
-    // --- Tap "Admin site".
+    // --- Tap "Return to Admin Site".
     redirects = 0;
     let loopError = null;
     await Promise.all([

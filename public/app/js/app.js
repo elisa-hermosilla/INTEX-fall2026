@@ -294,6 +294,14 @@
       (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   }
 
+  // An iPhone or iPad. Used only to choose which install steps and notes to
+  // show; it never blocks anyone (the browser check is a feature check). New
+  // iPads report themselves as a Mac, so a touch screen on "MacIntel" counts.
+  function isIos() {
+    var ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
   // The install button and its pop-up of steps. Shown on Home, Settings and
   // the first-run screen until the app is installed.
   function installGuide(container) {
@@ -301,6 +309,14 @@
     var guide = clone('tpl-install');
     var dialog = slot(guide, 'dialog');
     var installButton = slot(guide, 'installButton');
+    var ios = isIos();
+    guide.querySelector('[data-platform="android"]').hidden = ios;
+    guide.querySelector('[data-platform="ios"]').hidden = !ios;
+    if (ios) {
+      // Say it where people will see it, not only inside the pop-up: on an
+      // iPhone the app has to be on the Home Screen to work offline.
+      slot(guide, 'open').after(el('p', 'hint', t('install.iosNote')));
+    }
     if (state.installEvent) installButton.hidden = false;
     slot(guide, 'open').addEventListener('click', function () {
       // Very old browsers have no showModal; show the steps in the page instead.
@@ -482,7 +498,7 @@
       slot(root, 'projectsEmpty').hidden = mine.length > 0;
 
       slot(root, 'lastSync').textContent = r[2] ? t('home.lastSync', { when: niceDateTime(r[2]) }) : t('home.neverSynced');
-      // "Admin site": only for someone who holds an admin-site role as well
+      // "Return to Admin Site" (v0.5), beside the greeting: only for someone who holds an admin-site role as well
       // as Field staff (the server says so in the saved user), and only with
       // a connection, because the admin site does not work offline. The home
       // screen is redrawn when the connection comes or goes (refreshSoon), so
@@ -490,6 +506,7 @@
       // Note: the field app's 30-day session is deliberately not accepted by
       // the admin site, which asks the person to sign in again.
       slot(root, 'adminSite').hidden = !(state.user.adminSite && navigator.onLine);
+      slot(root, 'adminSite').setAttribute('title', t('home.adminSiteTip'));
       installGuide(slot(root, 'install'));
 
       return buildBanners(slot(root, 'banners'), w).then(function () {
@@ -881,10 +898,14 @@
       var full = form.photos.length >= MAX_PHOTOS;
       slot(root, 'photoAdd').hidden = full;
       $('f-photos').disabled = full;
+      $('f-photo-take').disabled = full;
       slot(root, 'photoFull').hidden = !full;
       slot(root, 'photoFull').textContent = t('form.photoMax', { max: MAX_PHOTOS });
     }
-    $('f-photos').addEventListener('change', function (event) {
+    // "Take Photo" (camera) and "Choose Photos" (gallery, several at once)
+    // are two inputs feeding the same list, so the same limits apply to both:
+    // MAX_PHOTOS, the image types and the size check inside compressPhoto.
+    function addPhotos(event) {
       var files = Array.prototype.slice.call(event.target.files || []);
       event.target.value = '';
       var room = MAX_PHOTOS - form.photos.length;
@@ -901,7 +922,9 @@
           }, function () { toast(t('err.photo'), true); });
         });
       }, Promise.resolve());
-    });
+    }
+    $('f-photos').addEventListener('change', addPhotos);
+    $('f-photo-take').addEventListener('change', addPhotos);
     renderPeople();
     renderPhotos();
 
@@ -1541,7 +1564,11 @@
   }
 
   // Ask for an upload now, and also register Background Sync where the
-  // browser supports it, so uploads continue if the app is closed.
+  // browser supports it, so uploads continue if the app is closed. Background
+  // Sync is only a bonus: Safari on an iPhone has none (registration.sync is
+  // undefined), so runSync() below must always run by itself. It is called on
+  // open (init), when the phone comes back online, and when the app becomes
+  // visible again (see v05-sync-no-background.test.js).
   function requestSync() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
