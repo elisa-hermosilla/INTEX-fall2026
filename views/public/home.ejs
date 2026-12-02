@@ -91,7 +91,7 @@
           <h2 id="story-title"><%= story.title %></h2>
           <p><%= excerpt(story.body, 260) %></p>
           <p class="pill-row">
-            <a class="pill-link" href="/stories/<%= story.slug %>">Read this story</a>
+            <a class="pill-link" href="<%= storyPath(story) %>">Read this story</a>
             <a class="pill-link" href="/stories">More stories</a>
           </p>
         </div>

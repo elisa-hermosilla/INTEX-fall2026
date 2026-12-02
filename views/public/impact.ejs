@@ -3,7 +3,9 @@
   v0.3: the list of project cards under the map is gone (Projects & Businesses
   is that list, and the map links to it). The pins come from the JSON data
   block below, which the route builds from the same query.
-  Locals: page, pillars, mapPillar, chartHtml, selected (project id to open), pointCount, mapData.
+  Locals: page, pillars, mapPillar, chartHtml, selected (project id to open), pointCount, mapData,
+          placeList (the same places in words, for the no-JavaScript page), completedPeople,
+          projectsLink (the list page, keeping the pillar filter).
 %>
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css', '/css/public-info.css'] }) %>
 <%- include('../partials/public-header', { active: 'info' }) %>
@@ -41,12 +43,27 @@
           Without JavaScript, or for anyone who prefers a list, the same
           projects and businesses are on the Projects & Businesses page. %>
       <div class="map-frame map-fit" id="map" data-map <% if (selected) { %>data-selected="<%= selected %>"<% } %> role="region" aria-label="Map of SR&amp;C projects and businesses in the Solomon Islands" aria-describedby="map-help">
-        <p>The map needs JavaScript. <a href="/projects">See the projects and businesses as a list instead</a>.</p>
+        <%# With JavaScript this box is replaced by the map. Without it, the same places are listed here in words,
+            so the page is complete (PUB-06): no "needs JavaScript" line, and the filter applies to the list. %>
+        <p class="map-loading" data-map-loading hidden>Loading the map&hellip;</p>
+        <noscript>
+          <% if (placeList.length === 0) { %><p>No places to show.</p><% } %>
+          <ul class="map-list">
+            <% placeList.forEach(function (p) { %>
+              <li><strong><%= p.name %></strong> <span class="muted">(<%= p.kind %>)</span><br><span class="small"><%= p.place %><% if (p.numbers) { %> &middot; <%= p.numbers %><% } %></span></li>
+            <% }) %>
+          </ul>
+        </noscript>
       </div>
       <%# How to zoom: said in words, because the map does not zoom on a plain scroll (so the page can be scrolled past it). %>
       <p class="small muted map-help" id="map-help" data-map-help hidden>Click the map, then scroll to zoom. On a touch screen, use two fingers to move it. The + and &minus; buttons and the arrow keys work too.</p>
       <p class="small muted" role="status"><%= pointCount %> <%= pointCount === 1 ? 'place' : 'places' %> on the map.</p>
-      <p class="pill-row"><a class="pill-link" href="/projects">View as a list instead</a> <a class="pill-link" href="#key-results">Key results</a></p>
+      <%# The pins show only active projects, which have a place on the map. Completed projects keep their
+          people in the totals, so this line makes the pins and the headline add up (PUB-04). %>
+      <% if (completedPeople > 0) { %>
+        <p class="small muted">Includes <%= fmtNumber(completedPeople) %> people served by completed projects.</p>
+      <% } %>
+      <p class="pill-row"><a class="pill-link" href="<%= projectsLink %>">View as a list instead</a> <a class="pill-link" href="#key-results">Key results</a></p>
       <%# Data for the pins. type="application/json" means the browser never runs it. %>
       <script type="application/json" data-map-points><%- mapData %></script>
     </div>

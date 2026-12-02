@@ -1,10 +1,21 @@
-<%# One page for every error (404, 403, 429, 500, the form-expired page, 400/409/413). Locals: title, heading, message, detail.
-  Which layout (v0.4, AUTH-03): an address inside the admin site, asked by a person who is signed in to it, gets the admin layout
-  (sidebar, Sign out, a link back to the dashboard) so the page is never a dead end. Everything else gets the public layout below.
-  The check needs the signed-in user and the form token, which the app puts in every template; it is made here, from the request,
-  so every place that renders this page (403, 404, form expired, 400, 409, 413) gets it without changing. %>
+<%#
+  One page for every error (400, 403, 404, 409, 413, 415, 429, 500, 503 and
+  the "form expired" page). Locals: title, heading, message, detail.
+
+  v0.4 (AUTH-03): the layout is chosen here, from the REQUEST, not by the
+  caller, so every place that renders this page (app.js, the rate limiters,
+  the CSRF check, route files) gets the right one without changing:
+    - an address inside the admin site, asked by a person who is signed in to
+      it: the admin layout (sidebar, Sign out, a link back to the dashboard),
+      so an error there is never a dead end;
+    - everything else, including a signed-out visitor who asked for /admin:
+      the normal public header and footer.
+  The check needs the signed-in user and the form token, which the app puts
+  in every template. For an error raised before those exist the public
+  layout is used.
+%>
 <%
-  const adminError = Boolean(locals.user && user.hasAdminAccess && locals.csrfToken && /^\/admin(\/|$)/i.test(locals.currentPath || ''));
+  const adminError = Boolean(locals.user && user.hasAdminAccess && locals.csrfToken && /^\/admin(\/|$)/i.test(String(locals.currentPath || '')));
 %>
 <% if (adminError) { %>
   <%- include('admin/partials/top', { title: title, section: '' }) %>
@@ -21,24 +32,23 @@
   <%- include('admin/partials/bottom') %>
 <% } else { %>
 <%- include('partials/head', { title: title, noindex: true, styles: ['/css/public.css'] }) %>
-<a class="skip-link" href="#main">Skip to main content</a>
-<header class="site-header">
-  <div class="container header-row">
-    <a class="brand" href="/" aria-label="Solomon Rise &amp; Care Association, home"><%- include('partials/logo', { variant: 'white' }) %></a>
-  </div>
-</header>
-<main id="main" class="container section">
-  <h1 class="page-title"><%= heading %></h1>
-  <p class="lead"><%= message %></p>
-  <% if (locals.detail) { %>
-    <pre class="error-detail"><%= detail %></pre>
-  <% } %>
-  <p>
-    <a class="button" href="/">Go to the home page</a>
-    <%# A field worker who opened the admin site gets a way to the app they can use (AUTH-03). %>
-    <% if (locals.user && user.hasFieldAccess && !user.hasAdminAccess) { %> <a class="button button-outline" href="/app/">Open the SR&amp;C app</a><% } %>
-  </p>
+<%- include('partials/public-header', { active: '' }) %>
+<main id="main">
+  <section class="band band-intro">
+    <div class="container">
+      <h1 class="page-title"><%= heading %></h1>
+      <p class="lead"><%= message %></p>
+      <% if (locals.detail) { %>
+        <pre class="error-detail"><%= detail %></pre>
+      <% } %>
+      <div class="button-row">
+        <a class="button" href="/">Go to the home page</a>
+        <%# A field worker who opened the admin site gets a way to the app they can use. %>
+        <% if (locals.user && user.hasFieldAccess && !user.hasAdminAccess) { %><a class="button button-outline" href="/app/">Open the SR&amp;C app</a><% } %>
+        <a class="button button-outline" href="/contact">Contact the office</a>
+      </div>
+    </div>
+  </section>
 </main>
-</body>
-</html>
+<%- include('partials/public-footer') %>
 <% } %>

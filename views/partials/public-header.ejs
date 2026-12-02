@@ -14,11 +14,13 @@
 <% const active = locals.active || ''; %>
 <%# Tiny and loaded before the content on purpose: it decides whether the
     scroll-in animations run, and must do so before anything is painted. %>
-<script src="/js/reveal.js"></script>
+<script src="<%= typeof asset === 'function' ? asset('/js/reveal.js') : '/js/reveal.js' %>"></script>
+<%# First thing on the page, and above the sticky bar (base.css gives it the highest z-index): A11Y-03. %>
 <a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header">
   <div class="container header-row">
-    <a class="brand" href="/" aria-label="Solomon Rise &amp; Care Association, home">
+    <%# No aria-label: the name is the visible text beside the icon, so what is announced matches what is shown (A11Y-09). %>
+    <a class="brand" href="/">
       <%- include('logo', { variant: 'white' }) %>
     </a>
     <nav class="main-nav" aria-label="Main">

@@ -30,6 +30,11 @@
   var points = [];
   try { points = JSON.parse(dataBlock.textContent); } catch (e) { points = []; }
 
+  // Without this script the box lists the places in words (inside <noscript>).
+  // With it, say the map is on its way until it replaces this message.
+  var loading = box.querySelector('[data-map-loading]');
+  if (loading) loading.hidden = false;
+
   var selectedId = Number(box.getAttribute('data-selected')) || null;
   var help = document.querySelector('[data-map-help]');
   var started = false;
@@ -118,11 +123,24 @@
 
         var spots = [];
         var selectedMarker = null;
+        // The pin whose pop-up is open, so Escape can close it and put focus
+        // back on that pin (A11Y-09). A keyboard user who opened a pop-up with
+        // Enter otherwise has to tab through it to get away.
+        var openMarker = null;
+        map.on('popupopen', function (event) { openMarker = event.popup._source || null; });
+        box.addEventListener('keydown', function (event) {
+          if (event.key !== 'Escape' || !openMarker || !openMarker.isPopupOpen()) return;
+          event.preventDefault();
+          var pin = openMarker;
+          pin.closePopup();
+          var el = pin.getElement && pin.getElement();
+          if (el) el.focus();
+        });
         points.forEach(function (point) {
           if (isNaN(point.lat) || isNaN(point.lng)) return;
           var marker = L.marker([point.lat, point.lng], {
             // A CSS-drawn pin: teal for projects, orange for businesses.
-            icon: L.divIcon({ className: '', html: '<span class="map-pin' + (point.business ? ' map-pin-business' : '') + '"></span>', iconSize: [22, 22], iconAnchor: [11, 22], popupAnchor: [0, -20] }),
+            icon: L.divIcon({ className: '', html: '<span class="map-pin' + (point.business ? ' map-pin-business' : '') + '"></span>', iconSize: [24, 24], iconAnchor: [12, 24], popupAnchor: [0, -22] }),
             title: point.name + (point.business ? ' (business)' : ' (project)'),
             alt: point.name,
             keyboard: true,

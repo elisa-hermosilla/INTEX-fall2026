@@ -11,6 +11,17 @@
 
   var menus = document.querySelectorAll('.has-menu');
 
+  // The menu opens with CSS alone on hover and keyboard focus, so the script
+  // cannot rely on its own clicks to know whether it is open. refresh() reads
+  // the real state, and aria-expanded is set from it after every event that
+  // could change it. (Before, a menu opened by hover or by tabbing into it was
+  // announced as "collapsed".)
+  function refresh(item) {
+    var toggle = item.querySelector('.menu-toggle');
+    var visible = !item.classList.contains('force-closed') && (item.classList.contains('open') || item.matches(':hover') || item.matches(':focus-within'));
+    toggle.setAttribute('aria-expanded', visible ? 'true' : 'false');
+  }
+
   function close(item, restoreFocus) {
     var toggle = item.querySelector('.menu-toggle');
     item.classList.remove('open');
@@ -20,6 +31,8 @@
 
   menus.forEach(function (item) {
     var toggle = item.querySelector('.menu-toggle');
+    item.addEventListener('mouseenter', function () { refresh(item); });
+    item.addEventListener('focusin', function () { refresh(item); });
 
     // A <button> already fires "click" for Enter and Space.
     toggle.addEventListener('click', function () {
@@ -41,12 +54,17 @@
       }
     });
 
-    item.addEventListener('mouseleave', function () { item.classList.remove('force-closed'); });
+    item.addEventListener('mouseleave', function () {
+      item.classList.remove('force-closed');
+      refresh(item);
+    });
     item.addEventListener('focusout', function (event) {
       if (!item.contains(event.relatedTarget)) {
         item.classList.remove('force-closed');
         close(item, false);
       }
+      // :focus-within is updated after the event, so look again a moment later.
+      setTimeout(function () { refresh(item); }, 0);
     });
   });
 
@@ -118,6 +136,26 @@
   var body = dialog.querySelector('[data-inquiry-body]');
   var MARK = { 'X-Requested-With': 'srca-inquiry-dialog' };
 
+  // True while the form holds typed text that has not been sent. Escape, the
+  // Close button and a click outside all ask before throwing it away (admin
+  // pop-ups already did; A11Y-09).
+  var dirty = false;
+  var DISCARD = 'You have typed something that has not been sent. Close this form and lose it?';
+
+  function requestClose() {
+    if (dirty && !window.confirm(DISCARD)) return;
+    dirty = false;
+    dialog.close();
+  }
+
+  body.addEventListener('input', function () { dirty = true; });
+  body.addEventListener('change', function () { dirty = true; });
+  // Escape: the browser fires "cancel" first; stopping it keeps the dialog open.
+  dialog.addEventListener('cancel', function (event) {
+    if (dirty && !window.confirm(DISCARD)) event.preventDefault();
+    else dirty = false;
+  });
+
   function setBusy(text) {
     body.innerHTML = '';
     var p = document.createElement('p');
@@ -130,6 +168,8 @@
   // message) into the dialog and moves focus to the right place.
   function fill(html) {
     body.innerHTML = html; // our own server's escaped template output
+    // A form shown again with its problems still holds what the person typed.
+    dirty = Boolean(body.querySelector('[data-error-summary]'));
     var form = body.querySelector('[data-inquiry-form]');
     if (form) {
       wireForm(form);
@@ -138,6 +178,21 @@
     var target = body.querySelector('[data-error-summary]') || body.querySelector('[data-inquiry-done] [tabindex]') || body.querySelector('select, input:not([type=hidden]):not([tabindex="-1"])');
     if (target) target.focus();
     dialog.scrollTop = 0;
+  }
+
+  // Says why a send failed, in words that are true for that case (PUB-02).
+  // Before, anything other than a thank-you or a form with problems was shown as
+  // "check your connection", so a person who had hit the hourly limit kept
+  // trying for an hour.
+  //   429  too many sent: the server's own sentence says to wait an hour or email us
+  //   5xx  the server failed: nothing was sent, trying again later may work
+  //   4xx  the form was not accepted (for example it expired)
+  //   no answer at all: the connection
+  function failureMessage(error, serverText) {
+    if (error && error.status === 429) return serverText || "You've sent several messages. Please try again in an hour or email us.";
+    if (error && error.status >= 500) return 'Something went wrong on our side, so your inquiry was not sent. Please try again in a few minutes, or email us.';
+    if (error && error.status) return 'Your inquiry was not accepted. Reload the page and try again, or email us.';
+    return 'Your inquiry could not be sent. Check your connection and try again.';
   }
 
   function onSubmit(event) {
@@ -153,10 +208,19 @@
     fetch(form.action, { method: 'POST', body: data, headers: MARK, credentials: 'same-origin' })
       .then(function (res) {
         // 200 = thank-you message, 422 = the form again with the problems marked.
-        if (res.status === 200 || res.status === 422) return res.text().then(fill);
-        throw new Error('status ' + res.status);
+        if (res.status === 200 || res.status === 422) {
+          return res.text().then(function (html) {
+            if (res.status === 200) dirty = false;
+            fill(html);
+          });
+        }
+        // The rate limit answers with a plain sentence; keep it to show.
+        return res.text().then(
+          function (text) { var e = new Error('status ' + res.status); e.status = res.status; e.serverText = res.status === 429 ? text : ''; throw e; },
+          function () { var e = new Error('status ' + res.status); e.status = res.status; throw e; }
+        );
       })
-      .catch(function () {
+      .catch(function (error) {
         if (button) {
           button.disabled = false;
           button.textContent = 'Send inquiry';
@@ -169,14 +233,20 @@
           note.setAttribute('data-send-error', '');
           form.appendChild(note);
         }
-        note.textContent = 'Your inquiry could not be sent. Check your connection and try again in a little while.';
+        note.textContent = failureMessage(error, error && error.serverText);
+        // A way to reach the office that does not depend on this form.
+        var link = document.createElement('a');
+        link.href = '/contact';
+        link.textContent = 'Contact us';
+        note.appendChild(document.createTextNode(' '));
+        note.appendChild(link);
       });
   }
 
   document.addEventListener('click', function (event) {
     var closer = event.target.closest('[data-inquiry-close]');
     if (closer) {
-      dialog.close();
+      requestClose();
       return;
     }
     var opener = event.target.closest('a[data-inquiry-open]');
@@ -206,7 +276,7 @@
     // compare the click position with the dialog's box.
     var box = dialog.getBoundingClientRect();
     var inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-    if (!inside) dialog.close();
+    if (!inside) requestClose();
   });
 })();
 
@@ -231,6 +301,13 @@
   // From here on the script is in charge; the CSS pause rule steps aside.
   strip.classList.add('is-eased');
 
+  // A visible pause button (WCAG 2.2.2: moving content that lasts more than
+  // five seconds needs a way to stop it). It is hidden in the page and shown
+  // here, because without this script the strip already stops on hover and
+  // focus and there is no animation to eases.
+  var pauseButton = document.querySelector('[data-partner-pause]');
+  var paused = false;
+
   var RAMP_MS = 700; // time to go from full speed to a stop, or back
   var rate = 1; // 1 = normal speed, 0 = stopped
   var target = 1;
@@ -250,7 +327,7 @@
   }
 
   function update() {
-    target = hovering || focused ? 0 : 1;
+    target = hovering || focused || paused ? 0 : 1;
     if (frame === null && rate !== target) {
       last = window.performance.now();
       frame = window.requestAnimationFrame(step);
@@ -267,4 +344,39 @@
   strip.addEventListener('pointerleave', function () { hovering = false; update(); });
   strip.addEventListener('focusin', function () { focused = true; update(); });
   strip.addEventListener('focusout', function () { focused = false; update(); });
+
+  if (pauseButton) {
+    pauseButton.hidden = false;
+    pauseButton.addEventListener('click', function () {
+      paused = !paused;
+      pauseButton.setAttribute('aria-pressed', paused ? 'true' : 'false');
+      pauseButton.textContent = paused ? 'Resume scrolling' : 'Pause scrolling';
+      update();
+    });
+  }
+})();
+
+// ---------------------------------------------------------------- send once
+// A form marked data-once is sent once: the submit button is disabled as soon
+// as the form is on its way, so a double click cannot send it twice. The
+// server also ignores a repeat (its one-time token), which covers the Back
+// button and a second tab. The pop-up form handles its own button.
+(function () {
+  'use strict';
+
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form.hasAttribute || !form.hasAttribute('data-once') || event.defaultPrevented) return;
+    var buttons = form.querySelectorAll('button[type=submit], input[type=submit]');
+    // Disable after the browser has collected the form's values.
+    setTimeout(function () {
+      buttons.forEach(function (button) { button.disabled = true; });
+    }, 0);
+  });
+
+  // Coming back with the Back button should give the button back.
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    document.querySelectorAll('form[data-once] button[type=submit]').forEach(function (button) { button.disabled = false; });
+  });
 })();

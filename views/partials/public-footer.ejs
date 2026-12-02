@@ -4,7 +4,7 @@
 
   The contact details come from the Contact page's content (res.locals.siteContact,
   set for every public page); the fallback keeps the footer filled in on
-  error pages. "Staff login" is the only visible way into the admin site.
+  error pages. "Staff sign in" is the only visible way into the admin site.
 
   The inquiry pop-up lives here so it exists once on every public page. It
   starts empty: site.js fetches the form into it when a button is pressed.
@@ -51,7 +51,7 @@
   </div>
   <div class="container footer-bottom">
     <p>&copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
-    <p><a href="/privacy">Privacy policy</a> &middot; <a href="/sign-in">Staff login</a></p>
+    <p><a href="/privacy">Privacy policy</a> &middot; <a href="/sign-in">Staff sign in</a></p>
   </div>
 </footer>
 
@@ -60,8 +60,9 @@
   <div data-inquiry-body aria-live="polite"></div>
 </dialog>
 
-<script src="/js/site.js" defer></script>
-<% (locals.scripts || []).forEach(function (src) { %><script src="<%= src %>" defer></script>
+<% const A = typeof asset === 'function' ? asset : function (href) { return href; }; %>
+<script src="<%= A('/js/site.js') %>" defer></script>
+<% (locals.scripts || []).forEach(function (src) { %><script src="<%= A(src) %>" defer></script>
 <% }) %>
 </body>
 </html>

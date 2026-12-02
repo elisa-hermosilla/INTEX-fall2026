@@ -181,7 +181,7 @@ const TEMPLATES = {
     subject: () => 'We received your message',
     preheader: () => 'Thank you for contacting us. We reply within 5 business days.',
     reason: 'You received this email because you sent a message through the Solomon Rise & Care Association website.',
-    sample: { firstName: 'Hannah', message: 'Hello,\n\nOur family would like to help pay school fees for two students next year. How do we start?\n\nThank you,\nHannah' },
+    sample: { firstName: 'Hannah' },
   },
   owner_notification: {
     type: 'owner_notification',

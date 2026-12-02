@@ -6,6 +6,7 @@ const express = require('express');
 const knex = require('../db/knex');
 const storage = require('../storage');
 const images = require('../services/images');
+const { toId } = require('../validation');
 
 const router = express.Router();
 
@@ -42,8 +43,8 @@ router.get('/media/:id/:size', async (req, res) => {
 
 // GET /documents/<id>/file  - accountability documents (PDF)
 router.get('/documents/:id/file', async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return res.sendStatus(404);
+  const id = toId(req.params.id);
+  if (id === null) return res.sendStatus(404);
   const doc = await knex('document').where({ id }).first();
   if (!doc) return res.sendStatus(404);
 

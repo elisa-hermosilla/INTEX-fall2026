@@ -253,7 +253,8 @@ function publicFormLimit(name) {
       // The inquiry pop-up asks for JSON-free HTML fragments; give it a
       // status it can recognize and a short message it can show.
       res.status(429);
-      if (req.get('x-requested-with') === 'fetch') return res.type('text/plain').send(FORM_LIMIT_MESSAGE);
+      // (The pop-up marks its requests 'srca-inquiry-dialog'; other scripts use 'fetch'. PUB-02.)
+      if (['fetch', 'srca-inquiry-dialog'].includes(req.get('x-requested-with'))) return res.type('text/plain').send(FORM_LIMIT_MESSAGE);
       return res.render('error', { title: 'Too many requests', heading: 'Please wait a little while', message: FORM_LIMIT_MESSAGE });
     },
   });

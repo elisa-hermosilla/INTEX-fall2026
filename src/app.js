@@ -25,7 +25,8 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'views'));
 
 // Helpers such as icon() and fmtDate() are available in every template.
-Object.assign(app.locals, helpers, { siteName: 'Solomon Rise & Care Association', aiMode: config.ai.mode });
+// asset('/css/x.css') adds ?v=<hash of the files>, so the static handler below can cache them for a year (PUB-06).
+Object.assign(app.locals, helpers, { siteName: 'Solomon Rise & Care Association', aiMode: config.ai.mode, asset: require('./services/assets').asset });
 
 app.use(safeClientIp);
 app.use(httpsRedirect);
@@ -56,6 +57,10 @@ app.use(
     maxAge: config.isProduction ? '1d' : 0,
     setHeaders(res, filePath) {
       if (filePath.endsWith('sw.js')) res.set('Cache-Control', 'no-cache');
+      // A stylesheet or script requested with ?v=<version> never changes at that
+      // address (the version is a hash of the file contents, see
+      // services/assets.js), so it may be kept for a year (PUB-06).
+      else if (res.req && res.req.query && typeof res.req.query.v === 'string' && /\.(css|js)$/.test(filePath)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
     },
   })
 );

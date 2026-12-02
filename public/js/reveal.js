@@ -9,6 +9,19 @@
 //   - with JavaScript off, nothing is ever hidden;
 //   - for people who ask their device for reduced motion, nothing is hidden;
 //   - in an old browser without IntersectionObserver, nothing is hidden.
+//
+// v0.4 (A11Y-02). Before, an element counted as "in view" only when 8% of its
+// OWN height was visible. A container taller than about twelve screens of a
+// small phone (the whole privacy policy is one block 6,700 px tall) could never
+// reach 8%, so it stayed invisible for ever and the page looked blank; the same
+// happened on a phone turned sideways, and at 400% zoom for every page. Three
+// rules now make that impossible:
+//   1. an element is shown as soon as ANY part of it is in view (threshold 0,
+//      no inset);
+//   2. an element taller than the window is never hidden at all: it is shown
+//      at once, because it cannot "enter" in the way the animation assumes;
+//   3. a fallback shows everything 1.5 seconds after the page is ready, in case
+//      anything else goes wrong (a script error, an observer that never fires).
 
 (function () {
   'use strict';
@@ -20,6 +33,7 @@
   root.classList.add('reveal-on');
 
   var STEP_MS = 160; // gap between one item of a group and the next
+  var FALLBACK_MS = 1500; // everything is shown this long after the page is ready
 
   function show(el, delay) {
     setTimeout(function () {
@@ -27,6 +41,12 @@
       // After the fade, hand the element back to its normal hover transition.
       setTimeout(function () { el.classList.add('is-settled'); }, 700);
     }, delay);
+  }
+
+  // Taller than the window: it can never be "scrolled into" the way a short
+  // block can, so it is not animated.
+  function tallerThanWindow(el) {
+    return el.offsetHeight > (window.innerHeight || document.documentElement.clientHeight);
   }
 
   function start() {
@@ -43,7 +63,9 @@
           show(el, 0);
         }
       });
-    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+    // Any part of the element in the window counts (threshold 0), and the
+    // window is not inset: both used to make elements wait for more than they should.
+    }, { threshold: 0 });
 
     // Every section loads in, including ones nobody marked (v0.3). A section
     // of <main> that has no data-reveal anywhere in it gets it here, on its
@@ -59,10 +81,24 @@
       });
     }
 
-    document.querySelectorAll('[data-reveal], [data-reveal-group]').forEach(function (el) { observer.observe(el); });
+    document.querySelectorAll('[data-reveal], [data-reveal-group]').forEach(function (el) {
+      if (el.hasAttribute('data-reveal-group')) {
+        // The group itself is never hidden; its children are. A child taller
+        // than the window is shown at once, the rest appear as the group scrolls in.
+        Array.prototype.forEach.call(el.children, function (child) {
+          if (tallerThanWindow(child)) show(child, 0);
+        });
+      } else if (tallerThanWindow(el)) {
+        show(el, 0);
+        return;
+      }
+      observer.observe(el);
+    });
 
-    // Safety net: if something goes wrong and items are still hidden after a
-    // while (for example a print preview), show everything.
+    // Safety net: whatever is still hidden after a short while is shown, so a
+    // page can never stay blank (A11Y-02). Removing the class lifts every rule
+    // that hides anything.
+    setTimeout(function () { root.classList.remove('reveal-on'); }, FALLBACK_MS);
     window.addEventListener('beforeprint', function () { root.classList.remove('reveal-on'); });
   }
 

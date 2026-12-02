@@ -129,7 +129,9 @@ small,
   position: absolute;
   left: var(--space-4);
   top: -100px;
-  z-index: 100;
+  /* Above the sticky public top bar (z-index 1100), so the link is visible
+     when it takes focus (A11Y-03). */
+  z-index: 2000;
   padding: var(--space-2) var(--space-4);
   background: var(--surface);
   color: var(--ink);
@@ -478,12 +480,17 @@ input[type='radio'] {
   gap: var(--space-2);
   aspect-ratio: 4 / 3;
   background: var(--placeholder);
-  border: 1px dashed var(--border-strong);
   border-radius: var(--radius-card);
   color: var(--ink-muted);
   font-size: 0.875rem;
   text-align: center;
   padding: var(--space-4);
+}
+
+/* A neutral branded tile (the SR&C icon, no caption) stands in until a real,
+   consented photo exists. It is decoration only. */
+.photo-placeholder img {
+  opacity: 0.55;
 }
 
 .photo {

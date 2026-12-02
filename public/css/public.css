@@ -15,6 +15,22 @@
   --header-h: 68px;
 }
 
+/* Keyboard focus and in-page links never land under the sticky bar (WCAG 2.4.11,
+   A11Y-04): the page scrolls far enough that the target clears it. */
+html {
+  scroll-padding-top: calc(var(--header-h) + var(--space-4));
+}
+
+main a,
+main button,
+main input,
+main select,
+main textarea,
+main summary,
+main [tabindex] {
+  scroll-margin-top: calc(var(--header-h) + var(--space-4));
+}
+
 .site-header {
   position: sticky;
   top: 0;
@@ -628,8 +644,8 @@ img.avatar {
 
 .map-pin {
   display: block; /* a span would ignore width and height */
-  width: 22px;
-  height: 22px;
+  width: 24px; /* WCAG 2.2 target size minimum (A11Y-09) */
+  height: 24px;
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
   background: var(--accent);
@@ -1079,9 +1095,10 @@ ul.grid {
   box-shadow: 0 4px 12px rgba(14, 48, 56, 0.25);
 }
 
-/* The hero Donate button "breathes" slowly all the time. */
+/* The hero Donate button "breathes" three times, then stops (WCAG 2.2.2: motion
+   that never ends needs a pause control; this one simply ends). */
 .breathe {
-  animation: breathe 3.6s ease-in-out infinite;
+  animation: breathe 3.6s ease-in-out 3;
 }
 
 /* ---------------------------------------------------------------- cards */
@@ -1564,4 +1581,55 @@ main .prose a:focus-visible {
 .reveal-on main > section:not([data-reveal]):not(:has([data-reveal], [data-reveal-group])) > .container {
   opacity: 0;
   transform: translateY(18px);
+}
+
+/* ---------------------------------------------------------------- v0.4 additions */
+
+/* 400% zoom (a window about 320 by 256 CSS pixels) and very short windows: the
+   top bar takes up to 40% of the window, so it scrolls away with the page
+   instead of covering it (WCAG 1.4.10 and 2.4.11, A11Y-04). */
+@media (max-height: 320px) {
+  .site-header {
+    position: static;
+  }
+
+  html {
+    scroll-padding-top: var(--space-4);
+  }
+
+  main a,
+  main button,
+  main input,
+  main select,
+  main textarea,
+  main summary,
+  main [tabindex],
+  [id] {
+    scroll-margin-top: var(--space-4);
+  }
+}
+
+/* Pause button above the partners strip (A11Y-09). */
+.partner-controls {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: var(--space-2);
+}
+
+/* The Impact page's places, listed in words when the map cannot run. */
+.map-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.map-list li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.map-loading {
+  margin: 0;
+  padding: var(--space-5);
+  color: var(--ink-muted);
 }

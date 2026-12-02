@@ -1,16 +1,32 @@
-<%# Confirmation (or plain error) after an unsubscribe link is opened. Locals: title, ok. %>
+<%#
+  The unsubscribe page. Locals: title, state, action.
+    state 'confirm'  the link is valid and the person is still subscribed: a button (POST) unsubscribes them
+    state 'done'     they are not subscribed (they just unsubscribed, or already had)
+    state 'invalid'  the link is not valid
+  Opening the link never unsubscribes anyone (v0.4, SEC-14): a mail scanner that follows every link in an email must not remove readers.
+%>
 <%- include('../partials/head', { title: title, noindex: true, styles: ['/css/public.css'] }) %>
 <%- include('../partials/public-header') %>
 <main id="main" class="container section">
-  <% if (ok) { %>
+  <% if (state === 'confirm') { %>
+    <h1 class="page-title">Unsubscribe from the newsletter?</h1>
+    <p class="lead">We will stop sending you SR&amp;C updates. You can sign up again at any time.</p>
+    <form method="post" action="<%= action %>">
+      <div class="button-row">
+        <button class="button" type="submit" name="confirm" value="yes">Unsubscribe</button>
+        <a class="button button-outline" href="/">Keep me subscribed</a>
+      </div>
+    </form>
+  <% } else if (state === 'done') { %>
     <h1 class="page-title">You are unsubscribed</h1>
     <p class="lead">We will not send you any more SR&amp;C updates. Thank you for following our work.</p>
-    <p>Changed your mind? Tick the newsletter box on the <a href="/get-involved/form">inquiry form</a> at any time.</p>
+    <p>Changed your mind? Check the newsletter box on the <a href="/get-involved/form">inquiry form</a> at any time.</p>
+    <p><a class="button button-outline" href="/">Go to the home page</a></p>
   <% } else { %>
     <h1 class="page-title">This link is not valid</h1>
     <p class="lead">We could not use this unsubscribe link. It may have been cut short when it was copied.</p>
     <p>Open the link in your most recent SR&amp;C email again, or <a href="/contact">contact us</a> and we will remove you by hand.</p>
+    <p><a class="button button-outline" href="/">Go to the home page</a></p>
   <% } %>
-  <p><a class="button button-outline" href="/">Go to the home page</a></p>
 </main>
 <%- include('../partials/public-footer') %>
