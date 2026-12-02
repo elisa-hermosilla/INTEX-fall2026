@@ -34,6 +34,7 @@ const canPublish = requirePermission('can_publish');
 const TITLE_MAX = 200;
 const BODY_MAX = 20000;
 const PAGE_SIZE = 50;
+const LIST_PAGE_SIZE = 25; // rows per page of the newsletter list (v0.5)
 // How long the request that starts (or continues) a send waits for it. A
 // short send finishes inside this time and the page shows "Sent" at once; a
 // long one carries on in the background and the page shows its progress.
@@ -67,14 +68,40 @@ const page = (update) => `/admin/updates/${update.id}`;
 const figuresChangedMessage = 'Figures have changed since this draft was created. Press "Refresh figures" and check the text before going on.';
 
 // ---------------------------------------------------------------- list
+// v0.5: a status filter and a title search at the top. Both are read from the
+// address (GET), work together, and are carried by every paging link, so a
+// filtered view can be shared and survives a reload.
 router.get('/updates', async (req, res) => {
+  const typed = v.text(req.query.q, { max: 200 });
+  const q = typed.error ? '' : typed.value;
+  // Only a known status counts; anything else is "all statuses".
+  const status = typeof req.query.status === 'string' && Object.hasOwn(STATUS_LABELS, req.query.status) ? req.query.status : '';
+  const filtered = () => {
+    const query = knex('donor_update as d');
+    if (status) query.where('d.status', status);
+    // Every word must appear in the title, in any order; % _ and ! typed by a person are literal (! is the escape character).
+    for (const word of q.split(' ').filter(Boolean).slice(0, 10)) query.whereRaw("d.title ilike ? escape '!'", [`%${word.replace(/[%_!]/g, '!$&')}%`]);
+    return query;
+  };
+  const total = Number((await filtered().count('* as n').first()).n);
+  const pages = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+  const pageNo = Math.min(v.toId(req.query.page) || 1, pages);
   // No text column: the list shows titles and dates only.
-  const rows = await knex('donor_update as d')
+  const rows = await filtered()
     .leftJoin('staff_user as c', 'c.id', 'd.created_by')
     .orderBy([{ column: 'd.created_at', order: 'desc' }, { column: 'd.id', order: 'desc' }])
-    .limit(200)
+    .limit(LIST_PAGE_SIZE)
+    .offset((pageNo - 1) * LIST_PAGE_SIZE)
     .select('d.id', 'd.title', 'd.period_start', 'd.period_end', 'd.status', 'd.created_at', knex.raw("c.first_name || ' ' || c.last_name as created_by_name"));
-  res.render('admin/updates/index', { title: 'Donor Newsletter', section: 'updates', rows, subscribers: await updates.recipientCount(), statusLabels: STATUS_LABELS });
+  res.render('admin/updates/index', {
+    title: 'Donor Newsletter',
+    section: 'updates',
+    rows,
+    list: { total, page: pageNo, pages, pageSize: LIST_PAGE_SIZE },
+    filters: { q, status, qError: typed.error },
+    subscribers: await updates.recipientCount(),
+    statusLabels: STATUS_LABELS,
+  });
 });
 
 // ---------------------------------------------------------------- create

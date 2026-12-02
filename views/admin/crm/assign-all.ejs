@@ -1,0 +1,74 @@
+<%#
+  Assign All (v0.5): every open unassigned inquiry that matches the current
+  search and filters, one row per contact, each with an owner select. Opened
+  in a wide pop-up from the Unassigned tab (data-modal); also the page a
+  browser without JavaScript gets (then "Set all to" is not shown, because it
+  needs JavaScript; each row's select still works).
+  Locals: data ({ rows, contacts, inquiries, max }), owners, back, params
+  (the search and filters, kept in hidden fields), chosen ({ inquiryId: ownerId }, to
+  keep the choices after an error), errors.
+%>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
+<div class="page-head">
+  <div>
+    <h1>Assign all</h1>
+    <p>Give each unassigned inquiry an owner in one step.</p>
+  </div>
+</div>
+<div data-modal-form data-modal-title="Assign All">
+  <%- include('../../partials/form-errors', { errors: errors }) %>
+  <% if (data.rows.length === 0) { %>
+    <p>Every inquiry in this view has an owner.</p>
+    <div class="button-row"><a class="button button-outline" href="<%= back %>" data-modal-cancel>Close</a></div>
+  <% } else { %>
+  <form method="post" action="/admin/inquiries/assign-all" novalidate data-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <%- onceField() %>
+    <input type="hidden" name="back" value="<%= back %>">
+    <% if (data.contacts > data.rows.length) { %>
+      <p class="alert alert-info">Showing the oldest <%= data.rows.length %> of <%= fmtNumber(data.contacts) %> contacts with unassigned inquiries. Save these, then open Assign All again for the rest.</p>
+    <% } %>
+    <p class="hint" id="assign-all-hint">A contact with more than one unassigned inquiry is one row: all of their inquiries go to the same owner. Each new owner gets one email listing everything they received. Rows left as Leave unassigned stay on the list.</p>
+    <%# Needs JavaScript, so it is hidden until admin-assign.js shows it. %>
+    <div class="field assign-set-all" data-js-only hidden>
+      <label for="set-all">Set all to</label>
+      <select id="set-all" data-set-all>
+        <option value="">Choose to fill every row</option>
+        <option value="none">Leave unassigned</option>
+        <% owners.forEach(function (o) { %><option value="<%= o.id %>"><%= fullName(o.first_name, o.last_name) %> (<%= o.open_inquiries %> open)</option><% }) %>
+      </select>
+    </div>
+    <div class="table-wrap assign-all-table">
+      <table>
+        <caption class="visually-hidden">Unassigned inquiries, with an owner to choose for each</caption>
+        <thead><tr><th scope="col">Contact</th><th scope="col">Type</th><th scope="col">Pillar</th><th scope="col">Received</th><th scope="col">Owner</th></tr></thead>
+        <tbody>
+          <% data.rows.forEach(function (r) { %>
+            <% const nm = fullName(r.first_name, r.last_name); %>
+            <% const pick = chosen && Object.hasOwn(chosen, String(r.id)) ? chosen[String(r.id)] : (owners.some((o) => o.id === r.suggested) ? r.suggested : null); %>
+            <tr>
+              <th scope="row"><%= nm %><% if (r.more > 0) { %><br><span class="small muted">+ <%= r.more %> more unassigned <%= r.more === 1 ? 'inquiry' : 'inquiries' %></span><% } %></th>
+              <td><%= r.type_label %></td>
+              <td><%= r.pillars || '' %></td>
+              <td class="nowrap"><%= fmtDate(r.submitted_at, { year: false }) %></td>
+              <td>
+                <label class="visually-hidden" for="row-<%= r.id %>">Owner for <%= nm %></label>
+                <select id="row-<%= r.id %>" name="row_<%= r.id %>" data-row-owner>
+                  <option value="">Leave unassigned</option>
+                  <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= String(pick) === String(o.id) ? 'selected' : '' %>><%= fullName(o.first_name, o.last_name) %></option><% }) %>
+                </select>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="button-row assign-all-actions">
+      <button class="button" type="submit">Save</button>
+      <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
+    </div>
+  </form>
+  <% } %>
+</div>
+<%- include('../partials/bottom', { scripts: ['/js/admin-assign.js'] }) %>

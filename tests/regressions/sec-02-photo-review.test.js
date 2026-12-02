@@ -27,7 +27,7 @@ t.run(async (tools) => {
     // The sidebar badge is the number inside the Field Entries menu item; the dashboard card is the figure under its title.
     const menu = dash.slice(dash.indexOf('href="/admin/entries"'));
     const sidebar = Number((menu.slice(0, menu.indexOf('</a>')).match(/class="badge">(\d+)</) || [])[1]);
-    const card = Number((dash.slice(dash.indexOf('Field entries waiting for review')).match(/class="figure">([\d,]+)</) || [])[1]);
+    const card = Number((dash.slice(dash.indexOf('Field entries waiting for review')).match(/class="figure[^"]*">([\d,]+)</) || [])[1]);
     return { tab, sidebar, card, service: await entriesService.countWaitingForReview(), list, dash };
   };
 

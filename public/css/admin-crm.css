@@ -191,3 +191,66 @@ td .overdue {
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
+
+/* ---------------------------------------------------------------- assigning (v0.5) */
+/* Assign (left) and Open sit side by side in the last column of a row. */
+.row-actions {
+  white-space: nowrap;
+}
+
+.row-actions .button + .button {
+  margin-left: var(--space-2);
+}
+
+/* The Assign All button sits right above the table, at its right edge. */
+.table-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
+
+/* The preview of one inquiry in the Assign pop-up: tighter than a full page, and
+   the message shows only its first lines. */
+.assign-preview {
+  margin-bottom: var(--space-4);
+}
+
+.assign-preview dd.assign-message {
+  font-weight: 400;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.assign-set-all {
+  max-width: 24rem;
+}
+
+/* A long list scrolls inside the pop-up; Save stays in view at the bottom of it. */
+/* Five columns in a 48rem pop-up: tighter cells, and the select takes what is left. */
+.assign-all-table th,
+.assign-all-table td {
+  padding-inline: var(--space-2);
+}
+
+.assign-all-table select {
+  width: 100%;
+  min-width: 9rem;
+}
+
+.assign-all-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-5)); /* the pop-up body's bottom padding, so Save sits at its edge */
+  padding: var(--space-3) 0 var(--space-5);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-3);
+}
+
+/* The Assign All pop-up has five columns, so it is wider than the usual wide pop-up. */
+dialog.modal:has(.assign-all-table) {
+  width: min(60rem, calc(100vw - 2 * var(--space-4)));
+}

@@ -8,48 +8,63 @@
 <div class="page-head">
   <div>
     <h1>Site Management</h1>
-    <p>Choose the part of the public site you want to change. You can preview it and save a draft before you publish.</p>
+    <p>Choose a page, then the part you want to change. You can preview it and save a draft before you publish.</p>
   </div>
 </div>
 <% if (!canEdit) { %>
   <div class="alert alert-info">You can view site content. Editing and publishing need the Editor or Admin role.</div>
 <% } %>
 
-<% groups.forEach(function (group) { %>
-  <section class="site-group" aria-labelledby="<%= group.id %>">
-    <div class="site-group-head">
-      <h2 id="<%= group.id %>"><%= group.title %></h2>
+<%#
+  v0.5: one card per site page. A card is a <details> element, so it opens and
+  closes with no JavaScript. They share name="site-page", so the browser keeps
+  only one open at a time. The first page (Home) is open when nothing else was
+  asked for, which keeps publishing at three clicks: Site Management, the
+  section card, Publish. ?page=<id> opens a given card (a shareable address).
+  Locals added: openId (the id of the card to open).
+%>
+<div class="site-pages">
+<% groups.forEach(function (group, index) { %>
+  <% const sectionCount = group.sections.length + (group.extra ? group.extra.items.length : 0); %>
+  <details class="site-group" name="site-page" id="<%= group.id %>" <%= (openId ? openId === group.id : index === 0) ? 'open' : '' %>>
+    <summary class="site-group-head">
+      <h2><%= group.title %></h2>
       <% if (group.draft) { %><span class="pill pill-pending">Draft not published</span><% } %>
-      <span class="site-group-links">
+      <span class="site-group-count"><%= sectionCount %> <%= sectionCount === 1 ? 'section' : 'sections' %></span>
+      <span class="site-group-chevron" aria-hidden="true"><%- icon('chevron-down', { size: 20 }) %></span>
+    </summary>
+    <div class="site-group-body">
+      <p class="site-group-links">
         <a href="<%= group.historyHref %>"><%- icon('clock', { size: 16 }) %> History<span class="visually-hidden"> of <%= group.title %></span></a>
         <% if (group.publicUrl) { %><a href="<%= group.publicUrl %>"><%- icon('external', { size: 16 }) %> View page<span class="visually-hidden"> <%= group.title %></span></a><% } %>
-      </span>
-    </div>
-    <ul class="section-grid">
-      <% group.sections.forEach(function (s) { %>
-        <li>
-          <a class="section-card" href="<%= s.href %>">
-            <span class="section-card-title"><%= s.label %></span>
-            <% if (s.hint) { %><span class="section-card-hint"><%= s.hint %></span><% } %>
-          </a>
-        </li>
-      <% }) %>
-    </ul>
-    <% if (group.extra && group.extra.items.length) { %>
-      <h3 class="site-subhead"><%= group.extra.title %></h3>
+      </p>
       <ul class="section-grid">
-        <% group.extra.items.forEach(function (s) { %>
+        <% group.sections.forEach(function (s) { %>
           <li>
             <a class="section-card" href="<%= s.href %>">
-              <span class="section-card-title"><%= s.label %> <% if (s.draft) { %><span class="pill pill-pending">Draft</span><% } %></span>
+              <span class="section-card-title"><%= s.label %></span>
               <% if (s.hint) { %><span class="section-card-hint"><%= s.hint %></span><% } %>
             </a>
           </li>
         <% }) %>
       </ul>
-    <% } %>
-    <% if (group.note) { %><p class="small"><a href="<%= group.note.href %>"><%= group.note.text %></a></p><% } %>
-  </section>
+      <% if (group.extra && group.extra.items.length) { %>
+        <h3 class="site-subhead"><%= group.extra.title %></h3>
+        <ul class="section-grid">
+          <% group.extra.items.forEach(function (s) { %>
+            <li>
+              <a class="section-card" href="<%= s.href %>">
+                <span class="section-card-title"><%= s.label %> <% if (s.draft) { %><span class="pill pill-pending">Draft</span><% } %></span>
+                <% if (s.hint) { %><span class="section-card-hint"><%= s.hint %></span><% } %>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+      <% if (group.note) { %><p class="small"><a href="<%= group.note.href %>"><%= group.note.text %></a></p><% } %>
+    </div>
+  </details>
 <% }) %>
+</div>
 <p class="hint">Headline results, charts and the impact map are calculated from approved field entries and cannot be typed here. Partners, documents and lookup lists are under Manage Data.</p>
 <%- include('../partials/bottom') %>

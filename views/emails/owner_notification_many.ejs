@@ -1,0 +1,11 @@
+<%# Tells a staff member several inquiries are theirs (Assign All, v0.5). Locals: ownerFirstName, items ([{ name, type, received, link }]), listLink. %>
+<h1 style="<%= S.h1 %>"><%= items.length %> inquiries were assigned to you</h1>
+<p style="<%= S.p %>">Hello <%= ownerFirstName %>,</p>
+<p style="<%= S.p %>">You are now the owner of these inquiries:</p>
+<ul style="<%= S.list %>">
+<% items.forEach(function (item) { %>
+  <li style="<%= S.li %>"><a href="<%= item.link %>" style="<%= S.link %>"><%= item.name %></a> (<%= item.type %>, received <%= item.received %>)</li>
+<% }) %>
+</ul>
+<%- button('Open my inquiries', listLink) %>
+<p style="<%= S.small %>">Please reply within 5 business days.</p>
