@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 1, 2026. Updated for version 0.3.
+December 2, 2026. Updated for version 0.4.
 
 This guide is for SR&C field staff and the people who train them. The app is at `[TBD: site address]/app/`. It works on a low-cost Android phone in Chrome or Samsung Internet.
 
@@ -30,8 +30,10 @@ Do this once, where you have signal.
 
 1. Open the app and tap **Sign in**.
 2. Enter your email and password.
-3. Enter the 6-digit code sent to your email. Tick **Trust this device for 30 days**.
-4. Wait for **Ready to work offline ✓**.
+3. Enter the 6-digit code sent to your email. Check **Trust this device for 30 days**.
+4. Wait for **Ready to work offline ✓** on the Home screen. It stays there until you tap **Dismiss** or open another screen.
+
+You can check this at any time: **Settings** shows **Works offline: Ready ✓** once the app is saved on the phone.
 
 After this the app works with no signal.
 
@@ -70,19 +72,23 @@ The entry is saved on the phone. It uploads by itself when signal returns.
 | Business metrics | Employees, hours worked and monthly revenue in Solomon dollars (all required). Only offered for a business. |
 | Story | The story (required). Everyone named or shown must agree first. |
 
-Every entry also has a date. The phone adds your location automatically if it can. If it cannot, you can still save.
+Every entry also has a date. It cannot be in the future or before 2020. The phone adds your location automatically if it can. If it cannot, you can still save.
+
+If something is missing or wrong when you tap **Save Entry**, a box at the top lists each problem. Tap a problem to go to its field.
 
 If you already recorded the same type for the same project on the same date, the app asks whether to save another.
 
 ## Photos and consent
 
-Photos are optional. The phone makes each photo smaller before saving, to use less data.
+Photos are optional. An entry can have up to 10 photos. The phone makes each photo smaller before saving, to use less data.
+
+If you add a photo to an entry that was already approved, the entry screen says the photo is waiting for a reviewer. It is not shown publicly until a reviewer accepts it.
 
 For each person shown in a photo or named in a story:
 
 1. Tap **Add a person** and enter their name.
 2. **Read the statement on the screen aloud to them.** It says where the photo or story will be used and that they can change their mind.
-3. If they agree, tick **I read this statement and they agreed.**
+3. If they agree, check **I read this statement and they agreed.**
 4. For a child, turn on **This is a child**, enter the guardian's name, and read the statement to the guardian.
 
 For each photo, tap who is in it, or choose **No identifiable people**.
@@ -91,7 +97,7 @@ A photo of someone who did not agree is never shown publicly.
 
 ## What works with no signal
 
-Everything in the app: Home, Record, My entries and Settings. You see the data saved at your last sync.
+Everything in the app: Home, Record, My entries and Settings. You see the data saved at your last sync. The app opens offline from both `/app/` and `/app`.
 
 ## How upload works
 
@@ -100,21 +106,61 @@ Everything in the app: Home, Record, My entries and Settings. You see the data s
 - If the signal drops, the app tries again later. Nothing is sent twice and nothing is lost.
 - **My entries** shows what is waiting and what has uploaded.
 - After a reviewer checks an entry, My entries shows **Approved** or **Rejected** and the reviewer's note.
+- An uploaded entry stays on the phone for 30 days after it uploaded, and longer (up to 90 days) until you have seen whether it was approved or rejected.
+
+### Sync now
+
+**Sync now** (in My entries and in Settings) uploads at once and then says what happened. The message stays until you tap **Dismiss**.
+
+| Message | What it means |
+| --- | --- |
+| Everything is uploaded. | Nothing is waiting. |
+| N items could not upload because the server had a problem (or is busy). | Nothing is lost. The app tries again by itself. |
+| N items were not accepted and need your attention. | See "Needs attention" below. |
+| No signal. | Uploads start when signal returns. |
+| Your account can't upload right now. Ask an SR&C admin. | Your account does not have the Field staff role at the moment. Your entries stay on the phone and upload when an admin gives the role back. |
+
+### Needs attention
+
+Sometimes the server cannot accept an entry, a photo or a change request as it is. For example, the project was closed after you recorded the entry, a photo is damaged, or the phone's clock is wrong. The item is marked **Needs attention** and stays on the phone.
+
+Open it in **My entries**. The screen says what is wrong, in your language. Then:
+
+- **Edit and resend**: fix it and send it again. For a photo the button is **Try again**.
+- **Discard**: delete it from the phone. The app asks first.
+
+If the reason is the phone's date and time, fix the clock in the phone's settings first, then tap **Edit and resend**.
 
 ### "Sign in to upload"
 
 Your sign-in lasts about 30 days and renews each time you sync. If it has ended, the app shows **Sign in to upload N entries**. Your entries are safe on the phone. Tap **Sign in** when you have signal.
 
-You cannot sign out while entries are waiting to upload.
+You cannot sign out while entries are waiting to upload. Two things do not stop you: a language change that has not been sent yet, and items marked **Needs attention**. For those the app warns you first, because signing out deletes them from the phone.
+
+### If an admin ends your sign-in
+
+An admin can end the sign-in on a phone, for example when the phone is lost. The same happens when your password is reset or your account is deactivated. The next time the phone reaches the server, the app clears your saved history, your name and the project list from the phone and shows the sign-in screen with the reason.
+
+Entries that had not uploaded are kept. They upload when you sign in again.
+
+### Sharing a phone
+
+A phone holds one worker's data at a time.
+
+- If the worker before you has nothing waiting to upload, signing in clears their data and loads yours.
+- If they have entries that have not uploaded, you cannot use the app on that phone. It says "This phone has entries from [name] that haven't uploaded. [name] needs to sign in and upload them first," with a **Sign out** button. Nothing of theirs is deleted, and nothing is uploaded under your name.
+
+To hand a phone to someone else, sync first, then tap **Sign out** in Settings.
 
 ## Change an entry
 
 - **Before it uploads:** open it in My entries and tap **Edit entry** or **Delete entry**.
+- **If it uploads while you are editing it:** the app sends your changes as a change request and tells you: "This entry already uploaded, so your changes were sent as a change request." A change request cannot change the entry type or the people; the app passes those on to the reviewer in a note. A new photo of a person who was not on the uploaded entry is kept on the phone and marked **Needs attention**: record a new entry for it.
 - **After it uploads:** it is locked. Open it and tap **Request a change**. Enter the correct values and the reason. A reviewer accepts or rejects it. You see the result after your next sync.
 
 ## Change the language
 
-Tap **Settings** (the gear icon), then choose English or Pijin under **Language**. It changes at once and works offline.
+Tap **Settings** (the gear icon), then choose English or Pijin under **Language**. It changes at once and works offline. Role and pillar names, and the reasons the server gives when it cannot accept something, follow the language too.
 
 ## If the phone is low on space
 
@@ -152,6 +198,8 @@ npm run test:field-sync
 ```
 
 It signs in, goes offline, opens every screen, records 10 entries with photos, reconnects, and checks the database and the admin review queue. It removes its test entries afterwards. Add `-- --keep` to keep them.
+
+The v0.4 fixes have their own tests, run with `npm run test:regressions -- app- sec-11 err-04`: an edit that meets an uploaded entry, two workers on one phone, items that need attention, what Sync now reports, a phone cleared after its sign-in was ended, and every bad value the API must refuse.
 
 ## Manual test: change-request conflict
 

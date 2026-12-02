@@ -221,7 +221,8 @@ main:focus,
   text-align: center;
 }
 
-.toast-close {
+/* Two classes, so the light color wins over .icon-btn's dark one below. */
+.toast .toast-close {
   flex: none;
   color: inherit;
 }

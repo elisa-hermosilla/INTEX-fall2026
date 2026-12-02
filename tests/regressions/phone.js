@@ -42,6 +42,8 @@ const go = (page, hash) => page.evaluate((h) => { location.hash = h; }, hash);
 
 /** Fills in and saves a "People served" entry. Returns its id (read from the phone). */
 async function record(page, { served = 20, note = 'regression entry', project = null } = {}) {
+  // Let a redraw that is already scheduled (after going offline, or a sync) finish first.
+  await page.waitForTimeout(400);
   await go(page, '#/new');
   await page.waitForSelector('h1:has-text("Record an entry")');
   const projectId = project || (await page.evaluate(() => self.SRCA.db.lookup('projects').then((p) => p.find((x) => x.assigned).id)));

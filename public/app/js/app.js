@@ -1257,6 +1257,7 @@
     syncButton.addEventListener('click', function () {
       if (!navigator.onLine) { report({ kind: 'warn', text: t('sync.offline') }); return; }
       syncButton.disabled = true;
+      report(null); // the last result no longer describes what is happening
       runSync().then(function (result) {
         return sync.waiting().then(function (w) {
           var live = slot(screen, 'sync');
