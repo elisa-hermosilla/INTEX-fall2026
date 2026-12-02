@@ -117,7 +117,7 @@ t.run(async ({ client, sql, knex, base }) => {
   const fs = require('node:fs');
   const publicCss = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'public', 'css', 'public.css'), 'utf8');
   const baseCss = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'public', 'css', 'base.css'), 'utf8');
-  t.check('the hero Donate animation runs three times, not for ever', /\.breathe\s*\{\s*animation:\s*breathe 3\.6s ease-in-out 3;/.test(publicCss));
+  t.check('the hero Donate animation runs three times (v0.5: 1.6 s each), not for ever', /\.breathe\s*\{\s*animation:\s*donate-breathe 1\.6s ease-in-out 3;/.test(publicCss));
   const skipZ = Number((baseCss.match(/\.skip-link\s*\{[^}]*z-index:\s*(\d+)/) || [])[1]);
   const headerZ = Number((publicCss.match(/\.site-header\s*\{[^}]*z-index:\s*(\d+)/) || [])[1]);
   t.check('the skip link sits above the sticky header', skipZ > headerZ, `${skipZ} vs ${headerZ}`);
