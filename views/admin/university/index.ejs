@@ -16,7 +16,8 @@
     <p>Post problems for student teams, score applications against the rubric, and release funding at milestones.</p>
   </div>
   <% if (tab === 'problems' && user.can.can_publish) { %>
-    <a class="button" href="/admin/university/problems/new"><%- icon('plus') %> New Problem</a>
+    <%# Opens in a pop-up (data-modal); the link's own page is the fallback. %>
+    <a class="button" href="/admin/university/problems/new" data-modal data-modal-size="wide"><%- icon('plus') %> New Problem</a>
   <% } %>
 </div>
 
@@ -102,4 +103,6 @@
     </table>
   </div>
 <% } %>
+<%# The New Problem pop-up holds the visual editor, so its files load on this page. %>
+<% if (tab === 'problems' && user.can.can_publish) { %><%- include('../partials/editor-assets') %><% } %>
 <%- include('../partials/bottom') %>

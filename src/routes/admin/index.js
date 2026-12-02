@@ -5,6 +5,7 @@
 const express = require('express');
 const knex = require('../../db/knex');
 const { requireAdminSite } = require('../../middleware/auth');
+const entries = require('../../services/entries');
 
 const router = express.Router();
 
@@ -31,13 +32,14 @@ router.use((req, res, next) => {
 
 // Counts for the sidebar badges, on every admin page.
 router.use(async (req, res, next) => {
-  const [inquiries, entries] = await Promise.all([
+  const [inquiries, waitingEntries] = await Promise.all([
     // Inquiries nobody has answered yet.
     knex('inquiry').where({ is_spam: false }).whereNull('first_response_at').count('* as n').first(),
-    // Entries waiting for a reviewer (new uploads and conflicts).
-    knex('field_entry').join('review_status as rs', 'rs.id', 'field_entry.review_status_id').whereIn('rs.code', ['pending', 'conflict']).count('* as n').first(),
+    // Entries waiting for a reviewer: the same function the Pending tab of
+    // Field Entries uses, so the badge and the tab always show one number.
+    entries.countWaitingForReview(),
   ]);
-  res.locals.navCounts = { inquiries: Number(inquiries.n), entries: Number(entries.n) };
+  res.locals.navCounts = { inquiries: Number(inquiries.n), entries: waitingEntries };
   next();
 });
 

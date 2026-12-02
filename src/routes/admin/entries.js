@@ -15,7 +15,7 @@ const { requirePermission } = require('../../middleware/auth');
 const router = express.Router();
 const canReview = requirePermission('can_review_entries');
 const { isUuid } = entries;
-const OPEN_REQUEST = ['pending', 'conflict']; // change requests still waiting for a reviewer
+const OPEN_REQUEST = entries.UNDECIDED_REQUEST_CODES; // change requests still waiting for a reviewer
 
 // The fields a reviewer or a change request may alter.
 const EDITABLE = ['project_id', 'entry_date', 'people_served', 'hours', 'employees', 'monthly_revenue', 'note'];
@@ -87,8 +87,11 @@ async function loadEntry(id) {
 // One list with three tabs (v0.2). Change requests no longer have their own
 // list: an entry with a waiting change request shows in Pending with a
 // "Change request" or "Conflict" badge, whatever the entry's own status.
+//
+// "Pending" means waiting for a reviewer. That rule lives in one place,
+// services/entries.js (whereWaitingForReview), and the sidebar badge counts
+// with the same function.
 const TABS = ['pending', 'approved', 'rejected'];
-const OPEN_REQUEST_SQL = "exists (select 1 from entry_edit_request r join edit_request_status s on s.id = r.status_id where r.entry_id = e.id and s.code in ('pending', 'conflict'))";
 
 // The tab, search and filters, read from the address. The detail page gets
 // the same values so "Back to list" and Previous / Next follow the same list.
@@ -106,7 +109,7 @@ function listContext(query) {
 
 function listQuery(ctx, tab = ctx.tab) {
   const query = entryQuery();
-  if (tab === 'pending') query.where((w) => w.whereIn('rs.code', ['pending', 'conflict']).orWhereRaw(OPEN_REQUEST_SQL));
+  if (tab === 'pending') entries.whereWaitingForReview(query);
   else query.where('rs.code', tab);
   if (ctx.project) query.where('e.project_id', ctx.project);
   if (ctx.by) query.where('e.recorded_by', ctx.by);

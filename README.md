@@ -6,7 +6,7 @@ Web app for Solomon Rise & Care Association (SR&C). One Express app serves three
 - the **admin site** for SR&C staff (`/admin`)
 - the **field app**, an offline-first installable web app for field staff (`/app/`)
 
-BYU INTEX, Fall 2026. This is version 0.2, the second draft. See [docs/BUILD-REPORT-v0.2.md](docs/BUILD-REPORT-v0.2.md) for what changed, what is finished and what the team still needs to decide; [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) covers the first draft.
+BYU INTEX, Fall 2026. This is version 0.3, the third draft. See [docs/BUILD-REPORT-v0.3.md](docs/BUILD-REPORT-v0.3.md) for what changed, what is finished and what the team still needs to decide; [docs/BUILD-REPORT-v0.2.md](docs/BUILD-REPORT-v0.2.md) and [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) cover the earlier drafts.
 
 ## Stack
 
@@ -64,13 +64,15 @@ Pages load over that address, but phones only allow offline mode, installing the
 
 | Role | Email | Signs in to |
 | --- | --- | --- |
-| Admin | admin.demo@example.org | Admin site (`/admin`) |
+| Admin and Field staff | admin.demo@example.org | Admin site (`/admin`), and the field app through its own sign-in link or the Field app item in the sidebar |
 | Editor | editor.demo@example.org | Admin site |
 | Viewer | viewer.demo@example.org | Admin site (read only) |
 | Field staff | field.demo@example.org | Field app (`/app/`), English |
 | Field staff | field2.demo@example.org | Field app, Pijin |
 
-Sign-in asks for a 6-digit code sent by email. With `EMAIL_MODE=dev` nothing is really sent: the code is printed in the terminal running the app (and saved in the `crm.email_message` table). Tick "Trust this device for 30 days" to skip the code next time.
+Sign-in asks for a 6-digit code sent by email. With `EMAIL_MODE=dev` nothing is really sent: the code is printed in the terminal running the app (and saved in the `crm.email_message` table). Every email is also written as an HTML file in `storage/dev-emails/`, so you can open it in a browser to see what the person would receive.
+
+Anyone with an Admin, Editor or Viewer role lands on the admin site after signing in. Only people who hold the Field staff role can open the field app. "Forgot your password?" on the sign-in page emails a reset link (in development, look for it in the terminal). Tick "Trust this device for 30 days" to skip the code next time.
 
 The baseline SQL script also creates `admin@example.org` with the temporary password `ChangeMe-SRandC-2026`. Change or deactivate it before any real use.
 
@@ -89,6 +91,8 @@ The baseline SQL script also creates `admin@example.org` with the temporary pass
 | `npm run test:field-sync` | Acceptance test: 10 entries with photos recorded offline, then synced (needs Chrome) |
 | `node tests/edit-conflict.test.js` | Acceptance test: a change request that conflicts with a reviewer's edit |
 | `node tests/handoff.test.js` | Acceptance test: publish a page update, approve a field entry and export the CRM, each within three clicks of the dashboard |
+| `npm run test:reset` | Acceptance test: Forgot your password, from the request to signing in with the new password (uses its own account, `reset.test@example.org`) |
+| `npm run test:roles` | Check: where each role lands after sign-in, and that only Field staff can use the field app |
 | `node tests/page-weight.js` | Measures first-load size of the field app and public pages against the 1 MB budget |
 | `npm run ai:accuracy` | Runs AI triage on the seeded inquiries and writes `docs/ai-accuracy-results.md` |
 | `npm run check:clone` | Clones the current branch into a temporary folder, runs `npm ci` and loads the app, to prove a fresh clone works |
@@ -102,7 +106,7 @@ Every setting is an environment variable, documented in [.env.example](.env.exam
 
 | Variable | Development | Production |
 | --- | --- | --- |
-| `EMAIL_MODE` | `dev`: save to the database and print to the terminal | `ses`: send through Amazon SES |
+| `EMAIL_MODE` | `dev`: save to the database, print the text to the terminal and write the HTML to `storage/dev-emails/` | `ses`: send through Amazon SES |
 | `STORAGE_MODE` | `disk`: files in `./storage` | `s3`: files in the `S3_BUCKET` bucket |
 | `AI_MODE` | `mock`: built-in fake answers, no key needed | `claude`: the Claude API (`ANTHROPIC_API_KEY`) |
 
@@ -118,14 +122,14 @@ src/config.js            Reads environment variables (the only file that does)
 src/routes/public/       Public site pages and forms
 src/routes/admin/        Admin site (dashboard, inquiries, field entries, stories, projects, site management, ...)
 src/routes/app/          Field app shell, service worker and sync API
-src/routes/auth.js       Sign-in, emailed codes, invites
+src/routes/auth.js       Sign-in, emailed codes, invites, forgot password
 src/routes/media.js      Serves every photo and document, checking consent each time
 src/middleware/          Sessions, sign-in and role checks, CSRF, rate limits, security headers
 src/services/            Shared logic (entries, inquiries, consent, audit log, charts, Markdown, images)
 src/storage/ src/email/ src/ai/   The three swappable modules (disk or S3, dev or SES, mock or Claude)
 src/db/                  Knex config, migrations, seed, setup and check scripts
 src/admin/data-tables.js Config that generates the Manage Data screens
-views/                   EJS templates (public/, admin/, app/, auth/, partials/)
+views/                   EJS templates (public/, admin/, app/, auth/, emails/, partials/)
 public/                  Static files: css/, js/, brand/ (logo and icons), app/ (field app), vendor/ (Leaflet, Toast UI Editor)
 scripts/                 One-off scripts: photo import, logo and icon build, fresh clone check, AI accuracy test
 tests/                   Playwright acceptance tests and measuring scripts

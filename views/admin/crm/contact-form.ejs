@@ -9,6 +9,8 @@
   </div>
 </div>
 
+<%# data-modal-form marks the part that is shown in the pop-up when this page is opened from a data-modal link (public/js/admin-modal.js). %>
+<div data-modal-form>
 <% if (Object.keys(errors).length) { %>
   <div class="error-summary" role="alert">
     <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
@@ -76,7 +78,8 @@
   <label class="check"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter ? 'checked' : '' %>> <span>This person asked to receive the SR&amp;C donor newsletter</span></label>
   <div class="button-row">
     <button class="button" type="submit"><%= contact ? 'Save changes' : 'Add contact' %></button>
-    <a class="button button-outline" href="<%= contact ? `/admin/contacts/${contact.id}` : '/admin/contacts' %>">Cancel</a>
+    <a class="button button-outline" href="<%= contact ? `/admin/contacts/${contact.id}` : '/admin/contacts' %>" data-modal-cancel>Cancel</a>
   </div>
 </form>
+</div>
 <%- include('../partials/bottom') %>

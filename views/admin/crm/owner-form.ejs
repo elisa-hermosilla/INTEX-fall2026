@@ -1,0 +1,38 @@
+<%#
+  Change who owns a contact. Opened in a pop-up from the contact page and the
+  inquiry page ("Change owner", data-modal); also the page a browser without
+  JavaScript gets.
+  Locals: contact, owners, selected (user id or null), back, inquiryId
+  (set when opened from an inquiry, so the change counts against the AI's
+  suggested owner), error.
+%>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<% const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, ''); %>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
+<div class="page-head">
+  <div>
+    <h1>Change owner</h1>
+    <p><%= name %> is assigned to <strong><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'nobody' %></strong> now.</p>
+  </div>
+</div>
+<div data-modal-form>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <form class="card narrow-form" method="post" action="/admin/contacts/<%= contact.id %>/owner" novalidate data-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="back" value="<%= back %>">
+    <% if (inquiryId) { %><input type="hidden" name="inquiry_id" value="<%= inquiryId %>"><% } %>
+    <div class="field <%= error ? 'has-error' : '' %>">
+      <label for="owner">Owner of <%= name %></label>
+      <select id="owner" name="owner" aria-describedby="owner-hint" <% if (error) { %>aria-invalid="true"<% } %>>
+        <option value="">Unassigned</option>
+        <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= selected === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %> (<%= o.open_inquiries %> open)</option><% }) %>
+      </select>
+      <span class="hint" id="owner-hint">The new owner is emailed. The number is how many open inquiries each person already has.</span>
+    </div>
+    <div class="button-row">
+      <button class="button" type="submit">Save</button>
+      <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
+    </div>
+  </form>
+</div>
+<%- include('../partials/bottom') %>

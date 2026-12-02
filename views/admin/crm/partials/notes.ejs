@@ -1,10 +1,17 @@
 <%#
-  Notes on a contact, newest first, with the add form.
+  Notes on a contact, newest first. "Add note" opens a small form in a pop-up
+  (v0.3; before, a note box was always on the page). The link is an ordinary
+  link to that form's own page, so it works without JavaScript.
   Locals: contact, notes, back (page to return to after a write).
   A note with no author is a System note (for example "Auto-reply sent").
 %>
 <section class="card" id="notes">
-  <h2>Notes</h2>
+  <div class="row row-between">
+    <h2>Notes</h2>
+    <% if (user.can.can_edit_crm) { %>
+      <a class="button button-outline" href="/admin/contacts/<%= contact.id %>/notes/new<%= qs({ back: back }) %>" data-modal><%- icon('plus') %> Add note</a>
+    <% } %>
+  </div>
   <% if (notes.length === 0) { %><p class="muted">No notes yet.</p><% } %>
   <% notes.forEach(function (n) { %>
     <article class="note">
@@ -21,15 +28,4 @@
       <div class="note-body"><%= n.body %></div>
     </article>
   <% }) %>
-  <% if (user.can.can_edit_crm) { %>
-    <form method="post" action="/admin/contacts/<%= contact.id %>/notes" data-once>
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <input type="hidden" name="back" value="<%= back %>">
-      <div class="field">
-        <label for="note-body">Add a note</label>
-        <textarea id="note-body" name="body" rows="3" maxlength="5000" required></textarea>
-      </div>
-      <button class="button button-outline" type="submit">Add note</button>
-    </form>
-  <% } %>
 </section>

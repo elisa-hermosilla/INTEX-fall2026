@@ -1,6 +1,7 @@
 <%#
   Users & Access: one page with three tabs (v0.2).
-    users    search, role and status filters, two sections each with an Invite User pop-up
+    users    search, role and status filters, two sections each with an Invite User button
+             (the invite form opens in a pop-up, see views/admin/users/form.ejs)
     signins  live sessions, with remote sign-out
     roles    the permission grid (moved here from its own page)
   Locals: tab, tabs, search, role, status, filtersOpen, roles, projects, and
@@ -30,8 +31,8 @@
           <h2 id="users-<%= section.key %>"><%= section.title %></h2>
           <p class="muted"><%= section.text %></p>
         </div>
-        <%# Opens the pop-up below; without JavaScript it goes to the full-page form with the same role ticked. %>
-        <a class="button" href="/admin/users/new?role=<%= section.presetRole %>" data-open-dialog="invite-<%= section.key %>"><%- icon('plus') %> Invite User</a>
+        <%# Opens the invite form in a pop-up (data-modal), where mistakes are shown too; without JavaScript it goes to the same form as a page, with the same role ticked. %>
+        <a class="button" href="/admin/users/new?role=<%= section.presetRole %>" data-modal data-modal-size="wide"><%- icon('plus') %> Invite User<span class="visually-hidden">: <%= section.key === 'field' ? 'field staff' : 'admin site' %></span></a>
       </div>
       <div class="table-wrap" role="region" aria-label="<%= section.title %>" tabindex="0">
         <table>
@@ -60,60 +61,6 @@
           </tbody>
         </table>
       </div>
-
-      <dialog id="invite-<%= section.key %>" aria-labelledby="invite-<%= section.key %>-title">
-        <h2 id="invite-<%= section.key %>-title">Invite <%= section.key === 'field' ? 'a field staff member' : 'an admin site user' %></h2>
-        <%# The same fields and address as the full-page form; a mistake brings the user to that page with the errors shown. %>
-        <form method="post" action="/admin/users" data-once>
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <input type="hidden" name="setup" value="invite">
-          <div class="form-grid">
-            <div class="field">
-              <label for="<%= section.key %>-first_name">First name</label>
-              <input id="<%= section.key %>-first_name" name="first_name" type="text" maxlength="100" required>
-            </div>
-            <div class="field">
-              <label for="<%= section.key %>-last_name">Last name</label>
-              <input id="<%= section.key %>-last_name" name="last_name" type="text" maxlength="100" required>
-            </div>
-            <div class="field full">
-              <label for="<%= section.key %>-email">Email</label>
-              <input id="<%= section.key %>-email" name="email" type="email" maxlength="254" required aria-describedby="<%= section.key %>-email-hint">
-              <span class="hint" id="<%= section.key %>-email-hint">They get a link (good for 72 hours) to set their own password.</span>
-            </div>
-          </div>
-          <fieldset class="field">
-            <legend>Roles</legend>
-            <div class="chips">
-              <% roles.forEach(function (r) { %>
-                <label class="chip"><input type="checkbox" name="roles" value="<%= r.id %>" <%= r.code === section.presetRole ? 'checked' : '' %>> <%= r.label %></label>
-              <% }) %>
-            </div>
-          </fieldset>
-          <% if (section.key === 'field') { %>
-            <div class="field">
-              <label for="field-preferred_language">App language</label>
-              <select id="field-preferred_language" name="preferred_language">
-                <option value="en">English</option>
-                <option value="pis">Solomon Islands Pijin</option>
-              </select>
-            </div>
-            <fieldset class="field">
-              <legend>Assigned projects</legend>
-              <div class="chips">
-                <% projects.forEach(function (p) { %>
-                  <label class="chip"><input type="checkbox" name="projects" value="<%= p.id %>"> <%= p.name %></label>
-                <% }) %>
-              </div>
-            </fieldset>
-          <% } %>
-          <div class="button-row">
-            <button class="button" type="submit"><%- icon('send') %> Send invite</button>
-            <button class="button button-outline" type="button" data-close-dialog>Cancel</button>
-          </div>
-          <p class="hint">To set a temporary password yourself, use the <a href="/admin/users/new?role=<%= section.presetRole %>">full form</a>.</p>
-        </form>
-      </dialog>
     </section>
   <% }) %>
 
@@ -193,4 +140,5 @@
     <button class="button" type="submit">Save permissions</button>
   </form>
 <% } %>
-<%- include('../partials/bottom') %>
+<%# The invite pop-up holds the project picker, so its script loads on this page. %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js'] }) %>

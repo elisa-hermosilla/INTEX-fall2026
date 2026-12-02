@@ -27,8 +27,8 @@
           <%- item('inquiries', '/admin/inquiries', 'mail', 'Inquiries', counts.inquiries) %>
           <%- item('entries', '/admin/entries', 'list', 'Field Entries', counts.entries) %>
           <%- item('stories', '/admin/stories', 'image', 'Stories') %>
-          <%# Photos & Consent belongs to Stories, so it sits indented under it. %>
-          <%- item('consent', '/admin/stories/consent', 'shield', 'Photos &amp; Consent', null, true) %>
+          <%# Photos & Consent is a top-level item (v0.3), no longer indented under Stories. %>
+          <%- item('consent', '/admin/stories/consent', 'shield', 'Photos &amp; Consent') %>
           <%- item('updates', '/admin/updates', 'send', 'Donor Newsletter') %>
           <%- item('projects', '/admin/projects', 'map-pin', 'Projects &amp; Businesses') %>
           <%- item('university', '/admin/university', 'graduation-cap', 'University Board') %>

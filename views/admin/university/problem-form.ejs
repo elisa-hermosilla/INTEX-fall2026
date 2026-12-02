@@ -4,6 +4,8 @@
 <a class="back-link" href="<%= problem ? '/admin/university/problems/' + problem.id : '/admin/university?tab=problems' %>"><%- icon('arrow-left') %> Back</a>
 <div class="page-head"><h1><%= problem ? 'Edit Problem' : 'New Problem' %></h1></div>
 
+<%# data-modal-form: the part shown in the pop-up when this page is opened from a data-modal link (public/js/admin-modal.js). The page itself is the no-JavaScript fallback. %>
+<div data-modal-form>
 <% if (Object.keys(errors).length) { %>
   <div class="error-summary" role="alert">
     <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
@@ -64,8 +66,9 @@
   </div>
   <div class="button-row">
     <button class="button" type="submit"><%= problem ? 'Save changes' : 'Create problem' %></button>
-    <a class="button button-outline" href="<%= problem ? `/admin/university/problems/${problem.id}` : '/admin/university' %>">Cancel</a>
+    <a class="button button-outline" href="<%= problem ? `/admin/university/problems/${problem.id}` : '/admin/university?tab=problems' %>" data-modal-cancel>Cancel</a>
   </div>
 </form>
+</div>
 <%- include('../partials/editor-assets') %>
 <%- include('../partials/bottom') %>

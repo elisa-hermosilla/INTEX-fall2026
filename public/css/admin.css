@@ -818,3 +818,268 @@ dialog::backdrop {
 .sidebar-user .link-button {
   text-decoration: none;
 }
+
+/* ---------------------------------------------------------------- pop-ups (v0.3)
+   One look for every dialog. public/js/admin-modal.js gives each one a head
+   (title and X button) and a body. The body scrolls, not the dialog, so the
+   scrollbar sits inside the rounded corners instead of cutting them off. */
+dialog.modal {
+  padding: 0;
+  overflow: hidden;
+}
+
+dialog.modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.modal-wide {
+  width: min(48rem, calc(100vw - 2 * var(--space-4)));
+}
+
+.modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+
+.modal-head h2 {
+  margin: var(--space-1) 0 0;
+  font-size: 1.25rem;
+}
+
+.modal-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px; /* a comfortable touch target */
+  height: 44px;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  background: var(--accent-tint);
+  color: var(--ink);
+}
+
+.modal-body {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  overflow-y: auto;
+  min-height: 0; /* lets a flex child scroll */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* A form page shown inside a pop-up drops its own card frame. */
+.modal-body > [data-modal-form] > .card,
+.modal-body > .card[data-modal-form] {
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.modal-body > :first-child,
+.modal-body > [data-modal-form] > :first-child {
+  margin-top: 0;
+}
+
+dialog.modal[aria-busy="true"] .modal-body {
+  opacity: 0.6;
+}
+
+/* Rendered open by the server when there is no JavaScript: no head, plain padding. */
+.filters-dialog[open]:not(:modal):not(.modal) {
+  padding: var(--space-5);
+}
+
+/* Messages that can be dismissed (the X is added by admin-modal.js). */
+.alert-close {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-top: -4px;
+  margin-right: -6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.alert-close:hover {
+  background: var(--surface);
+}
+
+/* ---------------------------------------------------------------- v0.3 consistency pass (manage group)
+   Small rules that make every admin screen follow the same conventions.
+   :is(.staff-main, #admin-modal) is used because the shared pop-up is added
+   at the end of <body>, outside the page layout, and must look the same. */
+
+/* Links: no underline by default (v0.2 decision), but an underline on hover
+   and on keyboard focus, so a link always answers the pointer. Buttons, tabs,
+   list rows and chips have their own hover treatment. */
+#admin-modal a {
+  text-decoration: none;
+}
+
+:is(.staff-main, #admin-modal) a:not(.button):not(.item):not(.section-card):hover,
+:is(.staff-main, #admin-modal) a:not(.button):not(.item):not(.section-card):focus-visible,
+:is(.staff-main, #admin-modal) .link-button:hover,
+:is(.staff-main, #admin-modal) .link-button:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.staff-main .tabs a:hover,
+.staff-main .tabs a:focus-visible {
+  text-decoration: none;
+}
+
+/* Links inside running text stay underlined: there, color alone is not
+   enough to tell a link from the words around it (WCAG 1.4.1). CSS cannot
+   see whether a link has words around it, so this names the places where
+   sentences are written: hints, notes, messages, rendered Markdown and the
+   description under a page title. A link that is a line of its own (a name
+   in a card, for example) is not underlined. */
+:is(.staff-main, #admin-modal) :is(.hint, p.muted, .prose p, .prose li, .alert, .alert p, .page-head p, .lead) > a:not(.button):not(.back-link) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* A button that looks like a link follows the link rule. */
+:is(.staff-main, #admin-modal) .link-button {
+  text-decoration: none;
+}
+
+:is(.staff-main, #admin-modal) :is(.hint, p.muted, .alert) > .link-button {
+  text-decoration: underline;
+}
+
+/* The same gap between a page's title block and its content on every screen,
+   whether or not the block has a description line under the title. */
+.staff-main > .page-head {
+  margin-bottom: var(--space-5);
+}
+
+.staff-main > .page-head + .tabs,
+.staff-main > .page-head + .list-tools {
+  margin-top: 0;
+}
+
+/* Buttons in the pop-up respond to the pointer like the ones on the page. */
+#admin-modal .button {
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease);
+}
+
+#admin-modal .button:hover {
+  transform: translateY(-1px);
+}
+
+#admin-modal .dl dt {
+  font-weight: 400;
+}
+
+/* A form page made of "form + side box" (Manage Data, with its Archive box)
+   stacks inside a pop-up: the form loses its frame, the side box keeps one. */
+.modal-body [data-modal-form] > .cols {
+  display: block;
+}
+
+.modal-body [data-modal-form] > .cols > form.card,
+.modal-body [data-modal-form] > div > form.card {
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.modal-body [data-modal-form] > .cols > section.card {
+  margin-top: var(--space-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #admin-modal .button {
+    transition: none;
+  }
+
+  #admin-modal .button:hover {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- project picker (v0.3)
+   public/js/admin-picker.js adds .picker-on. Without JavaScript none of this
+   applies and the checkboxes are a plain wrapping checklist. */
+.picker-tools {
+  margin-bottom: var(--space-3);
+}
+
+.picker-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.picker-chosen:empty {
+  display: none;
+}
+
+.picker-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.picker-chip:hover {
+  background: var(--surface);
+}
+
+.picker-tools .hint {
+  display: block;
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+/* With the search box above it, the list becomes one option per line in a
+   box that scrolls, so fifty projects do not push the buttons off the screen. */
+.picker-on .picker-options {
+  display: block;
+  max-height: 15rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  padding: var(--space-1);
+  scrollbar-width: thin;
+}
+
+.picker-on .picker-options .chip {
+  display: flex;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.picker-on .picker-options .chip:hover {
+  background: var(--accent-tint);
+}

@@ -8,6 +8,7 @@
 const express = require('express');
 const knex = require('../../db/knex');
 const charts = require('../../services/charts');
+const entries = require('../../services/entries');
 
 const router = express.Router();
 
@@ -28,7 +29,8 @@ router.get('/', async (req, res) => {
     // Open = a real inquiry whose contact is still being worked (not a partner/donor yet, not closed).
     knex('inquiry as i').join('contact as c', 'c.id', 'i.contact_id').join('contact_status as s', 's.id', 'c.contact_status_id').where('i.is_spam', false).whereNull('c.archived_at').whereIn('s.code', ['new', 'contacted', 'in_conversation']).count('* as n').first(),
     knex('v_overdue_inquiry').count('* as n').first(),
-    knex('field_entry as e').join('review_status as rs', 'rs.id', 'e.review_status_id').whereIn('rs.code', ['pending', 'conflict']).count('* as n').first(),
+    // The same count as the Field Entries Pending tab and the sidebar badge (one shared rule).
+    entries.countWaitingForReview().then((n) => ({ n })),
     knex('v_approved_entry').whereRaw("entry_date >= date_trunc('quarter', current_date)").sum('people_served as n').max('reviewed_at as as_of').first(),
     knex('v_people_served_by_quarter').orderBy('quarter_start', 'desc').limit(6),
     unanswered().where('c.owner_user_id', req.user.id).limit(10),

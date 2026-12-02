@@ -149,4 +149,28 @@ async function findPossibleDuplicate(db, { id, projectId, entryDate, entryTypeId
   return row ? row.id : null;
 }
 
-module.exports = { validateEntry, validatePeople, findProject, findPossibleDuplicate, isUuid, FIELDS_BY_TYPE, NUMBER_FIELDS, LABELS };
+// ---------------------------------------------------------------- waiting for review
+// The ONE definition of "waiting for a reviewer" (v0.3). The Pending tab of
+// Field Entries, its count and the sidebar badge all use it, so they can
+// never disagree. An entry is waiting when either:
+//   - the entry itself is Pending or Conflict, or
+//   - it has a change request nobody has decided yet (request status
+//     Pending or Conflict). A request that was merged or rejected is decided
+//     and does not count, whatever the entry's own status.
+const UNDECIDED_REQUEST_CODES = ['pending', 'conflict'];
+const WAITING_ENTRY_CODES = ['pending', 'conflict'];
+const undecidedRequestSql = (entryAlias) =>
+  `exists (select 1 from entry_edit_request r join edit_request_status s on s.id = r.status_id where r.entry_id = ${entryAlias}.id and s.code in ('pending', 'conflict'))`;
+
+/** Narrows a query on field_entry (alias e) joined to review_status (alias rs) to entries waiting for review. */
+function whereWaitingForReview(query, { entry = 'e', status = 'rs' } = {}) {
+  return query.where((w) => w.whereIn(`${status}.code`, WAITING_ENTRY_CODES).orWhereRaw(undecidedRequestSql(entry)));
+}
+
+/** How many entries are waiting for review: the number on the sidebar badge and on the Pending tab with no search or filters. */
+async function countWaitingForReview() {
+  const row = await whereWaitingForReview(knex('field_entry as e').join('review_status as rs', 'rs.id', 'e.review_status_id')).count('* as n').first();
+  return Number(row.n);
+}
+
+module.exports = { validateEntry, validatePeople, findProject, findPossibleDuplicate, isUuid, FIELDS_BY_TYPE, NUMBER_FIELDS, LABELS, whereWaitingForReview, countWaitingForReview, UNDECIDED_REQUEST_CODES };

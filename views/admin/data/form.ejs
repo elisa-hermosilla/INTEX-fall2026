@@ -2,6 +2,11 @@
   Generic add / edit form for one Manage data table, built from the table's
   config. Locals: cfg, row (null when adding), values, errors, options,
   labels, archived, home (where Back and Cancel lead).
+
+  The part inside data-modal-form is what the Add and Edit buttons show in a
+  pop-up (public/js/admin-modal.js); this page is the no-JavaScript fallback.
+  The Archive / Restore box is inside it too, so it is still reachable from
+  the pop-up.
 %>
 <%- include('../partials/top') %>
 <%
@@ -19,6 +24,7 @@
   <% if (archived) { %><span class="pill pill-closed"><%= cfg.archive === 'is_active' ? 'Deactivated' : 'Archived' %></span><% } %>
 </div>
 
+<div data-modal-form>
 <%- include('../site/_errors') %>
 
 <div class="cols cols-main-rail">
@@ -120,7 +126,7 @@
 
     <div class="button-row">
       <button class="button" type="submit"><%= row ? 'Save changes' : 'Add ' + cfg.singular %></button>
-      <a class="button button-outline" href="<%= home %>">Cancel</a>
+      <a class="button button-outline" href="<%= home %>" data-modal-cancel>Cancel</a>
     </div>
   </form>
 
@@ -144,6 +150,7 @@
       <% } %>
     </section>
   <% } %>
+</div>
 </div>
 <%- include('../partials/editor-assets') %>
 <%- include('../partials/bottom') %>

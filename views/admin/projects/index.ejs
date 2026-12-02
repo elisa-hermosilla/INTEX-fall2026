@@ -12,7 +12,8 @@
     <p>Where SR&amp;C works. Field staff record entries against these, and active ones appear on the public site.</p>
   </div>
   <% if (user.isAdmin) { %>
-    <a class="button" href="/admin/data/projects/new"><%- icon('plus') %> Add <%= noun %></a>
+    <%# Opens the form in a pop-up (data-modal); the link's own page is the fallback. %>
+    <a class="button" href="/admin/data/projects/new" data-modal data-modal-size="wide"><%- icon('plus') %> Add <%= noun %></a>
   <% } %>
 </div>
 
@@ -56,4 +57,6 @@
     <%- include('_detail', { project: p, inDialog: true }) %>
   </dialog>
 <% }) %>
+<%# The Add and Edit pop-ups hold the visual editor (description), so its files load here. %>
+<% if (user.isAdmin) { %><%- include('../partials/editor-assets') %><% } %>
 <%- include('../partials/bottom') %>

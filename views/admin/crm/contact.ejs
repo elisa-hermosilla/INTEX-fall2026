@@ -17,7 +17,9 @@
     <% if (erased) { %><span class="pill pill-closed">Erased</span><% } %>
     <% if (contact.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
     <span class="pill <%= pillClass(contact.status_code) %>"><%= contact.status_label %></span>
-    <% if (canEdit && !erased) { %><a class="button button-outline" href="<%= here %>/edit"><%- icon('pencil') %> Edit record</a><% } %>
+    <%# One button for every status change (v0.3). It opens a pop-up with the next status in the sequence already chosen. %>
+    <% if (canEdit) { %><a class="button" href="<%= here %>/status" data-modal>Change status</a><% } %>
+    <% if (canEdit && !erased) { %><a class="button button-outline" href="<%= here %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit record</a><% } %>
   </div>
 </div>
 
@@ -82,37 +84,16 @@
 
     <section class="card">
       <h2>Owner</h2>
+      <%# The card shows who owns the contact; changing it happens in a pop-up. %>
+      <p class="owner-now"><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'Unassigned' %></p>
       <% if (canEdit && !erased) { %>
-        <form method="post" action="<%= here %>/owner">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <div class="field">
-            <label for="owner">Assigned to</label>
-            <select id="owner" name="owner" aria-describedby="owner-hint">
-              <option value="">Unassigned</option>
-              <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= contact.owner_user_id === o.id ? 'selected' : '' %>><%= o.first_name %> <%= o.last_name %> (<%= o.open_inquiries %> open)</option><% }) %>
-            </select>
-            <span class="hint" id="owner-hint">The owner is emailed when assigned.</span>
-          </div>
-          <button class="button button-outline" type="submit">Save owner</button>
-        </form>
-      <% } else { %>
-        <p><%= contact.owner_first ? `${contact.owner_first} ${contact.owner_last}` : 'Unassigned' %></p>
+        <a class="button button-outline" href="<%= here %>/owner" data-modal>Change owner</a>
       <% } %>
     </section>
 
     <section class="card">
-      <h2>Status</h2>
-      <% if (canEdit) { %>
-        <form class="row" method="post" action="<%= here %>/status">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <label class="visually-hidden" for="set-status">Status</label>
-          <select class="inline-select" id="set-status" name="status">
-            <% statuses.forEach(function (s) { %><option value="<%= s.code %>" <%= s.code === contact.status_code ? 'selected' : '' %>><%= s.label %></option><% }) %>
-          </select>
-          <button class="button button-outline" type="submit">Set status</button>
-        </form>
-      <% } %>
-      <h3 class="sub-head">History</h3>
+      <h2>Status history</h2>
+      <%# Changing the status is the "Change status" button at the top of the page. %>
       <ol class="timeline">
         <% history.forEach(function (h) { %>
           <li>
@@ -136,7 +117,7 @@
         <% }) %>
       </ul>
       <% if (canEdit && contact.organization) { %>
-        <a class="button button-outline" href="/admin/contacts/new<%= qs({ organization: contact.organization }) %>"><%- icon('plus') %> Add contact</a>
+        <a class="button button-outline" href="/admin/contacts/new<%= qs({ organization: contact.organization }) %>" data-modal data-modal-size="wide"><%- icon('plus') %> Add contact</a>
       <% } %>
     </section>
 

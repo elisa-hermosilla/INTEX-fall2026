@@ -2,14 +2,17 @@
 //
 // v0.2: the Stories list has three tabs (Unapproved, Current, Archived) with
 // one-click Publish, Unpublish, Archive and Restore, and Photos & Consent is
-// its own page (/admin/stories/consent) nested under Stories in the sidebar.
+// its own page (/admin/stories/consent).
+//
+// v0.3: the story page only SHOWS consent (the story's photos and one
+// "Consent given" indicator). Consent is managed in one place, Photos &
+// Consent, where a photo opens a pop-up listing the people in it; that is
+// also the only screen where consent is withdrawn.
 //
 // A public story is built by an editor from an APPROVED field entry of type
 // Story (the raw story is the entry's note). Stories use the same
 // draft / publish / version history as other site content.
 //
-// This screen is also where staff see who gave consent for each story and
-// photo, why something is or is not public, and where they withdraw consent.
 // The public site re-checks consent on every request, so a withdrawal takes
 // effect immediately.
 
@@ -46,7 +49,7 @@ function sourceEntry(entryId) {
     .join('pillar as pl', 'pl.id', 'p.pillar_id')
     .join('staff_user as u', 'u.id', 'e.recorded_by')
     .where('e.id', entryId)
-    .first('e.id', 'e.note', 'e.entry_date', 'et.code as type', 'rs.code as status', 'rs.label as status_label', 'p.name as project_name', 'pl.name as pillar_name', knex.raw("u.first_name || ' ' || u.last_name as recorded_by_name"));
+    .first('e.id', 'e.project_id', 'e.note', 'e.entry_date', 'et.code as type', 'rs.code as status', 'rs.label as status_label', 'p.name as project_name', 'pl.name as pillar_name', knex.raw("u.first_name || ' ' || u.last_name as recorded_by_name"));
 }
 
 // Every photo on an entry, with whether it may be shown publicly and why not.
@@ -173,6 +176,25 @@ function consentQuery(ctx, tab = ctx.tab) {
   return query;
 }
 
+const PHOTO_COLUMNS = ['ph.id', 'ph.alt_text', 'ph.source', 'ph.is_hidden', 'ph.upload_status', 'ph.entry_id', 'e.entry_date', 'rs.code as entry_status', 'rs.label as entry_status_label', 'p.name as project_name'];
+
+// Adds to each photo the people in it (with their consent) and, in plain
+// language, every reason it is not public. Used by the list and by the
+// pop-up for one photo, so both always say the same thing.
+async function addPeopleAndReasons(photos) {
+  const links = await knex('photo_person as pp').join('entry_person as pe', 'pe.id', 'pp.person_id').whereIn('pp.photo_id', photos.map((p) => p.id)).orderBy('pe.full_name').select('pp.photo_id', 'pe.*');
+  for (const photo of photos) {
+    photo.people = links.filter((l) => l.photo_id === photo.id).map((p) => ({ ...p, consent: consent.status(p) }));
+    photo.withoutConsent = photo.people.filter((p) => !p.consent.ok).length;
+    photo.reasons = [];
+    if (photo.upload_status !== 'uploaded') photo.reasons.push('The upload has not finished.');
+    if (photo.is_hidden) photo.reasons.push('A reviewer hid this photo.');
+    if (photo.entry_id && photo.entry_status !== 'approved') photo.reasons.push(`Its field entry is ${String(photo.entry_status_label).toLowerCase()}, not approved.`);
+    photo.people.filter((p) => !p.consent.ok).forEach((p) => photo.reasons.push(`${p.full_name}: ${p.consent.label.toLowerCase()}.`));
+  }
+  return photos;
+}
+
 router.get('/stories/consent', async (req, res) => {
   const ctx = consentContext(req.query);
   const [photos, counts, projects] = await Promise.all([
@@ -180,20 +202,11 @@ router.get('/stories/consent', async (req, res) => {
       .orderBy([{ column: 'ph.created_at', order: 'desc' }, { column: 'ph.id', order: 'asc' }])
       .limit(CONSENT_PAGE)
       .offset((ctx.page - 1) * CONSENT_PAGE)
-      .select('ph.id', 'ph.alt_text', 'ph.source', 'ph.is_hidden', 'ph.upload_status', 'ph.entry_id', 'e.entry_date', 'rs.code as entry_status', 'rs.label as entry_status_label', 'p.name as project_name', knex.raw(`${IS_PUBLIC_SQL} as is_public`)),
+      .select(...PHOTO_COLUMNS, knex.raw(`${IS_PUBLIC_SQL} as is_public`)),
     Promise.all(CONSENT_TABS.map((tab) => consentQuery(ctx, tab).count('* as n').first())),
     knex('project').orderBy('name').select('id', 'name'),
   ]);
-  const links = await knex('photo_person as pp').join('entry_person as pe', 'pe.id', 'pp.person_id').whereIn('pp.photo_id', photos.map((p) => p.id)).orderBy('pe.full_name').select('pp.photo_id', 'pe.*');
-  for (const photo of photos) {
-    photo.people = links.filter((l) => l.photo_id === photo.id).map((p) => ({ ...p, consent: consent.status(p) }));
-    // Plain-language reasons a photo is not public.
-    photo.reasons = [];
-    if (photo.upload_status !== 'uploaded') photo.reasons.push('The upload has not finished.');
-    if (photo.is_hidden) photo.reasons.push('A reviewer hid this photo.');
-    if (photo.entry_id && photo.entry_status !== 'approved') photo.reasons.push(`Its field entry is ${String(photo.entry_status_label).toLowerCase()}, not approved.`);
-    photo.people.filter((p) => !p.consent.ok).forEach((p) => photo.reasons.push(`${p.full_name}: ${p.consent.label.toLowerCase()}.`));
-  }
+  await addPeopleAndReasons(photos);
   const tabCounts = Object.fromEntries(CONSENT_TABS.map((tab, i) => [tab, Number(counts[i].n)]));
   return res.render('admin/stories/consent', {
     title: 'Photos & Consent',
@@ -209,12 +222,35 @@ router.get('/stories/consent', async (req, res) => {
   });
 });
 
-// ---------------------------------------------------------------- consent withdrawal
-// A full page (not only a dialog) so it works without JavaScript and can
-// explain the consequence in plain language before anything happens.
+// ---------------------------------------------------------------- one photo
+// Who is in one photo and whether each of them gave consent. Photos & Consent
+// opens this in a pop-up when a photo card is pressed (the card is an
+// ordinary link here, so it also works as a page without JavaScript).
 function backTo(value) {
   return typeof value === 'string' && value.startsWith('/admin/') && !value.includes('//') && !value.includes('\\') ? value : '/admin/stories/consent';
 }
+
+router.get('/stories/consent/photos/:photoId', async (req, res, next) => {
+  if (!UUID.test(req.params.photoId)) return next();
+  const [photo] = await consentQuery({ q: '', project: '' }, 'all')
+    .where('ph.id', req.params.photoId)
+    .select(...PHOTO_COLUMNS, knex.raw(`${IS_PUBLIC_SQL} as is_public`));
+  if (!photo) return next();
+  await addPeopleAndReasons([photo]);
+  const back = backTo(req.query.back);
+  return res.render('admin/stories/consent-photo', {
+    title: 'People in this photo',
+    section: 'consent',
+    styles: ['/css/admin-entries.css'],
+    photo,
+    back,
+    canWithdraw: req.user.can.can_review_entries,
+  });
+});
+
+// ---------------------------------------------------------------- consent withdrawal
+// A full page (not only a dialog) so it works without JavaScript and can
+// explain the consequence in plain language before anything happens.
 
 router.get('/stories/people/:personId/withdraw', canReview, async (req, res, next) => {
   if (!UUID.test(req.params.personId)) return next();
@@ -224,7 +260,7 @@ router.get('/stories/people/:personId/withdraw', canReview, async (req, res, nex
     knex('photo_person').where({ person_id: person.id }).count('* as n').first(),
     knex('story').where({ source_entry_id: person.entry_id }).whereNull('archived_at').count('* as n').first(),
   ]);
-  return res.render('admin/stories/withdraw', { title: 'Withdraw consent', section: 'consent', styles: ['/css/admin-site.css'], person, status: consent.status(person), photoCount: Number(photoCount.n), storyCount: Number(storyCount.n), back: backTo(req.query.back) });
+  return res.render('admin/stories/withdraw', { title: 'Withdraw consent', section: 'consent', styles: ['/css/admin-site.css', '/css/admin-entries.css'], person, status: consent.status(person), photoCount: Number(photoCount.n), storyCount: Number(storyCount.n), back: backTo(req.query.back) });
 });
 
 router.post('/stories/people/:personId/withdraw', canReview, async (req, res, next) => {
@@ -251,9 +287,10 @@ router.get('/stories/new', canPublish, async (req, res, next) => {
   return res.render('admin/stories/new', {
     title: 'New story',
     section: 'stories',
-    styles: ['/css/admin-site.css'],
+    styles: ['/css/admin-site.css', '/css/admin-entries.css'],
     entry,
     people: await consent.peopleForEntry(entryId),
+    photosOfEntry: await entryPhotos(entryId),
     defs: storyDefs(photos).filter((d) => d.name !== 'is_featured'),
     // Start from the raw story so the editor rewrites rather than retypes.
     data: { title: '', slug: '', body: entry.note || '', photo: content.photoValue(first ? first.id : null, first ? first.alt_text || '' : '') },
@@ -275,7 +312,7 @@ router.post('/stories', canPublish, form.uploads, async (req, res, next) => {
   const defs = storyDefs(photos).filter((d) => d.name !== 'is_featured');
   const { data, errors } = await form.readFields(defs, req, {}, { allowedPhotos: photos.map((p) => p.id) });
   if (Object.keys(errors).length) {
-    return res.status(400).render('admin/stories/new', { title: 'New story', section: 'stories', styles: ['/css/admin-site.css'], entry, people: await consent.peopleForEntry(entryId), defs, data, errors, photos, canEdit: true });
+    return res.status(400).render('admin/stories/new', { title: 'New story', section: 'stories', styles: ['/css/admin-site.css', '/css/admin-entries.css'], entry, people: await consent.peopleForEntry(entryId), photosOfEntry: await entryPhotos(entryId), defs, data, errors, photos, canEdit: true });
   }
   data.slug = await uniqueSlug(data.slug || data.title, null);
   data.is_featured = false;
@@ -308,7 +345,7 @@ async function renderStory(req, res, story, { values = null, errors = {}, status
   res.status(status).render('admin/stories/edit', {
     title: story.title,
     section: 'stories',
-    styles: ['/css/admin-site.css'],
+    styles: ['/css/admin-site.css', '/css/admin-entries.css'],
     story,
     record: { name: story.title },
     base: `/admin/stories/${story.id}`,
@@ -324,7 +361,6 @@ async function renderStory(req, res, story, { values = null, errors = {}, status
     photos: choosable,
     md: markdown.render,
     canEdit: req.user.can.can_publish && !story.archived_at,
-    canWithdraw: req.user.can.can_review_entries,
   });
 }
 

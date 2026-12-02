@@ -1,8 +1,9 @@
 <%#
-  Photos & Consent (its own page under Stories since v0.2). Every photo with
-  the people in it, each person's consent, and whether the photo can appear
-  on the public site, with the reason when it cannot. Consent is withdrawn
-  from here through the same confirmation page as before.
+  Photos & Consent (its own page since v0.2). Every photo, a one-line
+  summary of consent, and whether the photo can appear
+  on the public site. Pressing a photo opens a pop-up listing the people in it,
+  each with a check or an X for consent, and the reason when the photo cannot
+  be shown. Consent is withdrawn from that pop-up (v0.3).
   Locals: ctx (tab, search, project, page), photos, counts, projects, hasMore, canWithdraw, filtersOpen.
 %>
 <%- include('../partials/top') %>
@@ -40,37 +41,35 @@
 <ul class="consent-grid" id="consent-list">
   <% photos.forEach(function (p) { %>
     <li class="card consent-card <%= p.is_public ? '' : 'is-blocked' %>">
-      <img src="/media/<%= p.id %>/400" alt="<%= p.alt_text || 'Photo without a description' %>" width="400" height="300" loading="lazy">
-      <div class="consent-body">
-        <div>
-          <% if (p.is_public) { %><span class="pill pill-success">Can be shown</span>
-          <% } else { %><span class="pill pill-danger">Not public</span><% } %>
-        </div>
-        <% if (p.reasons.length) { %>
-          <ul class="small bad"><% p.reasons.forEach(function (r) { %><li><%= r %></li><% }) %></ul>
-        <% } %>
-        <% if (p.people.length === 0) { %>
-          <p class="small muted">No identifiable people.</p>
-        <% } else { %>
-          <ul>
-            <% p.people.forEach(function (person) { %>
-              <li>
-                <span class="<%= person.consent.ok ? 'ok' : 'bad' %>"><%- icon(person.consent.ok ? 'check' : 'x', { size: 16 }) %></span>
-                <%= person.full_name %><br>
-                <span class="small muted"><%= person.consent.label %></span>
-                <% if (canWithdraw && !person.withdrawn_at && person.consent_given_at) { %>
-                  <span class="small">&middot; <a href="/admin/stories/people/<%= person.id %>/withdraw?back=<%= encodeURIComponent(here) %>">Withdraw consent<span class="visually-hidden"> for <%= person.full_name %></span></a></span>
-                <% } %>
-              </li>
-            <% }) %>
-          </ul>
-        <% } %>
-        <p class="consent-foot muted">
-          <% if (p.entry_id) { %>
-            <a href="/admin/entries/<%= p.entry_id %>"><%= p.project_name %></a>, <%= fmtDate(p.entry_date) %>
-          <% } else { %>Staff upload<% } %>
-        </p>
-      </div>
+      <%#
+        The photo and its summary are one link (v0.3). With JavaScript it opens
+        the list of people in a pop-up (data-modal); without, the same list
+        opens as a page. Each person's consent, and Withdraw consent, are there.
+      %>
+      <a class="consent-open" href="/admin/stories/consent/photos/<%= p.id %>?back=<%= encodeURIComponent(here) %>" data-modal>
+        <img src="/media/<%= p.id %>/400" alt="<%= p.alt_text || 'Photo without a description' %>" width="400" height="300" loading="lazy">
+        <span class="consent-body">
+          <span>
+            <% if (p.is_public) { %><span class="pill pill-success">Can be shown</span>
+            <% } else { %><span class="pill pill-danger">Not public</span><% } %>
+          </span>
+          <span class="consent-summary">
+            <% if (p.people.length === 0) { %>
+              <span class="muted">No identifiable people</span>
+            <% } else if (p.withoutConsent === 0) { %>
+              <span class="ok"><%- icon('check', { size: 16 }) %></span> <%= p.people.length %> <%= p.people.length === 1 ? 'person' : 'people' %>, consent given
+            <% } else { %>
+              <span class="bad"><%- icon('x', { size: 16 }) %></span> <%= p.withoutConsent %> of <%= p.people.length %> without consent
+            <% } %>
+          </span>
+          <span class="consent-see">See who is in this photo</span>
+        </span>
+      </a>
+      <p class="consent-foot muted">
+        <% if (p.entry_id) { %>
+          <a href="/admin/entries/<%= p.entry_id %>"><%= p.project_name %></a>, <%= fmtDate(p.entry_date) %>
+        <% } else { %>Staff upload<% } %>
+      </p>
     </li>
   <% }) %>
 </ul>

@@ -1,0 +1,36 @@
+<%#
+  Change a contact's status. Opened in a pop-up from the contact page and the
+  inquiry page ("Change status", data-modal); this page is also what a
+  browser without JavaScript gets.
+  Locals: contact, statuses, selected (status code to preselect), back, error.
+%>
+<%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
+<% const name = `${contact.first_name} ${contact.last_name}`.replace(/ -$/, ''); %>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
+<div class="page-head">
+  <div>
+    <h1>Change status</h1>
+    <p><%= name %> is <strong><%= contact.status_label %></strong> now.</p>
+  </div>
+</div>
+<div data-modal-form>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <form class="card narrow-form" method="post" action="/admin/contacts/<%= contact.id %>/status" novalidate data-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="back" value="<%= back %>">
+    <div class="field <%= error ? 'has-error' : '' %>">
+      <label for="status">New status for <%= name %></label>
+      <select id="status" name="status" aria-describedby="status-hint" <% if (error) { %>aria-invalid="true"<% } %>>
+        <% statuses.forEach(function (s) { %>
+          <option value="<%= s.code %>" <%= s.code === selected ? 'selected' : '' %>><%= s.label %><%= s.code === contact.status_code ? ' (current)' : '' %></option>
+        <% }) %>
+      </select>
+      <span class="hint" id="status-hint">The next step is already chosen. Closing a contact is not final: a new inquiry from them reopens it. Every change is kept in the history.</span>
+    </div>
+    <div class="button-row">
+      <button class="button" type="submit">Save</button>
+      <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
+    </div>
+  </form>
+</div>
+<%- include('../partials/bottom') %>
