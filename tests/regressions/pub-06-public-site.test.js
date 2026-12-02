@@ -55,7 +55,7 @@ t.run(async ({ client, sql, knex, base }) => {
   // --- wording
   const privacy = await web.get('/privacy');
   t.check('the privacy policy has no [TBD] and no legal-review note', privacy.status === 200 && !/TBD|legal review|team to review/i.test(privacy.text));
-  for (const [what, text] of [['effective date', 'December 4, 2026'], ['privacy contact', 'solomonriseandcare@gmail.com'], ['address', 'PO Box 739, Honiara, Solomon Islands'], ['inquiry retention', '3 years after the last contact'], ['field entries retention', 'while the project is reported on'], ['field entries retention (7 years)', '7 years'], ['log retention', 'audit logs are kept for 2 years'], ['newsletter data', 'until you unsubscribe']]) {
+  for (const [what, text] of [['effective date', 'December 4, 2026'], ['privacy contact', 'solomonriseandcare@gmail.com'], ['address', 'PO Box 739, Honiara, Solomon Islands'], ['inquiry retention', '3 years after the last contact'], ['field entries retention', 'while the project is reported on'], ['field entries retention (7 years)', '7 years'], ['log retention', 'audit log, a record of changes made in the system, is kept permanently'], ['newsletter data', 'until you unsubscribe']]) {
     t.check(`the privacy policy gives the ${what}`, privacy.text.includes(text), text);
   }
   t.check('the footer says "Staff sign in"', home.text.includes('>Staff sign in<') && !home.text.includes('Staff login'));
@@ -103,7 +103,7 @@ t.run(async ({ client, sql, knex, base }) => {
   const impact = await web.get('/impact?pillar=education');
   t.check('the Impact page has no "needs JavaScript" line', !/needs JavaScript/i.test(impact.text));
   t.check('...lists the places for a visitor without JavaScript', /<noscript>[\s\S]*class="map-list"[\s\S]*<\/noscript>/.test(impact.text));
-  t.check('...and its list link keeps the pillar filter', impact.text.includes('href="/projects?pillar=education">View as a list instead'));
+  t.check('...and its list link keeps the pillar filter', impact.text.includes('href="/projects?pillar=education">View Project List'));
   const filtered = await web.get('/projects?pillar=education');
   const allProjects = await web.get('/projects');
   const cards = (h) => (h.match(/class="card project-card/g) || []).length;
@@ -111,13 +111,13 @@ t.run(async ({ client, sql, knex, base }) => {
 
   // --- markup for the accessibility items
   const uni = await web.get('/university-projects');
-  t.check('the rubric table is a named, keyboard-focusable scrolling region', /class="table-wrap" role="region" aria-label="What reviewers score" tabindex="0"/.test(uni.text));
+  t.check('the rubric table is a named, keyboard-focusable scrolling region', /class="table-wrap" role="region" aria-label="SR&amp;C Scoring Rubric" tabindex="0"/.test(uni.text));
   t.check('the logo link has no label that differs from its visible text', !/class="brand"[^>]*aria-label/.test(home.text));
   t.check('the partners strip has a pause button', /data-partner-pause/.test(home.text));
   const fs = require('node:fs');
   const publicCss = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'public', 'css', 'public.css'), 'utf8');
   const baseCss = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'public', 'css', 'base.css'), 'utf8');
-  t.check('the hero Donate animation runs three times, not for ever', /\.breathe\s*\{\s*animation:\s*breathe 3\.6s ease-in-out 3;/.test(publicCss));
+  t.check('the hero Donate animation runs three times (v0.5: 1.6 s each), not for ever', /\.breathe\s*\{\s*animation:\s*donate-breathe 1\.6s ease-in-out 3;/.test(publicCss));
   const skipZ = Number((baseCss.match(/\.skip-link\s*\{[^}]*z-index:\s*(\d+)/) || [])[1]);
   const headerZ = Number((publicCss.match(/\.site-header\s*\{[^}]*z-index:\s*(\d+)/) || [])[1]);
   t.check('the skip link sits above the sticky header', skipZ > headerZ, `${skipZ} vs ${headerZ}`);

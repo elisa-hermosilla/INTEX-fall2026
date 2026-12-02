@@ -16,7 +16,7 @@
 <div class="card form-narrow">
   <% if (recipientCount === 0) { %>
     <div class="alert alert-warning" role="status">Nobody is opted in to updates right now, so there is no one to send this to.</div>
-    <a class="button button-outline" href="/admin/updates/<%= update.id %>">Back to the update</a>
+    <a class="button button-outline" href="/admin/updates/<%= update.id %>">Back to the Update</a>
   <% } else { %>
     <p><strong>This will email <%= fmtNumber(recipientCount) %> <%= recipientCount === 1 ? 'person' : 'people' %>.</strong> It cannot be undone. Each email has that person's own unsubscribe link.</p>
     <p class="small muted">Emails go out one after another. Anyone who unsubscribes while they are going out is left out. If sending is interrupted, this newsletter's page offers Continue sending, and nobody is emailed twice.</p>

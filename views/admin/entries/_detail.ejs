@@ -66,7 +66,7 @@
     <p class="alert alert-warning"><%- icon('flag') %> <span>This entry was rejected, and the worker has asked to correct it. Accepting the change request puts the entry back in Pending for a new decision.</span></p>
   <% } %>
   <% entry.openRequests.forEach(function (r) { %>
-    <p class="alert alert-<%= r.status === 'conflict' ? 'error' : 'warning' %>"><%- icon('flag') %> <span>The worker asked to change this entry<%= r.status === 'conflict' ? ', and it conflicts with a later edit' : '' %>.</span> <a class="button button-outline button-small" href="/admin/edit-requests/<%= r.id %>">Review the change request</a></p>
+    <p class="alert alert-<%= r.status === 'conflict' ? 'error' : 'warning' %>"><%- icon('flag') %> <span>The worker asked to change this entry<%= r.status === 'conflict' ? ', and it conflicts with a later edit' : '' %>.</span> <a class="button button-outline button-small" href="/admin/edit-requests/<%= r.id %>">Review the Change Request</a></p>
   <% }) %>
 </section>
 

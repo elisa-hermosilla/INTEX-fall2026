@@ -22,6 +22,8 @@ const email = require('../email');
 const { render: renderEmail } = require('../email/render');
 const audit = require('./audit');
 const navCounts = require('./nav-counts');
+const submitOnce = require('./submit-once');
+const { fmtDate } = require('../view-helpers');
 
 const v = require('../validation');
 
@@ -487,9 +489,10 @@ async function changeTriage(inquiryId, values, req) {
  * owner, or marking spam / not spam) as an override of the AI's suggestion.
  * Does nothing when the inquiry was never triaged.
  * override: { owner_user_id } or { is_spam }
+ * db: pass a transaction to make the record part of it (Assign All, v0.5).
  */
-async function recordTriageOverride(inquiryId, override, userId) {
-  const triage = await knex('ai_triage').where({ inquiry_id: inquiryId }).first();
+async function recordTriageOverride(inquiryId, override, userId, db = knex) {
+  const triage = await db('ai_triage').where({ inquiry_id: inquiryId }).first();
   if (!triage) return;
   const row = { ...triage };
   // Fields staff have not looked at yet keep the AI's value.
@@ -497,7 +500,130 @@ async function recordTriageOverride(inquiryId, override, userId) {
   for (const [field, value] of Object.entries(override)) row[`final_${field}`] = value;
   const update = { decision: decisionFor(row), decided_by: userId, decided_at: knex.fn.now() };
   for (const f of TRIAGE_FIELDS) update[`final_${f}`] = row[`final_${f}`];
-  await knex('ai_triage').where({ id: triage.id }).update(update);
+  await db('ai_triage').where({ id: triage.id }).update(update);
+}
+
+// ---- Assign All (v0.5) ----
+//
+// Many contacts get an owner in one request. The owner lives on the CONTACT, so
+// one contact with two unassigned inquiries is ONE assignment that covers both
+// inquiries: the caller names one inquiry per contact (the row the person saw),
+// and everything below counts, records and emails per contact, while the
+// message and the email speak in inquiries (all of the contact's open ones).
+//
+// One transaction does every database write, so the whole save is all or
+// nothing and a double submit is claimed in the same transaction (the
+// one-time token). Each contact is locked with FOR UPDATE and checked again
+// as still unassigned and still open, because somebody may have assigned it
+// since the page was drawn: such a row is skipped (its name is returned), not
+// an error. The emails go out AFTER the commit, one per new owner, so a failed
+// save never emails anyone and a mail outage never undoes a save.
+
+/** Open means the contact is in New, Contacted or In conversation and the inquiry is not spam (src/db/queries/crm.js). */
+const openStatusCodes = () => require('../db/queries/crm').OPEN_STATUSES;
+
+/**
+ * assignments  [{ inquiryId, ownerId }]; ownerId null means "leave unassigned".
+ *              Ids are already validated and every ownerId is one of ownerCandidates().
+ * Returns { repeat: true, result } for a repeated submit, or
+ * { assigned: [{ contactId, name, ownerId, inquiries: [{ id, submitted_at, type_label }] }],
+ *   skipped: [names], left: number of inquiries still unassigned from the rows left blank,
+ *   emailed: number of emails sent }.
+ */
+async function assignMany(assignments, req, { token = null, back = null } = {}) {
+  const owners = new Map((await ownerCandidates()).map((o) => [o.id, o]));
+  const wantsOwner = assignments.filter((a) => a.ownerId);
+  const blank = assignments.filter((a) => !a.ownerId);
+  const open = openStatusCodes();
+
+  const outcome = await knex.transaction(async (trx) => {
+    const once = await submitOnce.claim(token, trx);
+    if (once.repeat) return { repeat: true, result: once.result };
+
+    // Which contact each named inquiry belongs to; locking in contact order
+    // means two overlapping Assign All requests cannot deadlock.
+    const found = await trx('inquiry').whereIn('id', wantsOwner.map((a) => a.inquiryId)).select('id', 'contact_id');
+    const contactOf = new Map(found.map((r) => [r.id, r.contact_id]));
+    const ordered = wantsOwner.filter((a) => contactOf.has(a.inquiryId)).sort((x, y) => contactOf.get(x.inquiryId) - contactOf.get(y.inquiryId));
+
+    const assigned = [];
+    const skipped = [];
+    const seen = new Set();
+    for (const a of ordered) {
+      const contactId = contactOf.get(a.inquiryId);
+      if (seen.has(contactId)) continue; // two rows of one contact: the first one counts
+      seen.add(contactId);
+      const contact = await trx('contact').where({ id: contactId }).forUpdate().first();
+      const status = await trx('contact_status').where({ id: contact.contact_status_id }).first('code');
+      const name = [contact.first_name, contact.last_name].filter((p) => p && p !== '-').join(' ');
+      // Archived and erased contacts are never assignable; an owner who appeared meanwhile, or a contact
+      // that is no longer open, means somebody else handled it: skip and say so.
+      if (contact.erased_at || contact.archived_at || contact.owner_user_id || !open.includes(status.code)) {
+        skipped.push(name);
+        continue;
+      }
+      const inquiries = await trx('inquiry as i')
+        .join('inquiry_type as t', 't.id', 'i.inquiry_type_id')
+        .where('i.contact_id', contactId)
+        .andWhere('i.is_spam', false)
+        .orderBy([{ column: 'i.submitted_at' }, { column: 'i.id' }])
+        .select('i.id', 'i.submitted_at', 't.label as type_label');
+      if (inquiries.length === 0) {
+        skipped.push(name);
+        continue;
+      }
+      const owner = owners.get(a.ownerId);
+      await trx('contact').where({ id: contactId }).update({ owner_user_id: owner.id });
+      await audit.log(req, {
+        action: 'update',
+        table: 'crm.contact',
+        recordId: contactId,
+        summary: `Assigned ${name} to ${owner.first_name} ${owner.last_name} (Assign All)`,
+        changes: { owner_user_id: [null, owner.id] },
+        trx,
+      });
+      // The final owner for the AI accuracy tracking, the same as a single assignment.
+      for (const inquiry of inquiries) await recordTriageOverride(inquiry.id, { owner_user_id: owner.id }, req.user.id, trx);
+      assigned.push({ contactId, name, ownerId: owner.id, inquiries });
+    }
+
+    // How many inquiries the blank rows leave waiting (counted per contact, like the rest).
+    const blankContacts = [...new Set((await trx('inquiry').whereIn('id', blank.map((b) => b.inquiryId)).pluck('contact_id')).filter((c) => !seen.has(c)))];
+    const left = blankContacts.length
+      ? Number((await trx('inquiry as i').join('contact as c', 'c.id', 'i.contact_id').join('contact_status as cs', 'cs.id', 'c.contact_status_id').whereIn('c.id', blankContacts).whereNull('c.owner_user_id').whereNull('c.archived_at').whereNull('c.erased_at').whereIn('cs.code', open).andWhere('i.is_spam', false).count('* as n').first()).n)
+      : 0;
+
+    await submitOnce.finish(token, back, trx);
+    return { assigned, skipped, left };
+  });
+  if (outcome.repeat) return outcome;
+
+  // The sidebar badges changed for every new owner.
+  navCounts.clear();
+
+  // One email per new owner, listing everything they received.
+  const byOwner = new Map();
+  for (const item of outcome.assigned) {
+    if (!byOwner.has(item.ownerId)) byOwner.set(item.ownerId, []);
+    byOwner.get(item.ownerId).push(item);
+  }
+  let emailed = 0;
+  for (const [ownerId, items] of byOwner) {
+    const owner = owners.get(ownerId);
+    const lines = items.flatMap((item) => item.inquiries.map((inq) => ({ name: item.name, type: inq.type_label, received: fmtDate(inq.submitted_at, { year: false }), link: `${config.appBaseUrl}/admin/inquiries/${inq.id}`, contactId: item.contactId, inquiryId: inq.id })));
+    if (lines.length === 1) {
+      // One inquiry: the usual single notice, worded as before.
+      const contact = await knex('contact').where({ id: items[0].contactId }).first();
+      await notifyOwner(owner, contact, lines[0].inquiryId, 'An inquiry was assigned to you');
+    } else {
+      const message = await renderEmail('owner_notification_many', { ownerFirstName: owner.first_name, items: lines, listLink: `${config.appBaseUrl}/admin/inquiries` });
+      await email.send({ to: owner.email, ...message, contactId: lines[0].contactId, inquiryId: lines[0].inquiryId });
+      // The same "was notified" note a single notice leaves, on each contact.
+      for (const item of items) await knex('contact_note').insert({ contact_id: item.contactId, author_user_id: null, body: `${owner.first_name} ${owner.last_name} was notified by email.` });
+    }
+    emailed += 1;
+  }
+  return { ...outcome, emailed };
 }
 
 // ---- Follow-ups that survive a restart (v0.4, LOAD-13) ----
@@ -587,6 +713,7 @@ module.exports = {
   create,
   runTriage,
   assignOwner,
+  assignMany,
   ownerCandidates,
   afterCreate,
   loadInquiry,

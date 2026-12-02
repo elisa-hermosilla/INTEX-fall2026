@@ -93,8 +93,12 @@ We may also share information if the law requires it.
 
 - Inquiries and contact records are kept for 3 years after the last contact with you.
 - Field entries (with their photos and stories) and consent records are kept while the project is reported on, and for 7 years after that.
-- Sign-in and audit logs are kept for 2 years.
+- Sign-in records are kept for 2 years. A failed sign-in attempt records the email address that was typed (never the password), to protect accounts from misuse.
+- Emails sent by the system are kept for 2 years.
+- The audit log, a record of changes made in the system, is kept permanently for security and accountability. When a contact is erased, their name, email address and phone number are removed from it.
 - Newsletter data (your email address and your choice to receive updates) is kept until you unsubscribe.
+
+**Long Pijin:** Mifala kipim rekod blong saen-in fo 2 yia, an olketa imel wea sistem sendem fo 2 yia tu. Rekod blong olketa senis insaed long sistem (audit log) hem stap olowe, fo sekiuriti an fo soem hu nao duim wanem. Taem mifala rabemaot wanfala kontak, nem, imel an fon namba blong hem i kamaot from rekod ia. Taem samwan trae fo saen-in bat hem no go tru, mifala raetem daon imel adres wea hem taepem (nating paswod), fo protektim olketa akaon.
 
 ## Your choices
 

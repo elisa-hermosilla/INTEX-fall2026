@@ -90,6 +90,32 @@ main [tabindex] {
   flex: none;
 }
 
+/* The horizontal logo picture (v0.5). Its file is 176 x 40; it may shrink on
+   a narrow phone but never stretches, and keeps its shape. */
+.logo-full {
+  display: block;
+  width: 176px;
+  max-width: 100%;
+  height: auto;
+  flex: none;
+}
+
+/* On the teal bands the color logo sits on a small white chip (v0.5 review):
+   its dark lettering cannot be read on teal, and the team wanted the colored
+   logo there, not the black-and-white one. */
+.logo-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  line-height: 0;
+}
+
+.logo-chip .logo-full {
+  width: 150px;
+}
+
 .main-nav {
   margin-left: auto; /* pushes the items fully to the right */
 }
@@ -399,7 +425,7 @@ main [tabindex] {
 
 /* ---------------------------------------------------------------- hero */
 .hero {
-  padding: var(--space-7) 0;
+  padding: 0; /* v0.5: the text cell and the photo cell have their own spacing */
 }
 
 .hero p {
@@ -1095,10 +1121,27 @@ ul.grid {
   box-shadow: 0 4px 12px rgba(14, 48, 56, 0.25);
 }
 
-/* The hero Donate button "breathes" three times, then stops (WCAG 2.2.2: motion
-   that never ends needs a pause control; this one simply ends). */
+/* The hero Donate button "breathes" three times when the page loads (CSS only,
+   so it works without JavaScript) and three more times each time site.js sees
+   it scroll back into view or the pointer rest on it. Each breath is 1.6 s, so
+   a run is under 5 seconds (WCAG 2.2.2: motion that ends within 5 seconds needs
+   no pause control). The change is small and soft: 3% larger and a faint shadow.
+   Reduced motion: no breathing (see the reduced-motion block below). */
 .breathe {
-  animation: breathe 3.6s ease-in-out 3;
+  animation: donate-breathe 1.6s ease-in-out 3;
+}
+
+@keyframes donate-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 rgba(14, 48, 56, 0);
+  }
+
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 4px 14px rgba(14, 48, 56, 0.22);
+  }
 }
 
 /* ---------------------------------------------------------------- cards */
@@ -1156,29 +1199,7 @@ ul.grid {
   line-height: 1.1;
 }
 
-.hero-grid > * + * {
-  margin-top: var(--space-5);
-}
-
-@media (min-width: 860px) {
-  .hero-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr; /* the photo gets half the hero */
-    gap: var(--space-6);
-    align-items: center;
-  }
-
-  .hero-grid > * + * {
-    margin-top: 0;
-  }
-}
-
-/* The whole photo is shown at its own shape instead of a tight 4:3 crop. */
-.hero-photo {
-  aspect-ratio: auto;
-  height: auto;
-  max-height: 32rem;
-}
+/* The header layout (grid, photo, diagonal, fade-in) is in the v0.5 block at the end of this file. */
 
 .band-teal h2 {
   margin-bottom: var(--space-2);
@@ -1296,19 +1317,32 @@ ul.grid {
   width: min(46rem, calc(100vw - 2 * var(--space-3)));
   max-height: calc(100vh - 2 * var(--space-4));
   max-height: calc(100dvh - 2 * var(--space-4));
-  padding: var(--space-5);
+  /* v0.5: the box itself never scrolls and has no padding. The scrolling is on
+     the inner .dialog-scroll area, so in Chrome on Windows the scrollbar is
+     clipped by the rounded corners instead of sticking out over them. */
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-dialog);
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-overlay);
-  overflow-y: auto;
+  overflow: hidden;
   /* Fades out as well as in, in browsers that can animate a closing dialog. */
   transition: opacity 180ms var(--ease), transform 180ms var(--ease), overlay 180ms allow-discrete, display 180ms allow-discrete;
 }
 
 .inquiry-dialog[open] {
+  display: flex;
+  flex-direction: column;
   animation: dialog-in 220ms var(--ease);
+}
+
+/* The part that scrolls, inside the rounded box. */
+.dialog-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-5);
 }
 
 .inquiry-dialog:not([open]) {
@@ -1413,6 +1447,8 @@ ul.grid {
   }
 
   .breathe,
+  .hero-text,
+  .hero-media,
   .main-nav > ul > li > a:hover,
   .main-nav > ul > li > a:focus-visible,
   .inquiry-dialog,
@@ -1632,4 +1668,352 @@ main .prose a:focus-visible {
   margin: 0;
   padding: var(--space-5);
   color: var(--ink-muted);
+}
+
+/* ================================================================ v0.5 public site */
+
+/* ---------------------------------------------------------------- home header
+   One laptop screen on its own: the window height minus the top bar, never
+   shorter than 30rem and never taller than 62rem, so very short and very tall
+   windows still look right. The photo's box is sized by the header (not by the
+   image), so nothing moves when the image arrives. */
+.hero-text {
+  padding: var(--space-6) var(--space-4) var(--space-7);
+  /* The text arrives first, then the photo (.hero-media). CSS only: with
+     JavaScript off the same fade runs and always ends visible. */
+  animation: hero-in 600ms var(--ease) both;
+}
+
+.hero-text > :last-child {
+  margin-bottom: 0;
+}
+
+/* Clear space between the description and the three buttons. */
+.hero-buttons {
+  margin-top: var(--space-7);
+}
+
+.hero-media {
+  position: relative;
+  aspect-ratio: 3 / 2; /* the space is reserved before the photo loads */
+  margin: 0 var(--space-4) var(--space-6);
+  border-radius: var(--radius-card);
+  overflow: hidden; /* the rounded corners clip the photo */
+  background: var(--placeholder);
+  animation: hero-fade 600ms var(--ease) 250ms both;
+}
+
+/* The photo fills its rounded box. */
+.hero-media > img,
+.hero-media > .photo-placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  object-fit: cover;
+  border: 0;
+  border-radius: 0;
+}
+
+/* A picture marked data-fade-on-load fades in when its file has arrived
+   (reveal.js adds is-loaded). Only while reveal-on is set: with JavaScript
+   off, or reduced motion, the picture is simply shown. */
+.reveal-on img[data-fade-on-load] {
+  opacity: 0;
+  transition: opacity 600ms var(--ease);
+}
+
+.reveal-on img[data-fade-on-load].is-loaded {
+  opacity: 1;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 860px) {
+  .hero {
+    display: flex;
+    min-height: clamp(30rem, calc(100vh - var(--header-h)), 62rem);
+    min-height: clamp(30rem, calc(100svh - var(--header-h)), 62rem);
+  }
+
+  /* The text lines up with the page's usual left edge (the 72rem container,
+     so it sits under the logo). The photo side is the larger one and may
+     reach a little further right than the container, which is what makes the
+     photo big; it always keeps a margin from the window edge. */
+  .hero-grid {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+    gap: var(--space-7);
+    width: 100%;
+    padding: var(--space-6) max(var(--space-6), calc((100vw - 84rem) / 2)) var(--space-6) max(var(--space-4), calc((100vw - 72rem) / 2 + var(--space-4)));
+  }
+
+  .hero-text {
+    padding: 0;
+  }
+
+  /* A large rounded rectangle, never taller than most of the window. */
+  .hero-media {
+    aspect-ratio: 4 / 3;
+    max-height: 72vh;
+    max-height: 72svh;
+    margin: 0;
+  }
+}
+
+@media (max-width: 470px) {
+  .hero-text {
+    padding-top: var(--space-5);
+  }
+}
+
+/* ---------------------------------------------------------------- home: what guides us
+   Two blocks: Mission, and Vision and Values together. */
+.guide-vision {
+  margin-bottom: var(--space-4);
+}
+
+/* Home success story: Continue Reading is a real button, with More stories beside it. */
+.story-actions {
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Home closing call to action: larger text and buttons. */
+.band-cta-large .cta h2 {
+  font-size: clamp(1.9rem, 3.4vw, 2.6rem);
+  line-height: 1.15;
+}
+
+.band-cta-large .cta p {
+  max-width: 40rem;
+  font-size: 1.3rem;
+}
+
+.button-large {
+  min-height: 56px;
+  padding: var(--space-3) var(--space-6);
+  font-size: 1.2rem;
+}
+
+/* ---------------------------------------------------------------- icon button
+   Used for the partners strip's pause button: a small round button with an
+   icon, named by aria-label and a tooltip (title). */
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent-dark);
+  cursor: pointer;
+}
+
+.icon-button[hidden] {
+  display: none;
+}
+
+.icon-button:hover {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+}
+
+/* Shows the icon for what pressing it will do: pause while moving, play while paused. */
+.icon-button[aria-pressed='false'] .icon-play,
+.icon-button[aria-pressed='true'] .icon-pause {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- pillar cards: the whole card is the link
+   One real link per card, the title, stretched over the card. The pill at the
+   bottom is only a visual cue (a span). */
+.card-linked {
+  position: relative;
+}
+
+.card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.card-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Keyboard focus outlines the whole card, not just the title. */
+.card-link:focus-visible {
+  outline: none;
+}
+
+.card-link:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The pill lights up with the card, as it does when it is hovered itself. */
+.card-linked:hover .pill-link {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* ---------------------------------------------------------------- board cards
+   Photo, name and role are centered. "Read Bio" is a small chip that sits at
+   the bottom of every card. */
+.person-card {
+  align-items: center;
+  text-align: center;
+}
+
+.person-card .avatar {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.person-card .prose {
+  text-align: left;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-top: auto;
+  padding: 2px var(--space-3);
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.3;
+  list-style: none;
+  cursor: pointer;
+}
+
+.chip::-webkit-details-marker {
+  display: none;
+}
+
+.chip:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.person-card .bio-details {
+  margin-top: auto;
+}
+
+.person-card .bio-details[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- pop-ups for bios and map pins
+   Same <dialog> shell as the inquiry form (.inquiry-dialog). */
+.bio-dialog {
+  width: min(36rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.pin-dialog {
+  width: min(42rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.pin-photos {
+  margin: 0 0 var(--space-4);
+}
+
+/* The first photo is large; its space is reserved so the pop-up does not grow when it loads. */
+.pin-photo-main {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background: var(--placeholder);
+}
+
+.pin-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.pin-thumbs img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background: var(--placeholder);
+}
+
+.pin-title {
+  margin: 0 0 var(--space-1);
+}
+
+.pin-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.pin-numbers div {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+}
+
+.pin-numbers dt {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.pin-numbers dd {
+  margin: 0;
+  font-weight: 750;
+}
+
+.pin-story {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.pin-story h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.1rem;
+}
+
+.pin-profile {
+  margin: var(--space-4) 0 0;
 }

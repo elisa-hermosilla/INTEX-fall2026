@@ -1,0 +1,10 @@
+Hello <%= ownerFirstName %>,
+
+You are now the owner of these inquiries:
+
+<% items.forEach(function (item) { %>- <%= item.name %> (<%= item.type %>, received <%= item.received %>)
+  <%= item.link %>
+<% }) %>
+Your list: <%= listLink %>
+
+Please reply within 5 business days.

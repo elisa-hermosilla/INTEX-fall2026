@@ -84,12 +84,12 @@
   <template id="tpl-unsupported">
     <section class="screen">
       <%# Shown in both languages because we cannot know which one this person reads. %>
-      <h1 tabindex="-1">Open this link in Chrome</h1>
-      <p>This browser cannot save your work without signal. Copy the link and open it in Chrome.</p>
-      <h2>Openem link ia long Chrome</h2>
-      <p>Braosa ia no save kipim waka blong iu taem no eni netwok. Kopi link ia and openem long Chrome.</p>
+      <h1 tabindex="-1">Open this link in a supported browser</h1>
+      <p>This browser cannot save your work without signal. Copy the link and open it in Chrome, Samsung Internet, or Safari on an iPhone.</p>
+      <h2>Openem link ia long wanfala narafala braosa</h2>
+      <p>Braosa ia no save kipim waka blong iu taem no eni netwok. Kopi link ia and openem long Chrome, Samsung Internet, o Safari long iPhone.</p>
       <p class="link-box" data-slot="link"></p>
-      <button type="button" class="btn btn-primary btn-big" data-slot="copy">Copy link / Kopi link</button>
+      <button type="button" class="btn btn-primary btn-big" data-slot="copy">Copy Link / Kopi Link</button>
       <p class="hint" data-slot="copied" role="status"></p>
     </section>
   </template>
@@ -102,21 +102,45 @@
     <div class="install">
       <button type="button" class="btn btn-outline btn-big install-open" data-slot="open"><%- icon('download', { size: 22 }) %> <span data-t="install.heading"></span></button>
       <dialog class="sheet" data-slot="dialog" aria-labelledby="install-title">
+        <div class="sheet-body">
         <img class="app-logo" src="/brand/icon-color-lg.png" srcset="/brand/icon-color-lg@2x.png 2x" alt="" width="72" height="72">
         <h2 id="install-title" data-t="install.heading"></h2>
-        <%# The install guide is always shown in both languages. %>
-        <ol>
-          <li>Open this page in Chrome or Samsung Internet.</li>
-          <li>Tap the menu (three dots), then tap &ldquo;Add to Home screen&rdquo; or &ldquo;Install app&rdquo;.</li>
-          <li>Open SR&amp;C from your home screen. It works with no signal.</li>
-        </ol>
-        <ol lang="pis">
-          <li>Openem pej ia long Chrome o Samsung Internet.</li>
-          <li>Presim menu (trifala dot), den presim &ldquo;Add to Home screen&rdquo; o &ldquo;Install app&rdquo;.</li>
-          <li>Openem SR&amp;C long hom skrin blong iu. Hem waka nomata no eni netwok.</li>
-        </ol>
+        <%#
+          The install guide is always shown in both languages. app.js shows
+          the Android steps or the iPhone steps (data-platform) by looking at
+          the browser; it never blocks anyone, it only picks which steps to show.
+        %>
+        <div data-platform="android">
+          <h3>Android</h3>
+          <ol>
+            <li>Open this page in Chrome or Samsung Internet.</li>
+            <li>Tap the menu (three dots), then tap &ldquo;Add to Home screen&rdquo; or &ldquo;Install app&rdquo;.</li>
+            <li>Open SR&amp;C from your home screen. It works with no signal.</li>
+          </ol>
+          <ol lang="pis">
+            <li>Openem pej ia long Chrome o Samsung Internet.</li>
+            <li>Presim menu (trifala dot), den presim &ldquo;Add to Home screen&rdquo; o &ldquo;Install app&rdquo;.</li>
+            <li>Openem SR&amp;C long hom skrin blong iu. Hem waka nomata no eni netwok.</li>
+          </ol>
+        </div>
+        <div data-platform="ios" hidden>
+          <h3>iPhone</h3>
+          <ol>
+            <li>Open this page in Safari.</li>
+            <li>Tap the Share button (a square with an arrow pointing up), then tap &ldquo;Add to Home Screen&rdquo;.</li>
+            <li>Open SR&amp;C from your Home Screen. It works with no signal.</li>
+          </ol>
+          <p class="hint">Add the app to the Home Screen so it can work offline. Safari can clear a website&rsquo;s saved data after some days without use, and it does not sync in the background, so the app syncs when it is open.</p>
+          <ol lang="pis">
+            <li>Openem pej ia long Safari.</li>
+            <li>Presim Share button (skwea wetem aro wea pointim antap), den presim &ldquo;Add to Home Screen&rdquo;.</li>
+            <li>Openem SR&amp;C long Home Screen blong iu. Hem waka nomata no eni netwok.</li>
+          </ol>
+          <p class="hint" lang="pis">Putim app long Home Screen mekem hem save waka taem no eni netwok. Safari save klinim data blong websaet afta sam dei sapos no iusim, and hem no sendem data long baksaed, so app sendem taem hem open.</p>
+        </div>
         <button type="button" class="btn btn-primary btn-big" data-slot="installButton" hidden data-t="install.button"></button>
         <button type="button" class="btn btn-outline btn-big" data-slot="close" data-t="install.close"></button>
+        </div>
       </dialog>
     </div>
   </template>
@@ -124,7 +148,16 @@
   <%# ---------------------------------------------------------------- home %>
   <template id="tpl-home">
     <section class="screen">
-      <h1 tabindex="-1" data-slot="hello"></h1>
+      <%#
+        The greeting with "Return to Admin Site" to its right (v0.5). Only
+        for people who hold an admin-site role as well as Field staff (app.js
+        shows it from the saved user). The admin site needs a connection, so
+        app.js hides it when there is no signal.
+      %>
+      <div class="hello-row">
+        <h1 tabindex="-1" data-slot="hello"></h1>
+        <a class="btn btn-primary btn-small" data-slot="adminSite" href="/admin" hidden><%- icon('external', { size: 18 }) %> <span data-t="home.adminSite"></span></a>
+      </div>
       <div data-slot="banners"></div>
       <a class="btn btn-cta btn-big" href="#/new"><%- icon('plus', { size: 24 }) %> <span data-t="home.record"></span></a>
       <section class="card">
@@ -137,12 +170,6 @@
         <div class="tile"><b data-slot="waiting">0</b><span data-t="home.waiting"></span></div>
       </div>
       <p class="foot"><%- icon('clock', { size: 18 }) %> <span data-slot="lastSync"></span></p>
-      <%#
-        Only for people who hold an admin-site role as well as Field staff
-        (app.js shows it from the saved user). The admin site needs a
-        connection, so app.js hides it when there is no signal.
-      %>
-      <a class="btn btn-outline btn-big" data-slot="adminSite" href="/admin" hidden><%- icon('external', { size: 22 }) %> <span data-t="home.adminSite"></span></a>
       <div data-slot="install"></div>
     </section>
   </template>
@@ -258,25 +285,32 @@
           <div><strong data-slot="gpsTitle"></strong><span data-slot="gpsText"></span></div>
         </div>
 
+        <%# Photos come before the people in them (v0.5): take the photo first, then say who is in it. %>
+        <section data-slot="photoSection">
+          <h2 data-t="form.photosTitle"></h2>
+          <div data-slot="photos"></div>
+          <%#
+            Two labels styled as buttons feed one list. "Take Photo" opens the
+            camera (capture); "Choose Photos" opens the gallery or files and
+            allows several at once. Each hidden file input comes first so that,
+            when the keyboard reaches it, the label after it shows the focus
+            outline. Both are real labelled controls.
+          %>
+          <div class="photo-buttons" data-slot="photoAdd">
+            <input class="visually-hidden" id="f-photo-take" type="file" accept="image/*" capture="environment">
+            <label class="btn btn-outline" for="f-photo-take"><%- icon('camera') %> <span data-t="form.takePhoto"></span></label>
+            <input class="visually-hidden" id="f-photos" type="file" accept="image/*" multiple>
+            <label class="btn btn-outline" for="f-photos"><%- icon('image') %> <span data-t="form.choosePhotos"></span></label>
+          </div>
+          <p class="hint" data-slot="photoFull" role="status" hidden></p>
+          <p class="hint" data-t="form.photoHint"></p>
+        </section>
+
         <section data-slot="peopleSection">
           <h2 data-t="form.peopleTitle"></h2>
           <p class="hint" data-t="form.peopleHint"></p>
           <div data-slot="people"></div>
           <button type="button" class="btn btn-outline" data-slot="addPerson"><%- icon('plus') %> <span data-t="form.addPerson"></span></button>
-        </section>
-
-        <section data-slot="photoSection">
-          <h2 data-t="form.photosTitle"></h2>
-          <div data-slot="photos"></div>
-          <%#
-            A label styled as a button: tapping it opens the camera or gallery.
-            The hidden file input comes first so that, when the keyboard
-            reaches it, the label after it can show the focus outline.
-          %>
-          <input class="visually-hidden" id="f-photos" type="file" accept="image/*" multiple>
-          <label class="btn btn-outline" for="f-photos" data-slot="photoAdd"><%- icon('camera') %> <span data-t="form.addPhoto"></span></label>
-          <p class="hint" data-slot="photoFull" role="status" hidden></p>
-          <p class="hint" data-t="form.photoHint"></p>
         </section>
 
         <button type="submit" class="btn btn-cta btn-big" data-slot="save"><%- icon('check', { size: 24 }) %> <span data-slot="saveText"></span></button>

@@ -6,7 +6,8 @@
           placeholder (ignored; kept so older includes still work),
           sizes (the CSS width the image is shown at, for srcset),
           eager (true only for the largest image above the fold),
-          cls (CSS class, default "photo").
+          cls (CSS class, default "photo"),
+          fade (true: the picture fades in when its file has arrived; reveal.js and public.css. Shown at once without JavaScript).
   The browser picks the smallest of the three stored widths that fits, which
   keeps pages light on slow connections.
 %>
@@ -17,6 +18,7 @@
        sizes="<%= locals.sizes || '(min-width: 860px) 33vw, 100vw' %>"
        width="<%= photo.width %>" height="<%= photo.height %>"
        alt="<%= photo.alt || '' %>"
+       <% if (locals.fade) { %>data-fade-on-load<% } %>
        <% if (locals.eager) { %>fetchpriority="high"<% } else { %>loading="lazy" decoding="async"<% } %>>
 <% } else { %>
   <%# Decorative only: nothing to announce, so it is hidden from screen readers. %>

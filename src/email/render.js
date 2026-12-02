@@ -192,6 +192,24 @@ const TEMPLATES = {
     reason: 'You received this email because you are the SR&C staff member responsible for this contact.',
     sample: { heading: 'A new inquiry was assigned to you', ownerFirstName: 'Alex', contactName: 'Hannah Whitlock', addedBy: null, link: `${base}/admin/inquiries/1` },
   },
+  // v0.5: Assign All sends each new owner ONE email that lists everything they
+  // received, instead of one email per inquiry. It is stored as an
+  // owner_notification, like the single notice, so the email log groups them.
+  owner_notification_many: {
+    type: 'owner_notification',
+    label: 'Several inquiries assigned at once (to the staff owner)',
+    subject: (d) => `${d.items.length} inquiries were assigned to you`,
+    preheader: (d) => `${d.items.length} inquiries are waiting for a reply. Please answer within 5 business days.`,
+    reason: 'You received this email because you are the SR&C staff member responsible for these contacts.',
+    sample: {
+      ownerFirstName: 'Alex',
+      items: [
+        { name: 'Hannah Whitlock', type: 'Donate', received: 'Dec 1', link: `${base}/admin/inquiries/1` },
+        { name: 'Peter Maelasi', type: 'Partner with us', received: 'Dec 2', link: `${base}/admin/inquiries/2` },
+      ],
+      listLink: `${base}/admin/inquiries`,
+    },
+  },
   staff_reply: {
     type: 'staff_reply',
     label: 'Staff reply to an inquiry',

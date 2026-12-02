@@ -20,22 +20,22 @@
   <%# Each number is the number of rows of the list its card opens (one shared definition: src/db/queries/crm.js). %>
   <a class="stat" href="/admin/inquiries?tab=all&amp;show=open">
     <b>Open inquiries</b>
-    <span class="figure" data-metric="open"><%= fmtNumber(metrics.open) %></span>
+    <span class="figure figure-chip figure-new" data-metric="open"><%= fmtNumber(metrics.open) %></span>
     <small>New, contacted or in conversation</small>
   </a>
   <a class="stat" href="/admin/inquiries?tab=all&amp;show=overdue">
     <b>Overdue inquiries</b>
-    <span class="figure <%= metrics.overdue ? 'figure-danger' : '' %>" data-metric="overdue"><%= fmtNumber(metrics.overdue) %></span>
+    <span class="figure <%= metrics.overdue ? 'figure-chip figure-overdue' : '' %>" data-metric="overdue"><%= fmtNumber(metrics.overdue) %></span>
     <small>No reply after 5 business days</small>
   </a>
   <a class="stat" href="/admin/entries">
     <b>Field entries waiting for review</b>
-    <span class="figure"><%= fmtNumber(metrics.waiting) %></span>
+    <span class="figure figure-chip figure-pending"><%= fmtNumber(metrics.waiting) %></span>
     <small><%= metrics.requests %> change <%= metrics.requests === 1 ? 'request' : 'requests' %> waiting</small>
   </a>
   <div class="stat">
     <b>People served this quarter</b>
-    <span class="figure"><%= fmtNumber(metrics.served) %></span>
+    <span class="figure figure-chip figure-success"><%= fmtNumber(metrics.served) %></span>
     <small>From approved entries</small>
   </div>
 </div>

@@ -1,41 +1,62 @@
-// Builds the logo and icon files in public/brand/ from the artwork the team
-// was given (npm run brand:build).
+// Builds the logo and icon files in public/brand/ from the team's corrected
+// brand set (npm run brand:build).
 //
-// The originals live in project-instructions/Logos/ (not in Git, never read
-// while the app runs). They are large transparent PNGs, so this script makes
-// small copies at the sizes the pages really show, plus a double-size copy of
-// each for sharp phone and laptop screens. The output IS committed, so
-// teammates and the server never need the originals or this script.
+// The originals live in
+//   project-instructions/Logos/Logos redone/SRC-complete-brand-assets/
+// (not in Git, never read while the app runs). They are large PNGs, so this
+// script makes small copies at the sizes the pages really show, plus a
+// double-size copy of each for sharp phone and laptop screens. The output IS
+// committed, so teammates and the server never need the originals or this
+// script.
 //
 // Run it again only when the artwork changes:
 //   npm run brand:build
-//   npm run brand:build -- "C:\path\to\Logos"
+//   npm run brand:build -- "C:\path\to\SRC-complete-brand-assets"
 //
-// IMPORTANT, about the horizontal "logo-full-*" files: in the artwork we
-// received, their small print reads "Rise & Care Assocation" (the second "i"
-// of Association is missing). They are deliberately NOT copied into the app.
-// Wherever a horizontal logo is wanted, views/partials/logo.ejs shows the
-// icon with the name as real text beside it. When corrected files arrive,
-// add them to SIZES below and switch the partial; nothing else changes.
+// About the artwork (v0.5):
+//   - This corrected set spells "Rise & Care Association" correctly in the
+//     horizontal ("full") and stacked ("compact") logos. The OLD folder,
+//     project-instructions/Logos/logos/, has misspelled horizontal logos and
+//     is never read. If a file listed below is missing the build stops; it
+//     does not fall back to the old files.
+//   - Every item comes "rounded" and "square". The site uses ROUNDED wherever
+//     it draws the logo itself. SQUARE is used only where the phone rounds
+//     the icon itself: the maskable manifest icon and the Apple touch icon.
+//   - "transparent" files go on the site. "white-background" files are used
+//     only in emails, so the color logo stays readable when a mail program
+//     switches to dark mode.
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const sharp = require('sharp');
 
-const SOURCE = process.argv[2] || path.join(__dirname, '..', 'project-instructions', 'Logos');
+const SOURCE = process.argv[2] || path.join(__dirname, '..', 'project-instructions', 'Logos', 'Logos redone', 'SRC-complete-brand-assets');
 const OUT = path.join(__dirname, '..', 'public', 'brand');
 
-// Brand colors, the same values as public/css/tokens.css (--surface, --accent-band).
 const WHITE = '#FFFFFF';
-const TEAL_BAND = '#006C73';
 
 // [source file, output name, width in CSS pixels]. Each is written at 1x and 2x.
 const SIZES = [
-  ['logos/icon-white.png', 'icon-white', 40], // public top bar and footer, admin sidebar, field app header
-  ['logos/icon-color.png', 'icon-color', 40], // light backgrounds: Site Management preview
-  ['logos/icon-color.png', 'icon-color-lg', 72], // field app sign-in and install pop-up
-  ['logos/logo-stacked-color.png', 'logo-stacked-color', 168], // sign-in pages and emails
+  // The horizontal logo, color. On the teal bands (public top bar and footer,
+  // admin sidebar, Site Management preview) it sits on a small white chip:
+  // after review the team chose the colored logo over the white one, and its
+  // dark lettering cannot be read on teal without the chip.
+  ['full-logos/transparent/full-rounded-color.png', 'logo-full-color', 176],
+  // The horizontal logo on a white panel: HTML emails (readable in dark mode).
+  ['full-logos/white-background/full-rounded-color.png', 'logo-email', 220],
+  // The stacked logo: sign-in pages.
+  ['compact-logos/transparent/compact-rounded-color.png', 'logo-stacked-color', 168],
+  // The icon alone.
+  ['icons/transparent/icon-rounded-white.png', 'icon-white', 40], // field app header
+  ['icons/transparent/icon-rounded-color.png', 'icon-color', 40], // photo placeholder
+  ['icons/transparent/icon-rounded-color.png', 'icon-color-lg', 72], // field app sign-in and install pop-up
 ];
+
+// Files used directly, at the size the team exported them.
+const TAB_ICON = 'app-sizes/transparent/32/icon-rounded-color.png';
+const APP_192 = 'app-sizes/transparent/192/icon-rounded-color.png';
+const APP_512 = 'app-sizes/transparent/512/icon-rounded-color.png';
+const SQUARE_512 = 'app-sizes/transparent/512/icon-square-color.png';
 
 // The artwork has an uneven transparent margin. Trimming it first means the
 // width we ask for is the width of the drawing itself.
@@ -46,13 +67,6 @@ const png = (image) => image.png({ compressionLevel: 9, palette: true, quality: 
 async function write(name, buffer) {
   await fs.writeFile(path.join(OUT, name), buffer);
   console.log(`  ${name.padEnd(30)} ${(buffer.length / 1024).toFixed(1)} KB`);
-}
-
-/** The icon centered on a solid square, filling `fill` (0 to 1) of its width. */
-async function onSquare(iconBuffer, size, fill, background) {
-  const inner = Math.round(size * fill);
-  const icon = await sharp(iconBuffer).resize(inner, inner, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).toBuffer();
-  return sharp({ create: { width: size, height: size, channels: 4, background } }).composite([{ input: icon }]);
 }
 
 /** A .ico file is a small directory followed by ordinary PNG images. */
@@ -77,39 +91,52 @@ function ico(images) {
 }
 
 async function main() {
-  try {
-    await fs.access(path.join(SOURCE, 'logos', 'icon-color.png'));
-  } catch (err) {
+  // Every file must be there before anything is written. A missing file stops
+  // the build; the old, misspelled artwork is never used instead.
+  const needed = [...SIZES.map(([file]) => file), TAB_ICON, APP_192, APP_512, SQUARE_512];
+  const missing = [];
+  for (const file of needed) {
+    try {
+      await fs.access(path.join(SOURCE, file));
+    } catch (err) {
+      missing.push(file);
+    }
+  }
+  if (missing.length === needed.length) {
     console.log(`No logo artwork found in\n  ${SOURCE}\nNothing was changed. The files already in public/brand/ are the ones the app uses.`);
     return;
   }
+  if (missing.length) throw new Error(`these files are missing from ${SOURCE}:\n  ${missing.join('\n  ')}\nNothing was changed.`);
   await fs.mkdir(OUT, { recursive: true });
 
   for (const [file, name, width] of SIZES) {
     const source = await trimmed(file);
     await write(`${name}.png`, await png(sharp(source).resize({ width })));
     await write(`${name}@2x.png`, await png(sharp(source).resize({ width: width * 2 })));
+    const { width: w, height: h } = await sharp(source).metadata();
+    console.log(`    shown at ${width} x ${Math.round((width * h) / w)}`);
   }
 
-  const color = await trimmed('logos/icon-color.png');
-  const white = await trimmed('logos/icon-white.png');
-  const square = (size) => sharp(color).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } });
-
-  // Browser tab icons. Transparent corners, like the artwork.
-  await write('favicon-32.png', await png(square(32)));
-  const icoImages = [];
-  for (const size of [16, 32, 48]) icoImages.push({ size, data: await square(size).png({ compressionLevel: 9 }).toBuffer() });
+  // Browser tab icons: the team's own 32 px export, transparent so no white
+  // corners show on a dark tab bar. The .ico holds 16, 32 and 48 px copies.
+  const file = (name) => path.join(SOURCE, name);
+  await write('favicon-32.png', await png(sharp(file(TAB_ICON))));
+  const icoImages = [
+    { size: 16, data: await sharp(file(TAB_ICON)).resize(16, 16).png({ compressionLevel: 9 }).toBuffer() },
+    { size: 32, data: await sharp(file(TAB_ICON)).png({ compressionLevel: 9 }).toBuffer() },
+    { size: 48, data: await sharp(file(APP_192)).resize(48, 48).png({ compressionLevel: 9 }).toBuffer() },
+  ];
   await write('favicon.ico', ico(icoImages));
 
-  // Installed-app icons (the field app's manifest).
-  await write('icon-192.png', await png(square(192)));
-  await write('icon-512.png', await png(square(512)));
-  // "Maskable" icons get their corners cut off by the phone (circle, squircle
-  // ...). Only the middle 80% is guaranteed to show, so the white drawing sits
-  // inside that, on solid brand teal that fills the whole square.
-  await write('icon-maskable-512.png', await png(await onSquare(white, 512, 0.62, TEAL_BAND)));
-  // iPhones do not support transparency here (it turns black), so: white square.
-  await write('apple-touch-icon.png', await png(await onSquare(color, 180, 0.84, WHITE)));
+  // Installed-app icons (the field app's manifest), purpose "any": rounded.
+  await write('icon-192.png', await png(sharp(file(APP_192))));
+  await write('icon-512.png', await png(sharp(file(APP_512))));
+  // Purpose "maskable": the phone cuts its own shape (circle, squircle ...)
+  // out of this, so it is the SQUARE icon, which fills the whole canvas.
+  await write('icon-maskable-512.png', await png(sharp(file(SQUARE_512)).flatten({ background: WHITE })));
+  // iPhones round the corners themselves and do not support transparency
+  // here (it turns black): the square icon, 180 px, with no transparent pixels.
+  await write('apple-touch-icon.png', await png(sharp(file(SQUARE_512)).flatten({ background: WHITE }).resize(180, 180)));
 
   console.log(`Done. Files are in ${OUT}`);
 }

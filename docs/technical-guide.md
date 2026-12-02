@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 2, 2026. Updated for version 0.4.
+December 2, 2026. Updated for version 0.5.
 
 Check against the finished build before publishing.
 
@@ -152,6 +152,7 @@ Middleware order is set in `src/app.js`.
 - **Roles** (`src/middleware/auth.js`): `requireAdminSite`, `requirePermission('can_publish')` and `requireAdmin` check the yes/no columns on `core.role` on the server for every route. Each loaded user also has `hasAdminAccess` (holds Admin, Editor or Viewer) and `hasFieldAccess` (holds Field staff).
 - **Where people land** (`destination()` in `src/routes/auth.js`): anyone with `hasAdminAccess` gets an admin session and lands on `/admin`. Someone with Field staff alone gets a field session and lands on `/app/`. A `next` address under `/app` is honored for an admin-site user only if they also hold Field staff; then they get a field session.
 - **Field app access:** `GET /app/` redirects a signed-in admin-site user without Field staff to `/admin`. Every `/app/api` route answers 403 `not_field` to a user without `hasFieldAccess`. People with both kinds of role see **Field app** in the admin sidebar and **Admin site** on the app's home screen (the bootstrap response carries `user.adminSite`). A field session is still refused by the admin site, so that button leads to sign-in.
+- **A sign-in that was ended on a phone** (an admin's Sign out under Users, a password reset, or a deactivated account): on its next contact with the server the field app learns the session has ended (`sessionEnded` in `public/app/js/sync.js`, answered by `endedReason` in `src/routes/app/index.js`). It then clears the worker's history, name and project list from the phone. Entries that had not uploaded are kept, because the server no longer accepts uploads from the ended session; they upload after the next sign-in. This is the agreed behavior (v0.5): no work is lost. A phone that never reaches the server is never cleared.
 - **Forgot your password** (`src/services/password-reset.js`, routes in `src/routes/auth.js`): `/forgot-password` always shows the same message. An active user is emailed a link holding a random token; only its keyed hash is stored in `core.user_invite` with purpose `reset`, valid 60 minutes, single use. A new request cancels earlier unused links. `/reset-password/:token` applies the usual password rules. A finished reset ends all of that user's sessions, deletes their trusted devices, writes a `password_reset` marker row in `core.sign_in` (which lifts a lockout), clears `must_change_password`, and sends a "password changed" email. The email is sent without waiting, so known and unknown addresses answer in the same time.
 - **CSRF:** one token per signed-in session, sent as the hidden field `_csrf`. Multipart forms send it in the URL (`?_csrf=`). The field app API instead requires the header `X-Requested-With: srca-app`. The forgot-password and reset forms are used signed out, so they carry a token that is also kept in a signed cookie, `srca.at` (`anonymousCsrfToken`, `anonymousCsrfValid`). No session row is stored for visitors who are not signed in.
 - **Rate limits:** 10 accepted submissions per public form per IP per hour (a post the form refuses is not counted, and each form has its own counter), 30 sign-in attempts per IP per 15 minutes, 60 opens of the forgot-password page per IP per 15 minutes, and for reset requests 5 per IP per hour and 3 per typed email address per hour. The address used is the one `TRUST_PROXY` allows. When the per-address limit is reached the usual page is shown and no email is sent. Counters are in memory per instance.
@@ -258,6 +259,7 @@ No tables were added in version 0.3.
 | `20261204000600_v04_site` | `cms.content_version.base_data`, `field_log`, `edit_no`; `uni.application_score.max_points` (filled by a trigger when not given); `updated_at` and its trigger on the tables Manage Data edits that lacked one |
 | `20261204000700_v04_public` | Rebuilt views `v_business_latest_metrics`, `v_business_monthly_revenue`, `v_headline_results`, `v_pillar_results` (new last column `active_businesses`), `v_public_story` (a story dated in the future is not public yet); new view `report.v_people_employed_by_month`; indexes for the public photo lookup and story paging; `crm.organization` unique on lower-case name (duplicates merged); `uni.application` one per team per problem; `crm.inquiry.submitted_name`; Home mission text |
 | `20261204000800_v04_overdue_and_audit_protection` | Function `core.business_days_after(date, date)` and a faster `report.v_overdue_inquiry` (same columns and meaning); index `inquiry_unanswered_idx`; audit log triggers `audit_log_append_only` and `audit_log_no_truncate` |
+| `20261205000100_v05_text` (version 0.5) | Stored text only: `cms.document_type` label "Use of Funds" (code `where_money_goes` unchanged), document title, Documents intro, privacy retention sentence, placeholder board members and partners. No tables or columns. |
 
 Check `src/db/migrations/` for the full list.
 
@@ -315,6 +317,10 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 2. Write `up` and `down`. Use schema-qualified names in raw SQL.
 3. Run `npm run migrate`. Tell anyone sharing the development database first.
 
+### Logo files (version 0.5)
+
+`npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the team's corrected brand set in `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. The old folder with the misspelled horizontal logo is never read, and the build stops if a needed file is missing. On the teal bands (public top bar and footer, admin sidebar) the color horizontal logo sits on a small white chip (`.logo-chip`), because its dark lettering cannot be read on teal. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the copy with its own white background. `views/partials/logo.ejs` is the one place a page includes the logo.
+
 ### Add text to the field app
 
 1. Add the key and English text to `public/app/strings/en.js`.
@@ -349,6 +355,5 @@ In `EMAIL_MODE=dev` the sign-in code is printed to the server console and saved 
 
 - **Audit log size.** Each load of the Audit Log page scans the whole table three times: about 0.3 seconds at 500,000 rows, and a search 1.1 to 1.5 seconds. That is acceptable for this project. Add an index or a summary table before the log grows far beyond that.
 - **Password hashing** stays on `bcryptjs`. The sign-in rate limit bounds the cost, and a native module complicates deployment.
-- **Email log.** `crm.email_message` is never cleaned up by `npm run cleanup`.
 
-See `docs/BUILD-REPORT.md` (first draft), `docs/BUILD-REPORT-v0.2.md` (version 0.2) and `docs/BUILD-REPORT-v0.3.md` (version 0.3) and `docs/BUILD-REPORT-v0.4.md` (version 0.4) for what is finished, what is not, and every `TODO:` left in the code.
+See `docs/BUILD-REPORT.md` (first draft), `docs/BUILD-REPORT-v0.2.md` (version 0.2) and `docs/BUILD-REPORT-v0.3.md` (version 0.3) `docs/BUILD-REPORT-v0.4.md` (version 0.4) and `docs/BUILD-REPORT-v0.5.md` (version 0.5) for what is finished, what is not, and every `TODO:` left in the code.

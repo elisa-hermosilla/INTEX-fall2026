@@ -37,15 +37,17 @@
       <% if (board.length === 0) { %><p class="muted">Board members will be listed here.</p><% } %>
       <ul class="grid grid-5 people" data-reveal-group>
         <% board.forEach(function (m) { %>
-          <%# "Read bio" is pushed to the bottom of every card so the row lines up whatever the title length. %>
+          <%# v0.5: everything is centered. "Read Bio" is a small chip at the bottom of every card that opens the bio in a pop-up
+              (about-bio.js). Without JavaScript the bio stays in this <details>, which opens in place, so nothing is hidden.
+              about-bio.js swaps the <details> for the chip and moves the bio text into the pop-up. %>
           <li class="card card-flat person-card">
             <%- include('partials/photo', { photo: m.photo, cls: 'avatar', sizes: '88px' }) %>
             <h3><%= m.full_name %></h3>
             <p class="muted small"><%= m.title %></p>
             <% if (m.bio) { %>
-              <details>
-                <summary>Read bio<span class="visually-hidden"> of <%= m.full_name %></span></summary>
-                <div class="prose small"><%- md(m.bio) %></div>
+              <details class="bio-details" data-bio data-bio-name="<%= m.full_name %>" data-bio-role="<%= m.title %>">
+                <summary class="chip">Read Bio<span class="visually-hidden"> of <%= m.full_name %></span></summary>
+                <div class="prose small" data-bio-text><%- md(m.bio) %></div>
               </details>
             <% } %>
           </li>
@@ -64,4 +66,13 @@
     </div>
   </section>
 </main>
-<%- include('../partials/public-footer') %>
+<%# The one pop-up for every board bio: the same native <dialog> pattern as the inquiry form (see public.css, .inquiry-dialog). %>
+<dialog class="inquiry-dialog bio-dialog" id="bio-dialog" aria-labelledby="bio-dialog-title">
+  <div class="dialog-scroll">
+    <button class="dialog-close" type="button" data-bio-close aria-label="Close"><%- icon('x', { size: 22 }) %></button>
+    <h2 id="bio-dialog-title" class="h2-small" data-bio-title></h2>
+    <p class="muted small" data-bio-role></p>
+    <div class="prose" data-bio-body></div>
+  </div>
+</dialog>
+<%- include('../partials/public-footer', { scripts: ['/js/about-bio.js'] }) %>

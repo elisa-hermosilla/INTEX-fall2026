@@ -304,6 +304,87 @@ router.get('/inquiries/export.csv', canExport, async (req, res, next) => {
   res.send(`﻿${lines.join('\r\n')}\r\n`);
 });
 
+// ---------------------------------------------------------------- assigning (v0.5)
+// Two ways to give unassigned inquiries an owner from the Inquiries list.
+//   Assign      one inquiry, in a pop-up. It posts to the Change Owner route
+//               (POST /contacts/:id/owner) so the email, the audit log and the
+//               AI accuracy record are exactly the ones Change Owner makes.
+//   Assign All  many at once: POST /inquiries/assign-all, one transaction
+//               (inquiries.assignMany).
+// Both are plain pages without JavaScript; the pop-up only shows the same form.
+
+// True when the inquiry can still be given an owner: open, not spam, its contact
+// not archived or erased and not owned by anybody.
+const assignable = (preview) => !preview.is_spam && !preview.archived_at && !preview.erased_at && !preview.owner_user_id && crm.OPEN_STATUSES.includes(preview.status_code);
+
+// The first few lines of the message for the preview, never the whole text.
+function messageStart(text) {
+  const lines = String(text || '').split(/\n/).map((l) => l.trim()).filter(Boolean).slice(0, 4).join('\n');
+  return lines.length > 400 ? `${lines.slice(0, 400).trimEnd()}...` : lines;
+}
+
+async function renderAssign(res, preview, { back, errors = {}, selected = null }) {
+  const owners = await crm.ownerChoices(res.req.user, null);
+  const suggested = owners.some((o) => o.id === preview.suggested) ? preview.suggested : null;
+  return show(res, 'admin/crm/assign', { title: errors.owner ? errorTitle('Assign inquiry', errors) : 'Assign inquiry', section: 'inquiries', preview: { ...preview, message: messageStart(preview.message) }, owners, selected: selected === null ? suggested : selected, back, errors });
+}
+
+router.get('/inquiries/assign-all', canEdit, async (req, res) => {
+  const filters = crm.parseFilters(req.query, req.user);
+  const params = crm.filterParams(filters);
+  const [data, owners] = await Promise.all([crm.assignAllRows(filters), crm.ownerChoices(req.user, null)]);
+  return show(res, 'admin/crm/assign-all', { title: 'Assign all', section: 'inquiries', data, owners, back: `/admin/inquiries${qs({ tab: 'unassigned', ...params })}`, chosen: null, errors: {} });
+});
+
+router.post('/inquiries/assign-all', canEdit, async (req, res, next) => {
+  const back = backTo(req, '/admin/inquiries?tab=unassigned');
+  // The form sends one field per row: row_<inquiry id> = the owner's id, or empty to leave it.
+  const rows = [];
+  for (const [key, value] of Object.entries(req.body)) {
+    const match = /^row_([0-9]{1,10})$/.exec(key);
+    if (!match) continue;
+    const inquiryId = toId(match[1]);
+    if (!inquiryId) continue;
+    if (typeof value !== 'string') return badRequest(next, 'Choose each owner from the list.');
+    rows.push({ inquiryId, value: value.trim() });
+  }
+  if (rows.length > crm.ASSIGN_ALL_MAX) return badRequest(next, `Assign All handles ${crm.ASSIGN_ALL_MAX} rows at a time.`);
+  // An owner must be one of the people the form offers; anything else is refused before anything is written.
+  const allowed = new Set((await inquiries.ownerCandidates()).map((o) => o.id));
+  const assignments = [];
+  for (const row of rows) {
+    const ownerId = row.value === '' ? null : toId(row.value);
+    if (row.value !== '' && !allowed.has(ownerId)) return badRequest(next, 'Choose each owner from the list. Nothing was changed.');
+    assignments.push({ inquiryId: row.inquiryId, ownerId });
+  }
+  if (!assignments.some((a) => a.ownerId)) {
+    req.flash('info', 'No owners were chosen, so nothing was changed.');
+    return res.redirect(back);
+  }
+  const result = await inquiries.assignMany(assignments, req, { token: req.body._once, back });
+  if (result.repeat) return res.redirect(result.result || back);
+  const count = result.assigned.reduce((sum, a) => sum + a.inquiries.length, 0);
+  const parts = [];
+  parts.push(count ? `${count} ${count === 1 ? 'inquiry' : 'inquiries'} assigned.` : 'Nothing was assigned.');
+  if (result.left) parts.push(`${result.left} left unassigned.`);
+  if (result.skipped.length) parts.push(`Skipped because someone else already handled them: ${result.skipped.join(', ')}.`);
+  if (result.emailed) parts.push(result.emailed === 1 ? 'The new owner was emailed once.' : `Each of the ${result.emailed} new owners was emailed once.`);
+  req.flash(count ? 'success' : 'warning', parts.join(' '));
+  return res.redirect(back);
+});
+
+router.get('/inquiries/:id/assign', canEdit, async (req, res, next) => {
+  const id = toId(req.params.id);
+  const preview = id ? await crm.inquiryPreview(id) : null;
+  if (!preview) return next();
+  const back = safeBack(req.query.back, '/admin/inquiries?tab=unassigned');
+  if (!assignable(preview)) {
+    req.flash('warning', `${fullName(preview.first_name, preview.last_name)} is not waiting for an owner, so nothing was changed.`);
+    return res.redirect(back);
+  }
+  return renderAssign(res, preview, { back });
+});
+
 // ---------------------------------------------------------------- inquiry page
 router.get('/inquiries/:id', async (req, res, next) => {
   const page = await loadInquiryPage(toId(req.params.id), req.user, req.query);
@@ -948,6 +1029,19 @@ router.post('/contacts/:id/owner', canEdit, async (req, res, next) => {
   // The contact's CURRENT owner is listed even when deactivated, so saving
   // with that person still chosen keeps them.
   const owners = await crm.ownerChoices(req.user, contact.owner_user_id);
+  // v0.5: the Assign pop-up (views/admin/crm/assign.ejs) posts here with form=assign. Same
+  // code below, but it must pick somebody, shows its own form again on a problem, and
+  // never takes over a contact that somebody else assigned since the list was drawn.
+  if (req.body.form === 'assign') {
+    const preview = await crm.inquiryPreview(toId(req.body.inquiry_id));
+    if (!preview || preview.contact_id !== contact.id) return next();
+    if (contact.owner_user_id) {
+      req.flash('warning', `${fullName(contact.first_name, contact.last_name)} already has an owner (${fullName(contact.owner_first, contact.owner_last)}), so nothing was changed.`);
+      return res.redirect(back);
+    }
+    const problem = !typed ? 'Choose who should own this inquiry.' : !owners.some((o) => o.id === ownerId) ? 'Choose an active staff member who can edit the CRM.' : null;
+    if (problem) return renderAssign(res.status(400), preview, { back, errors: { owner: problem }, selected: ownerId || '' });
+  }
   if (typed && !owners.some((o) => o.id === ownerId)) {
     return show(res.status(400), 'admin/crm/owner-form', { title: errorTitle('Change owner', { owner: 1 }), section: 'inquiries', contact, owners, selected: contact.owner_user_id, back, inquiryId: toId(req.body.inquiry_id), errors: { owner: 'Choose an active staff member who can edit the CRM.' } });
   }
@@ -1130,9 +1224,14 @@ router.post('/contacts/:id/erase', requireAdmin, async (req, res, next) => {
     }
     // Emails about this person sent to someone else (the owner's notice) are
     // not tied to the contact by id in older rows, so they are found by text.
-    for (const mail of await trx('email_message').whereRaw('subject ilike ?', [`%${`${first} ${last}`.trim().replace(/[%_\\]/g, '\\$&')}%`]).select('id', 'subject')) {
+    // v0.5: one "Assign All" email lists several contacts and is filed under
+    // the first of them, so the BODY of other emails is searched too, and
+    // only the name is taken out of it (the rest is about other people).
+    const fullNameLike = `%${`${first} ${last}`.trim().replace(/[%_\\]/g, '\\$&')}%`;
+    for (const mail of await trx('email_message').whereRaw('(subject ilike ? or body ilike ?)', [fullNameLike, fullNameLike]).select('id', 'subject', 'body')) {
       const subject = scrub(mail.subject);
-      if (subject !== mail.subject) await trx('email_message').where({ id: mail.id }).update({ subject: subject.slice(0, 200) });
+      const body = scrub(mail.body);
+      if (subject !== mail.subject || body !== mail.body) await trx('email_message').where({ id: mail.id }).update({ subject: subject.slice(0, 200), body });
     }
     // University applications: kept with their scores, without the team's words.
     // The team name stays unique per problem, so it carries the application number.

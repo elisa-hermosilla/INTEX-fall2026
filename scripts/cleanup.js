@@ -13,10 +13,15 @@
 //   public.session        sessions past their expiry time
 //   core.sign_in          failed attempts more than 90 days old;
 //                         finished sign-ins more than 2 years old
+//   crm.email_message     the log of emails the system sent, more than 2 years old
+//                         (v0.5; the same limit as sign-in records, and what
+//                         the privacy policy says). An AI reply draft that
+//                         pointed at a removed email keeps its text and
+//                         loses only the link.
 //   storage/dev-emails    (development only) email copies more than 7 days old
 //
-// Never touched: the audit log, contacts, entries, photos, emails sent, or
-// any sign-in that is still live.
+// Never touched: the audit log, contacts, entries, photos, or any sign-in
+// that is still live.
 //
 // Safe to run at any time and as often as you like; run it weekly or monthly.
 //   npm run cleanup              do it
@@ -37,6 +42,7 @@ const JOBS = [
   ['expired sessions', 'public.session', 'expire < now()'],
   ['failed sign-in attempts older than 90 days', 'core.sign_in', `outcome <> 'success' and started_at < now() - interval '90 days'`],
   ['finished sign-ins older than 2 years', 'core.sign_in', `outcome = 'success' and ended_at is not null and started_at < now() - interval '2 years'`],
+  ['emails in the email log older than 2 years', 'crm.email_message', `created_at < now() - interval '2 years'`],
 ];
 
 async function oldDevEmails() {

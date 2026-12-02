@@ -1,13 +1,15 @@
 <%# The inquiry inbox: one row per inquiry, with filters kept in the address so a view can be shared or bookmarked. %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <% const nm = (r) => fullName(r.first_name, r.last_name); %>
+<%# The address of this very view, so Assign and Assign All come back to it after saving. %>
+<% const here = '/admin/inquiries' + qs(Object.assign({ tab: filters.tab, page: list.page > 1 ? list.page : '' }, params)); %>
 <div class="page-head">
   <div>
     <h1>Inquiries</h1>
     <p>Everyone who has sent the inquiry form, plus partners and donors added by staff.</p>
   </div>
   <div class="button-row">
-    <a class="button button-outline" href="/admin/contacts">All contacts</a>
+    <a class="button button-outline" href="/admin/contacts">All Contacts</a>
     <% if (user.can.can_export) { %>
       <%# Opens a pop-up with two choices (this view, or every contact), each with its row count. Without JavaScript the same page opens on its own. %>
       <a class="button button-outline" href="/admin/inquiries/export<%= qs(Object.assign({ from: 'inquiries', tab: filters.tab }, params)) %>" data-modal><%- icon('upload') %> Export CSV</a>
@@ -19,10 +21,10 @@
 </div>
 
 <div class="stat-grid">
-  <div class="stat"><b>New inquiries this week</b><span class="figure"><%= stats.newThisWeek %></span><small><%= stats.newUnassigned %> not yet assigned</small></div>
-  <a class="stat" href="/admin/inquiries?tab=all&amp;show=overdue"><b>No response after 5 business days</b><span class="figure <%= stats.overdue ? 'figure-danger' : '' %>"><%= stats.overdue %></span><small>Flagged below</small></a>
-  <div class="stat"><b>In conversation</b><span class="figure"><%= stats.inConversation %></span><small>Across <%= stats.conversationOwners %> <%= stats.conversationOwners === 1 ? 'owner' : 'owners' %></small></div>
-  <div class="stat"><b>Became partner or donor</b><span class="figure"><%= stats.partners %></span><small>Since <%= fmtDate(stats.partnersSince) %></small></div>
+  <div class="stat"><b>New inquiries this week</b><span class="figure figure-chip figure-new"><%= stats.newThisWeek %></span><small><%= stats.newUnassigned %> not yet assigned</small></div>
+  <a class="stat" href="/admin/inquiries?tab=all&amp;show=overdue"><b>No response after 5 business days</b><span class="figure <%= stats.overdue ? 'figure-chip figure-overdue' : '' %>"><%= stats.overdue %></span><small>Flagged below</small></a>
+  <div class="stat"><b>In conversation</b><span class="figure figure-chip figure-talking"><%= stats.inConversation %></span><small>Across <%= stats.conversationOwners %> <%= stats.conversationOwners === 1 ? 'owner' : 'owners' %></small></div>
+  <div class="stat"><b>Became partner or donor</b><span class="figure figure-chip figure-success"><%= stats.partners %></span><small>Since <%= fmtDate(stats.partnersSince) %></small></div>
 </div>
 
 <%- include('../partials/list-head', {
@@ -50,6 +52,12 @@
     : filters.tab === 'mine' ? 'No open inquiries are assigned to you.' : filters.tab === 'unassigned' ? 'Every open inquiry has an owner.' : 'No inquiries yet.';
 %>
 
+<%# v0.5: Assign All, only on the Unassigned tab, only with something to assign. It opens a pop-up; without JavaScript the same form is its own page. Spam and archived views are never assignable. %>
+<% if (user.can.can_edit_crm && filters.tab === 'unassigned' && list.total > 0 && !filters.spam && !filters.archived) { %>
+  <div class="table-actions">
+    <a class="button" href="/admin/inquiries/assign-all<%= qs(Object.assign({ tab: 'unassigned' }, params)) %>" data-modal data-modal-size="wide"><%- icon('users') %> Assign All</a>
+  </div>
+<% } %>
 <div class="table-wrap" role="region" aria-label="Inquiries" tabindex="0">
   <table>
     <thead>
@@ -77,8 +85,12 @@
           </td>
           <td><%= r.owner_first ? `${r.owner_first} ${r.owner_last}` : 'Unassigned' %></td>
           <td class="nowrap"><%= fmtDate(r.submitted_at, { year: false }) %></td>
-          <td>
-            <a class="button button-outline button-small" href="/admin/inquiries/<%= r.id %>"><%= !r.owner_first && user.can.can_edit_crm ? 'Assign' : 'Open' %><span class="visually-hidden"> inquiry from <%= nm(r) %></span></a>
+          <td class="row-actions">
+            <%# Assign (to the left of Open) is only for an unowned, open inquiry of a live contact, and only for people who can edit the CRM. It opens a pop-up; without JavaScript, the same form as a page. %>
+            <% if (!r.owner_first && user.can.can_edit_crm && !r.is_spam && !r.archived_at && !r.erased_at && ['new', 'contacted', 'in_conversation'].includes(r.status_code)) { %>
+              <a class="button button-small" href="/admin/inquiries/<%= r.id %>/assign<%= qs({ back: here }) %>" data-modal>Assign<span class="visually-hidden"> inquiry from <%= nm(r) %></span></a>
+            <% } %>
+            <a class="button button-outline button-small" href="/admin/inquiries/<%= r.id %>">Open<span class="visually-hidden"> inquiry from <%= nm(r) %></span></a>
           </td>
         </tr>
       <% }) %>
@@ -86,4 +98,4 @@
   </table>
 </div>
 <%- include('partials/pagination', { list: list, params: Object.assign({ tab: filters.tab }, params), base: '/admin/inquiries', noun: 'inquiries' }) %>
-<%- include('../partials/bottom') %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-assign.js'] }) %>

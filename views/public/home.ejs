@@ -14,31 +14,44 @@
 <%- include('../partials/head', { title: title, description: description, styles: ['/css/public.css'] }) %>
 <%- include('../partials/public-header', { active: 'home' }) %>
 <main id="main">
+  <%#
+    Header (v0.5): fills one laptop screen on its own (public.css sets the
+    height from the window height minus the top bar), so nothing from "What
+    guides us" shows below it. Wide screens: text on the left and a large
+    photo on the right, a rectangle with rounded corners inside the page's
+    usual width (the diagonal, full-bleed version was tried and dropped after
+    review). Phones: stacked, text first. The text fades in first; the photo
+    fades in when its file has arrived. With JavaScript off everything is
+    simply there.
+  %>
   <section class="hero">
-    <div class="container hero-grid">
-      <div>
+    <div class="hero-grid">
+      <div class="hero-text">
         <% if (home.tagline.text) { %><p class="eyebrow"><%= home.tagline.text %></p><% } %>
         <h1><%= home.hero_headline.text %></h1>
         <div class="prose hero-intro"><%- md(home.hero_intro.text) %></div>
-        <div class="button-row">
-          <%# The one button on the page that gently "breathes" to draw the eye. %>
-          <a class="button button-cta breathe" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a>
+        <div class="button-row hero-buttons">
+          <%# The one button on the page that gently "breathes" to draw the eye (site.js repeats it). %>
+          <a class="button button-cta breathe" href="/get-involved/form?type=donor" data-inquiry-open="donor" data-breathe>Donate</a>
           <%# Both filled teal (v0.3); only Donate is orange. %>
           <a class="button" href="/about">About Us</a>
           <a class="button" href="/get-involved">Get Involved</a>
         </div>
       </div>
-      <%# The largest image above the fold loads straight away; everything below is lazy. %>
-      <%- include('partials/photo', { photo: home.hero_photo.photo, cls: 'photo hero-photo', placeholder: 'Leading photo: community project', eager: true, sizes: '(min-width: 860px) 50vw, 100vw' }) %>
+      <%# The photo's box is sized by the header, not by the image, so nothing moves when it arrives.
+          The largest image above the fold loads straight away; everything below is lazy. %>
+      <div class="hero-media">
+        <%- include('partials/photo', { photo: home.hero_photo.photo, cls: 'photo hero-photo', placeholder: 'Leading photo: community project', eager: true, fade: true, sizes: '(min-width: 1152px) 620px, (min-width: 860px) 55vw, 100vw' }) %>
+      </div>
     </div>
   </section>
 
   <%#
-    What guides us (v0.3): Mission, Vision and Values are three separate
-    blocks stacked one under another, each only as tall as its own text.
-    The values are small cards inside the Values block. Each label gets the
-    same treatment: the three block labels look alike, and so do the bold
-    value names.
+    What guides us (v0.5): two blocks. Mission is its own block. Vision and
+    Values are shown as ONE block: the vision text first, then the value
+    cards. They are still two separate fields in Site Management; only this
+    template joins them. The values are small cards, so each value name looks
+    alike.
   %>
   <section class="band" id="what-guides-us" aria-labelledby="guides-title" data-reveal>
     <div class="container">
@@ -49,11 +62,8 @@
           <div class="prose"><%- md(about.mission.text) %></div>
         </article>
         <article class="card card-flat card-static guide-block">
-          <h3 class="guide-label">Vision</h3>
-          <div class="prose"><%- md(about.vision.text) %></div>
-        </article>
-        <article class="card card-flat card-static guide-block">
-          <h3 class="guide-label">Values</h3>
+          <h3 class="guide-label">Vision and Values</h3>
+          <div class="prose guide-vision"><%- md(about.vision.text) %></div>
           <% if (valueCards.length) { %>
             <ul class="value-cards">
               <% valueCards.forEach(function (v) { %>
@@ -90,8 +100,8 @@
           <p class="eyebrow">Success story</p>
           <h2 id="story-title"><%= story.title %></h2>
           <p><%= excerpt(story.body, 260) %></p>
-          <p class="pill-row">
-            <a class="pill-link" href="<%= storyPath(story) %>">Read this story</a>
+          <p class="pill-row story-actions">
+            <a class="button" href="<%= storyPath(story) %>">Continue Reading<span class="visually-hidden">: <%= story.title %></span></a>
             <a class="pill-link" href="/stories">More stories</a>
           </p>
         </div>
@@ -106,15 +116,15 @@
     <%- include('partials/partners', { partners: partners }) %>
   </section>
 
-  <section class="band band-tint" aria-labelledby="cta-title">
+  <section class="band band-tint band-cta-large" aria-labelledby="cta-title">
     <div class="container cta" data-reveal>
       <div>
         <h2 class="h2-small" id="cta-title"><%= home.cta_heading.text %></h2>
         <p><%= home.cta_text.text %></p>
       </div>
       <div class="button-row">
-        <a class="button button-cta" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a>
-        <a class="button" href="/get-involved">Get Involved</a>
+        <a class="button button-cta button-large" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a>
+        <a class="button button-large" href="/get-involved">Get Involved</a>
       </div>
     </div>
   </section>

@@ -2,7 +2,7 @@
 
 **DRAFT – team to review**
 
-December 2, 2026. Updated for version 0.4.
+December 2, 2026. Updated for version 0.5.
 
 Check against the finished build before publishing.
 
@@ -42,6 +42,7 @@ Version 0.4 added these migrations in `src/db/migrations/`:
 | `20261204000600_v04_site` | `cms.content_version` gets `base_data`, `field_log` and `edit_no`; `uni.application_score.max_points`; `updated_at` on the tables Manage Data edits |
 | `20261204000700_v04_public` | Rebuilt report views behind the public numbers, new view `report.v_people_employed_by_month`, indexes for photos and stories, unique organization names (duplicates merged), one university application per team per problem, `crm.inquiry.submitted_name`, corrected Home mission text |
 | `20261204000800_v04_overdue_and_audit_protection` | A faster overdue-inquiry view, and a trigger that refuses UPDATE, DELETE and TRUNCATE on `core.audit_log` (the one exception is a contact erase) |
+| `20261205000100_v05_text` (version 0.5) | Wording only, no structure: document type "Use of Funds", the sample document's title, the Documents introduction, the privacy retention sentence, and marked placeholders for invented board members and partners. Each change applies only where the old text is still there. |
 
 The audit log trigger applies to every database role. If a developer must change the log by hand, that needs the trigger disabled by the database owner, and should be recorded.
 ### Reseed the demo data
@@ -105,9 +106,10 @@ The other test commands (`test:field-sync`, `test:conflict`, `test:handoff`, `te
 - one-time form tokens more than 7 days old;
 - sessions past their expiry time;
 - failed sign-in rows more than 90 days old, and finished sign-ins more than 2 years old (the privacy policy says sign-in records are kept 2 years);
+- emails in the email log (`crm.email_message`) more than 2 years old, the same limit as sign-in records (an AI reply draft that pointed at a removed email keeps its text);
 - in development only, saved email files in `storage/dev-emails/` more than 7 days old.
 
-It never touches the audit log, contacts, entries, photos or the email log. Run `npm run cleanup -- --dry-run` first to see the counts without removing anything. It is safe to run at any time and as often as you like.
+It never touches the audit log, contacts, entries or photos. Run `npm run cleanup -- --dry-run` first to see the counts without removing anything. It is safe to run at any time and as often as you like.
 
 **Schedule it.** Nothing else removes these rows, so the tables grow until it runs. The shortest age it uses is 1 day and the rows are small, so once a week is enough and once a month is acceptable. Run it with the production settings from one place only. `[TBD: how it is scheduled in production, and who owns it]`
 

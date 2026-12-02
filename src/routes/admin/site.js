@@ -319,11 +319,16 @@ async function renderEditor(req, res, ctx, { values = null, errors = {}, status 
 }
 // ---------------------------------------------------------------- routes
 router.get('/site', async (req, res) => {
+  const groups = await overview();
+  // ?page=<card id> opens that page's card; anything that is not a card id is
+  // ignored and the first page (Home) opens, so publishing stays three clicks.
+  const wanted = typeof req.query.page === 'string' ? req.query.page : '';
   res.render('admin/site/index', {
     title: 'Site Management',
     section: 'site',
     styles: ['/css/admin-site.css'],
-    groups: await overview(),
+    groups,
+    openId: groups.some((g) => g.id === wanted) ? wanted : null,
     canEdit: req.user.can.can_publish,
   });
 });
