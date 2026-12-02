@@ -42,7 +42,7 @@
             <p class="eyebrow"><%= s.pillar_name %> &middot; <%= fmtDate(s.published_at) %></p>
             <h2 class="card-title"><%= s.title %></h2>
             <p><%= excerpt(s.body, 150) %></p>
-            <p class="pill-row card-foot"><a class="pill-link" href="<%= storyPath(s) %>">Read this story<span class="visually-hidden">: <%= s.title %></span></a></p>
+            <p class="pill-row card-foot"><a class="button button-small" href="<%= storyPath(s) %>">Continue Reading<span class="visually-hidden">: <%= s.title %></span></a></p>
           </article>
         <% }) %>
       </div>

@@ -103,7 +103,7 @@ t.run(async ({ client, sql, knex, base }) => {
   const impact = await web.get('/impact?pillar=education');
   t.check('the Impact page has no "needs JavaScript" line', !/needs JavaScript/i.test(impact.text));
   t.check('...lists the places for a visitor without JavaScript', /<noscript>[\s\S]*class="map-list"[\s\S]*<\/noscript>/.test(impact.text));
-  t.check('...and its list link keeps the pillar filter', impact.text.includes('href="/projects?pillar=education">View as a list instead'));
+  t.check('...and its list link keeps the pillar filter', impact.text.includes('href="/projects?pillar=education">View Project List'));
   const filtered = await web.get('/projects?pillar=education');
   const allProjects = await web.get('/projects');
   const cards = (h) => (h.match(/class="card project-card/g) || []).length;
@@ -117,7 +117,7 @@ t.run(async ({ client, sql, knex, base }) => {
   const fs = require('node:fs');
   const publicCss = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'public', 'css', 'public.css'), 'utf8');
   const baseCss = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'public', 'css', 'base.css'), 'utf8');
-  t.check('the hero Donate animation runs three times, not for ever', /\.breathe\s*\{\s*animation:\s*breathe 3\.6s ease-in-out 3;/.test(publicCss));
+  t.check('the hero Donate animation runs three times (v0.5: 1.6 s each), not for ever', /\.breathe\s*\{\s*animation:\s*donate-breathe 1\.6s ease-in-out 3;/.test(publicCss));
   const skipZ = Number((baseCss.match(/\.skip-link\s*\{[^}]*z-index:\s*(\d+)/) || [])[1]);
   const headerZ = Number((publicCss.match(/\.site-header\s*\{[^}]*z-index:\s*(\d+)/) || [])[1]);
   t.check('the skip link sits above the sticky header', skipZ > headerZ, `${skipZ} vs ${headerZ}`);

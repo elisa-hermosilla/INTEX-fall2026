@@ -15,6 +15,12 @@
 //   - Touch: one finger scrolls the page; two fingers move and zoom the map.
 //   - Keyboard: Tab reaches the map and each pin; arrow keys move the map,
 //     + and - zoom, Enter opens a pin. This is Leaflet's own behavior, kept on.
+//
+// Pins (v0.5): clicking a pin, or pressing Enter on a focused pin, opens a
+// modal (the same native <dialog> shell as the inquiry form) instead of a small
+// map pop-up. Its details are fetched when it opens, from /impact/pin/<id>,
+// which returns only public data. Focus moves into the modal, Escape closes it
+// and focus goes back to the pin.
 
 (function () {
   'use strict';
@@ -53,33 +59,144 @@
     });
   }
 
-  // Popup content is built with DOM nodes and textContent (never HTML
-  // strings), so a project name can never be read as markup.
-  // v0.3: no link in the pop-up. There are no project pages to link to.
-  function popupFor(point) {
-    var wrap = document.createElement('div');
-    wrap.className = 'map-popup';
-    if (point.photo) {
-      var img = document.createElement('img');
-      img.src = point.photo;
-      img.alt = point.photoAlt || '';
-      img.width = 200;
-      img.height = 150;
-      img.loading = 'lazy';
-      wrap.appendChild(img);
+  // ---------------------------------------------------------------- pin modal
+  // Everything is built with DOM nodes and textContent (never HTML strings), so
+  // a project name can never be read as markup. The one exception is the
+  // description, which the server renders from Markdown with raw HTML switched
+  // off (the same text the pages show).
+  var dialog = document.getElementById('pin-dialog');
+  var canModal = Boolean(dialog && typeof dialog.showModal === 'function' && window.fetch);
+  var pinBody = dialog && dialog.querySelector('[data-pin-body]');
+  var pinScroll = dialog && dialog.querySelector('.dialog-scroll');
+  var pinOpener = null; // the pin that opened the modal, so focus can go back to it
+  var pinRequest = 0; // lets a late answer for an earlier pin be ignored
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function pinLink(href, className, text, hiddenText) {
+    var a = el('a', className, text);
+    a.href = href;
+    if (hiddenText) a.appendChild(el('span', 'visually-hidden', ': ' + hiddenText));
+    return a;
+  }
+
+  // The name, kind and place are already known from the pin, so they show at once.
+  function pinHeader(point) {
+    var frag = document.createDocumentFragment();
+    frag.appendChild(el('p', 'eyebrow', point.kind));
+    frag.appendChild(el('h2', 'pin-title h2-small', point.name));
+    frag.appendChild(el('p', 'muted', point.place));
+    return frag;
+  }
+
+  function showPinLoading(point) {
+    pinBody.textContent = '';
+    pinBody.appendChild(pinHeader(point));
+    pinBody.appendChild(el('p', 'dialog-loading', 'Loading the details…'));
+  }
+
+  function showPinFailure(point) {
+    pinBody.textContent = '';
+    pinBody.appendChild(pinHeader(point));
+    var p = el('p', null, 'The details could not be loaded. ');
+    p.appendChild(pinLink(point.url || '/projects', null, point.url ? 'Open the full profile' : 'See the project list'));
+    p.appendChild(document.createTextNode('.'));
+    pinBody.appendChild(p);
+  }
+
+  function showPinDetails(data) {
+    pinBody.textContent = '';
+    if (data.photos && data.photos.length) {
+      var figure = el('div', 'pin-photos');
+      data.photos.forEach(function (photo, i) {
+        var img = document.createElement('img');
+        img.src = photo.src;
+        img.alt = photo.alt || '';
+        img.width = photo.width;
+        img.height = photo.height;
+        if (i === 0) {
+          img.className = 'pin-photo-main'; // the first photo is large
+          figure.appendChild(img);
+        } else {
+          var thumbs = figure.querySelector('.pin-thumbs');
+          if (!thumbs) { thumbs = el('div', 'pin-thumbs'); figure.appendChild(thumbs); }
+          img.loading = 'lazy';
+          thumbs.appendChild(img);
+        }
+      });
+      pinBody.appendChild(figure);
     }
-    function line(text, tag, className) {
-      if (!text) return;
-      var node = document.createElement(tag);
-      if (className) node.className = className;
-      node.textContent = text;
-      wrap.appendChild(node);
+    pinBody.appendChild(el('p', 'eyebrow', data.pillar + ' · ' + data.kind));
+    pinBody.appendChild(el('h2', 'pin-title h2-small', data.name));
+    pinBody.appendChild(el('p', 'muted', data.place));
+    if (data.descriptionHtml) {
+      var desc = el('div', 'prose');
+      desc.innerHTML = data.descriptionHtml; // our own server's Markdown, raw HTML escaped
+      pinBody.appendChild(desc);
     }
-    line(point.kind, 'p', 'eyebrow');
-    line(point.name, 'strong');
-    line(point.place, 'p', 'small');
-    line(point.numbers, 'p', 'small');
-    return wrap;
+    if (data.numbers && data.numbers.length) {
+      var dl = el('dl', 'pin-numbers');
+      data.numbers.forEach(function (n) {
+        var row = el('div');
+        row.appendChild(el('dt', null, n.label));
+        row.appendChild(el('dd', null, n.value));
+        dl.appendChild(row);
+      });
+      pinBody.appendChild(dl);
+    }
+    if (data.story) {
+      var story = el('section', 'pin-story');
+      story.setAttribute('aria-label', 'Latest story');
+      story.appendChild(el('h3', null, data.story.title));
+      if (data.story.excerpt) story.appendChild(el('p', null, data.story.excerpt));
+      story.appendChild(pinLink(data.story.url, 'button button-small', 'Continue Reading', data.story.title));
+      pinBody.appendChild(story);
+    }
+    // A business is shown in full here; its own page stays for sharing.
+    if (data.profileUrl) {
+      var share = el('p', 'pin-profile');
+      share.appendChild(pinLink(data.profileUrl, 'pill-link', 'Open full profile'));
+      pinBody.appendChild(share);
+    }
+  }
+
+  function openPin(point, marker) {
+    // No <dialog> or fetch: a business goes to its own page, as it does with no script at all.
+    if (!canModal) {
+      if (point.url) window.location.href = point.url;
+      return;
+    }
+    pinOpener = marker;
+    var mine = ++pinRequest;
+    dialog.setAttribute('aria-label', point.name + (point.business ? ' (business)' : ' (project)'));
+    showPinLoading(point);
+    pinScroll.scrollTop = 0;
+    if (!dialog.open) dialog.showModal(); // focus moves into the modal
+    fetch('/impact/pin/' + encodeURIComponent(point.id), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (res) {
+        if (!res.ok) throw new Error('status ' + res.status);
+        return res.json();
+      })
+      .then(function (data) { if (mine === pinRequest) showPinDetails(data); })
+      .catch(function () { if (mine === pinRequest) showPinFailure(point); });
+  }
+
+  if (canModal) {
+    dialog.querySelector('[data-pin-close]').addEventListener('click', function () { dialog.close(); });
+    // A click on the dimmed area closes it. The box has no padding of its own (the inner
+    // area does), so a click that lands on the dialog element itself is outside the box.
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+    // Focus goes back to the pin that opened it (the browser does this too; this makes sure).
+    dialog.addEventListener('close', function () {
+      pinRequest++; // ignore a late answer
+      var pin = pinOpener && pinOpener.getElement && pinOpener.getElement();
+      if (pin) pin.focus();
+    });
   }
 
   // The wheel zooms only between "clicked or focused" and "pointer left".
@@ -123,19 +240,7 @@
 
         var spots = [];
         var selectedMarker = null;
-        // The pin whose pop-up is open, so Escape can close it and put focus
-        // back on that pin (A11Y-09). A keyboard user who opened a pop-up with
-        // Enter otherwise has to tab through it to get away.
-        var openMarker = null;
-        map.on('popupopen', function (event) { openMarker = event.popup._source || null; });
-        box.addEventListener('keydown', function (event) {
-          if (event.key !== 'Escape' || !openMarker || !openMarker.isPopupOpen()) return;
-          event.preventDefault();
-          var pin = openMarker;
-          pin.closePopup();
-          var el = pin.getElement && pin.getElement();
-          if (el) el.focus();
-        });
+        var selectedPoint = null;
         points.forEach(function (point) {
           if (isNaN(point.lat) || isNaN(point.lng)) return;
           var marker = L.marker([point.lat, point.lng], {
@@ -145,18 +250,26 @@
             alt: point.name,
             keyboard: true,
           });
-          marker.bindPopup(function () { return popupFor(point); }, { maxWidth: 240 });
+          // A click, or Enter or Space on a focused pin, opens the modal. (Leaflet 1.9
+          // only turns Enter into a click for its own pop-ups, so the key is handled here.)
+          marker.on('click', function () { openPin(point, marker); });
+          marker.on('keypress', function (event) {
+            var key = event.originalEvent && event.originalEvent.key;
+            if (key !== 'Enter' && key !== ' ') return;
+            event.originalEvent.preventDefault(); // Space must not scroll the page
+            openPin(point, marker);
+          });
           marker.addTo(map);
           spots.push([point.lat, point.lng]);
-          if (point.id === selectedId) selectedMarker = marker;
+          if (point.id === selectedId) { selectedMarker = marker; selectedPoint = point; }
         });
 
         if (selectedMarker) {
           // Arrived from a "Show ... on the map" button: go to that pin and
-          // open it. Several pins share a town, so zoom in close enough to
+          // open its modal. Several pins share a town, so zoom in close enough to
           // tell them apart.
           map.setView(selectedMarker.getLatLng(), 11);
-          selectedMarker.openPopup();
+          openPin(selectedPoint, selectedMarker);
         } else if (spots.length > 1) {
           map.fitBounds(spots, { padding: [30, 30], maxZoom: 9 });
         } else if (spots.length === 1) {

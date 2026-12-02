@@ -106,13 +106,52 @@ function projects({ pillarId = null } = {}) {
  * approved entries instead of three subqueries per project), with the same
  * field names projects() uses. Active projects with coordinates only.
  */
-function mapPoints() {
+function mapPoints({ id = null } = {}) {
   return withProjectPhoto(
     knex('v_map_points as m')
       .join('project as p', 'p.id', 'm.project_id')
+      .modify((q) => id && q.where('m.project_id', id))
       .orderBy(['m.name', 'm.project_id'])
-      .select('m.project_id as id', 'm.name', 'm.project_type as type', 'm.pillar_code', 'm.pillar_name', 'm.village', 'm.province', 'm.latitude', 'm.longitude', 'm.people_served', 'm.visits', 'm.last_updated')
+      .select('m.project_id as id', 'm.name', 'm.project_type as type', 'm.pillar_code', 'm.pillar_name', 'm.village', 'm.province', 'm.latitude', 'm.longitude', 'm.people_served', 'm.visits', 'm.last_updated', 'm.description', 'p.slug', 'p.start_date', 'p.photo_id as cover_photo_id')
   );
+}
+
+/**
+ * Everything the map pin pop-up shows for one place (v0.5), from the same
+ * public sources as the pages:
+ *   - the place itself from report.v_map_points, so only an ACTIVE project or
+ *     business with a position can be asked for (anything else is null);
+ *   - photos only through report.v_publishable_photo (consent given, not
+ *     hidden, entry approved, not waiting for review): the chosen cover photo
+ *     first, then the newest photos of its entries, up to `photoLimit`;
+ *   - a business's latest approved figures from report.v_business_latest_metrics;
+ *   - the newest story through report.v_public_story (published, dated today
+ *     or earlier, consent in place).
+ * Returns null when the place is not public. Nothing here reads a field entry,
+ * photo or person table on its own.
+ */
+async function placeDetails(id, { photoLimit = 4 } = {}) {
+  const place = (await mapPoints({ id }))[0];
+  if (!place) return null;
+  const isBusiness = place.type === 'business';
+  const [cover, entryPhotos, metrics, storyRows] = await Promise.all([
+    place.cover_photo_id ? knex('v_publishable_photo as ph').where('ph.id', place.cover_photo_id).select('ph.id', 'ph.width', 'ph.height', 'ph.alt_text') : [],
+    knex('v_publishable_photo as ph')
+      .join('field_entry as fe', 'fe.id', 'ph.entry_id')
+      .where('fe.project_id', id)
+      .orderBy([{ column: 'ph.created_at', order: 'desc' }, { column: 'ph.id', order: 'desc' }])
+      .limit(photoLimit)
+      .select('ph.id', 'ph.width', 'ph.height', 'ph.alt_text'),
+    isBusiness ? knex('v_business_latest_metrics').where({ project_id: id }).first() : null,
+    knex('v_public_story as s')
+      .where('s.project_id', id)
+      .orderBy([{ column: 's.published_at', order: 'desc' }, { column: 's.id', order: 'desc' }])
+      .limit(1)
+      .select(...STORY_CARD_COLUMNS, knex.raw('left(s.body, 1200) as body')),
+  ]);
+  const seen = new Set();
+  const photos = [...cover, ...entryPhotos].filter((ph) => !seen.has(ph.id) && seen.add(ph.id)).slice(0, photoLimit).map((ph) => ({ id: ph.id, width: ph.width, height: ph.height, alt: ph.alt_text || '' }));
+  return { place, photos, metrics: metrics || null, story: storyRows[0] || null };
 }
 
 /**
@@ -274,6 +313,6 @@ async function keyResults() {
 }
 
 module.exports = {
-  pageBlocks, headline, pillars, pillarResults, pillarGoals, projects, mapPoints, completedProjectsPeopleServed, businesses, businessBySlug, businessMonthly, allBusinessMonthly,
+  pageBlocks, headline, pillars, pillarResults, pillarGoals, projects, mapPoints, placeDetails, completedProjectsPeopleServed, businesses, businessBySlug, businessMonthly, allBusinessMonthly,
   stories, storyCount, story, boardMembers, partners, documents, openProblems, rubricCriteria, keyResults,
 };

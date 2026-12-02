@@ -10,7 +10,6 @@
       <p class="muted"><%= story.project_name %> &middot; <%= fmtDate(story.published_at) %></p>
       <%- include('partials/photo', { photo: story.photo, placeholder: 'Story photo', eager: true, sizes: '(min-width: 860px) 46rem, 100vw' }) %>
       <div class="prose story-body"><%- md(story.body) %></div>
-      <p class="small muted">Stories come from field staff and are published only after review, with the consent of everyone named or shown. Anyone can withdraw their consent at any time.</p>
     </div>
   </article>
 
@@ -24,7 +23,7 @@
               <%- include('partials/photo', { photo: s.photo, placeholder: 'Story photo' }) %>
               <p class="eyebrow"><%= s.pillar_name %> &middot; <%= fmtDate(s.published_at) %></p>
               <h3 class="card-title"><%= s.title %></h3>
-              <p class="pill-row card-foot"><a class="pill-link" href="<%= storyPath(s) %>">Read this story<span class="visually-hidden">: <%= s.title %></span></a></p>
+              <p class="pill-row card-foot"><a class="button button-small" href="<%= storyPath(s) %>">Continue Reading<span class="visually-hidden">: <%= s.title %></span></a></p>
             </article>
           <% }) %>
         </div>

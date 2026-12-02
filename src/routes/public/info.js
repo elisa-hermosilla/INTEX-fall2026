@@ -52,6 +52,8 @@ function mapPoint(p) {
     numbers: parts.join(' \u00b7 '),
     photo: p.photo ? `/media/${p.photo.id}/400` : '',
     photoAlt: p.photo ? p.photo.alt || '' : '',
+    // A business has its own page: the no-JavaScript fallback and the shareable address.
+    url: isBusiness && p.slug ? `/businesses/${encodeURIComponent(p.slug)}` : '',
   };
 }
 
@@ -86,7 +88,7 @@ router.get('/impact', async (req, res) => {
     page, pillars, mapPillar, chartHtml, selected,
     pointCount: points.length,
     // The no-JavaScript page lists the same places, in words.
-    placeList: points.map((p) => ({ name: p.name, kind: p.kind, place: p.place, numbers: p.numbers })),
+    placeList: points.map((p) => ({ name: p.name, kind: p.kind, place: p.place, numbers: p.numbers, url: p.url })),
     // "Includes N people served by completed projects": those projects are history
     // and stay in the totals, but have no pin, so this reconciles the pins with the headline.
     completedPeople,
@@ -94,6 +96,48 @@ router.get('/impact', async (req, res) => {
     // Put in the page as a JSON data block (not a script that runs). "<" is
     // written as \u003c so no project name can close the block early.
     mapData: JSON.stringify(points).replace(/</g, '\\u003c'),
+  });
+});
+
+// ---------------------------------------------------------------- Impact map: one pin's details
+// v0.5: clicking a pin opens a pop-up (modal) that map.js fills from this small
+// JSON route when it opens, so the map page does not carry every place's
+// photos, text and story up front.
+//
+// Only public data leaves here. q.placeDetails reads the same public views as
+// the pages (report.v_map_points, v_publishable_photo, v_public_story,
+// v_business_latest_metrics): an inactive place, a photo without consent or
+// still waiting for review, and a story that is unpublished or dated in the
+// future are simply not in it. An id that is not plain digits, or that is not a
+// public place, is a 404 with a small JSON body (never a 500).
+router.get('/impact/pin/:id', async (req, res) => {
+  const id = v.toId(req.params.id);
+  const details = id ? await q.placeDetails(id) : null;
+  res.set('Cache-Control', 'public, max-age=60'); // same minute as the pages
+  if (!details) return res.status(404).json({ error: 'not_found' });
+  const { place, photos, metrics, story } = details;
+  const isBusiness = place.type === 'business';
+  const numbers = [];
+  if (!isBusiness || Number(place.people_served) > 0) numbers.push({ label: 'People served', value: fmtNumber(place.people_served) });
+  if (isBusiness) {
+    numbers.push({ label: 'People employed', value: metrics && metrics.employees !== null ? fmtNumber(metrics.employees) : 'Not yet reported' });
+    numbers.push({ label: 'Started', value: place.start_date ? fmtDate(place.start_date) : 'Date to come' });
+    // There is no "progress toward self-sustaining" figure in the data (a team
+    // decision: nothing public is typed in by hand), so none is shown.
+  }
+  return res.json({
+    id: place.id,
+    business: isBusiness,
+    kind: isBusiness ? 'Business' : 'Project',
+    name: place.name,
+    place: `${place.village}, ${place.province}`,
+    pillar: place.pillar_name,
+    // Rendered by the same Markdown that renders the pages (raw HTML is escaped).
+    descriptionHtml: markdown.render(place.description),
+    photos: photos.map((ph, i) => ({ src: `/media/${ph.id}/${i === 0 ? 800 : 400}`, width: ph.width, height: ph.height, alt: ph.alt })),
+    numbers,
+    story: story ? { title: story.title, excerpt: markdown.excerpt(story.body, 220), url: res.locals.storyPath(story) } : null,
+    profileUrl: isBusiness && place.slug ? `/businesses/${encodeURIComponent(place.slug)}` : '',
   });
 });
 
