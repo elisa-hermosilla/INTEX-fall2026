@@ -1,26 +1,25 @@
 <%#
   The one place the logo is put on a page. The image files are made by
-  scripts/build-brand.js and live in public/brand/.
+  scripts/build-brand.js from the team's corrected brand set and live in
+  public/brand/.
 
   Locals:
-    variant  'white'   the white icon with the name as text beside it (teal backgrounds)
-             'color'   the color icon with the name as text beside it (light backgrounds)
-             'icon'    the icon alone; add tone: 'white' on teal. It is the only
-                       label there, so it carries the alt text.
-             'stacked' the full color logo, icon above the name (light backgrounds)
-    name, sub  the two lines of text beside the icon ('white' and 'color' only)
-    size       icon width and height in pixels (default 40)
-    onDark     older spelling of variant: 'white'; still accepted
+    variant  'white'   the horizontal logo in white (teal bands: public top bar
+                       and footer, admin sidebar)
+             'color'   the horizontal logo in color (light backgrounds)
+             'stacked' the color logo with the icon above the name (sign-in pages)
+             'icon'    the icon alone; add tone: 'white' on teal
+    size     icon width and height in pixels ('icon' only, default 40)
+    label    a short text shown after the logo, for example "Admin"
+    onDark   older spelling of variant: 'white'; still accepted
 
-  Why the name is text and not the horizontal logo picture: the horizontal
-  artwork we were given misspells "Association" (see scripts/build-brand.js).
-  Real text is also sharper, readable by screen readers and costs no download.
-  Because the name is written beside it, the icon's alt text is empty; where
-  a picture is the only label ('icon', 'stacked') the alt text is the name.
-  width and height are always set so the page does not shift while loading.
+  v0.5: the horizontal logo is now a picture. Before, its artwork misspelled
+  "Association", so the page showed the icon with the name typed beside it.
+  The picture is the only label, so its alt text is the organization's full
+  name. width and height are always set so the page does not shift while
+  the picture loads.
 %><%
   const logoVariant = locals.variant || (locals.onDark ? 'white' : 'color');
   const logoSize = locals.size || 40;
   const LOGO_ALT = 'Solomon Rise & Care Association';
-%><% if (logoVariant === 'stacked') { %><img class="logo-stacked" src="/brand/logo-stacked-color.png" srcset="/brand/logo-stacked-color@2x.png 2x" alt="<%= LOGO_ALT %>" width="168" height="122"><% } else if (logoVariant === 'icon') { const tone = locals.tone === 'white' ? 'white' : 'color'; %><img class="logo-mark" src="/brand/icon-<%= tone %>.png" srcset="/brand/icon-<%= tone %>@2x.png 2x" alt="<%= LOGO_ALT %>" width="<%= logoSize %>" height="<%= logoSize %>"><% } else { %><img class="logo-mark" src="/brand/icon-<%= logoVariant === 'white' ? 'white' : 'color' %>.png" srcset="/brand/icon-<%= logoVariant === 'white' ? 'white' : 'color' %>@2x.png 2x" alt="" width="<%= logoSize %>" height="<%= logoSize %>">
-<span class="brand-text"><%= locals.name || 'Solomon' %><% if (locals.sub !== false) { %><small><%= locals.sub || 'Rise & Care Association' %></small><% } %></span><% } %>
+%><% if (logoVariant === 'stacked') { %><img class="logo-stacked" src="/brand/logo-stacked-color.png" srcset="/brand/logo-stacked-color@2x.png 2x" alt="<%= LOGO_ALT %>" width="168" height="121"><% } else if (logoVariant === 'icon') { const tone = locals.tone === 'white' ? 'white' : 'color'; %><img class="logo-mark" src="/brand/icon-<%= tone %>.png" srcset="/brand/icon-<%= tone %>@2x.png 2x" alt="<%= LOGO_ALT %>" width="<%= logoSize %>" height="<%= logoSize %>"><% } else { const tone = logoVariant === 'white' ? 'white' : 'color'; %><img class="logo-full" src="/brand/logo-full-<%= tone %>.png" srcset="/brand/logo-full-<%= tone %>@2x.png 2x" alt="<%= LOGO_ALT %>" width="176" height="40"><% if (locals.label) { %><span class="brand-label"><%= label %></span><% } %><% } %>

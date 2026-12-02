@@ -174,9 +174,12 @@ dialog.preview-dialog {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding-bottom: var(--space-3);
-  margin-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border);
+  /* A small copy of the live top bar: white logo and white text on the teal band. */
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--accent-band);
+  color: var(--accent-text);
   font-family: var(--font-display);
   font-weight: 700;
 }
@@ -186,7 +189,7 @@ dialog.preview-dialog {
   font-family: var(--font-body);
   font-weight: 400;
   font-size: 0.8rem;
-  color: var(--ink-muted);
+  color: var(--on-accent-muted); /* on the teal band */
 }
 
 .preview-block {

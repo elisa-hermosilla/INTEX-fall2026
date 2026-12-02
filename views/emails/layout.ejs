@@ -49,9 +49,9 @@
 <tr><td align="center" style="padding:24px 12px;">
 
   <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;">
-    <%# White header in both light and dark mode: the color logo needs it. %>
+    <%# White header in both light and dark mode. The logo file has its own white background (v0.5), so it stays readable even where a mail program darkens the header. %>
     <tr><td align="center" bgcolor="<%= C.surface %>" style="padding:24px 24px 20px;background:<%= C.surface %>;border:1px solid <%= C.border %>;border-bottom:4px solid <%= C.accent %>;border-radius:10px 10px 0 0;">
-      <a href="<%= baseUrl %>/" style="text-decoration:none;"><img src="<%= baseUrl %>/brand/logo-stacked-color@2x.png" width="168" height="122" alt="Solomon Rise &amp; Care Association" style="display:block;border:0;width:168px;height:122px;font-family:<%= FONT %>;font-size:18px;line-height:1.3;font-weight:700;color:<%= C.ink %>;"></a>
+      <a href="<%= baseUrl %>/" style="text-decoration:none;"><img src="<%= baseUrl %>/brand/logo-email@2x.png" width="220" height="50" alt="Solomon Rise &amp; Care Association" style="display:block;border:0;width:220px;height:50px;font-family:<%= FONT %>;font-size:18px;line-height:1.3;font-weight:700;color:<%= C.ink %>;"></a>
     </td></tr>
 
     <tr><td class="card pad" bgcolor="<%= C.surface %>" style="padding:32px 40px 24px;background:<%= C.surface %>;border-left:1px solid <%= C.border %>;border-right:1px solid <%= C.border %>;font-family:<%= FONT %>;font-size:16px;line-height:1.55;color:<%= C.ink %>;">

@@ -45,8 +45,25 @@
   color: var(--on-accent-muted);
 }
 
-.sidebar-brand .brand-text small {
+/* The horizontal logo picture in the sidebar (v0.5), and the small word
+   after it that says which site this is. */
+.sidebar-brand .logo-full {
+  display: block;
+  width: 176px;
+  max-width: 100%;
+  height: auto;
+}
+
+.sidebar-brand {
+  flex-wrap: wrap;
+}
+
+.brand-label {
   font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--on-accent-muted);
 }
 
 .sidebar summary {

@@ -90,6 +90,16 @@ main [tabindex] {
   flex: none;
 }
 
+/* The horizontal logo picture (v0.5). Its file is 176 x 40; it may shrink on
+   a narrow phone but never stretches, and keeps its shape. */
+.logo-full {
+  display: block;
+  width: 176px;
+  max-width: 100%;
+  height: auto;
+  flex: none;
+}
+
 .main-nav {
   margin-left: auto; /* pushes the items fully to the right */
 }
