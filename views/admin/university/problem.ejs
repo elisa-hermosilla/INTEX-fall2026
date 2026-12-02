@@ -1,4 +1,4 @@
-<%# One problem with its applications. Locals: problem, applications, maxScore, descriptionHtml. %>
+<%# One problem with its applications. Locals: problem, applications (each with its own max_score: the points the criteria were worth when it was scored), descriptionHtml. %>
 <%- include('../partials/top', { styles: ['/css/admin-updates.css'] }) %>
 <a class="back-link" href="/admin/university?tab=problems"><%- icon('arrow-left') %> Back</a>
 <div class="page-head">
@@ -24,7 +24,7 @@
                   <td><a href="/admin/university/applications/<%= a.id %>"><%= a.team_name %></a><br><span class="small muted"><%= a.university %><% if (a.team_size) { %> &middot; <%= a.team_size %> students<% } %> &middot; lead <%= a.first_name %> <%= a.last_name %></span></td>
                   <td class="nowrap"><%= fmtDate(a.submitted_at) %></td>
                   <td><span class="pill <%= pillClass(a.status) %>"><%= a.status_label %></span></td>
-                  <td class="num"><% if (a.average_score !== null) { %><strong><%= Number(a.average_score) %></strong> of <%= maxScore %><br><span class="small muted"><%= a.reviewers %> reviewer<%= a.reviewers === 1 ? '' : 's' %></span><% } else { %><span class="muted">Not scored</span><% } %></td>
+                  <td class="num"><% if (a.average_score !== null) { %><strong><%= Number(a.average_score) %></strong> of <%= a.max_score %><br><span class="small muted"><%= a.reviewers %> reviewer<%= a.reviewers === 1 ? '' : 's' %></span><% } else { %><span class="muted">Not scored</span><% } %></td>
                   <td><a class="button button-outline button-small" href="/admin/university/applications/<%= a.id %>">Open<span class="visually-hidden"> <%= a.team_name %></span></a></td>
                 </tr>
               <% }) %>

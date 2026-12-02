@@ -53,7 +53,7 @@
             <%- include('partials/photo', { photo: p.photo, placeholder: 'Project photo' }) %>
             <h3 class="card-title"><%= p.name %></h3>
             <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= p.village %>, <%= p.province %></p>
-            <p><%= p.description %></p>
+            <div class="prose"><%- md(p.description) %></div>
             <% if (p.type !== 'business' || Number(p.people_served) > 0) { %><p class="small muted"><%= fmtNumber(p.people_served) %> people served &middot; <%= fmtNumber(p.visits) %> visits</p><% } %>
             <p class="pill-row card-foot">
               <% if (p.type === 'business') { %><a class="pill-link" href="/businesses/<%= p.slug %>">Business profile<span class="visually-hidden">: <%= p.name %></span></a><% } %>

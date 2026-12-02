@@ -43,7 +43,7 @@ router.get('/', async (req, res) => {
   const [home, about, results, stories, partners] = await Promise.all([q.pageBlocks('home'), q.pageBlocks('about'), q.headline(), q.stories({ limit: 1 }), q.partners()]);
   res.render('public/home', {
     title: 'Solomon Rise & Care Association',
-    description: home.hero_intro.text,
+    description: markdown.excerpt(home.hero_intro.text, 160),
     home, about, results, story: stories[0] || null, partners,
   });
 });
@@ -69,7 +69,7 @@ router.get('/get-involved', async (req, res) => {
   // this page. The form now has its own address.
   if (req.query.type) return res.redirect(`/get-involved/form?type=${encodeURIComponent(String(req.query.type).slice(0, 30))}`);
   const page = await q.pageBlocks('get-involved');
-  return res.render('public/get-involved', { title: 'Get Involved', description: page.intro.text, page });
+  return res.render('public/get-involved', { title: 'Get Involved', description: markdown.excerpt(page.intro.text, 160), page });
 });
 
 // The inquiry form on its own page: the no-JavaScript fallback, the target
@@ -130,7 +130,7 @@ router.get('/pillars/:slug', async (req, res) => {
   ]);
   return res.render('public/pillar', {
     title: `${pillar.name}: goals, projects and results`,
-    description: pillar.intro,
+    description: markdown.excerpt(page.intro.text || pillar.intro, 160),
     pillar, pillars, page, results, goals, projects, story: stories[0] || null,
   });
 });

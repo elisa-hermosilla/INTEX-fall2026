@@ -103,6 +103,17 @@
     </table>
   </div>
 <% } %>
+<%# Paged at 50 rows (LOAD-09); the tab, search and filters are kept when moving between pages. %>
+<%
+  const pageLink = (n) => '/admin/university' + qs(Object.assign({}, keep, { page: n }));
+%>
+<div class="pagination">
+  <span>Showing <%= (locals.queue || locals.reports || locals.problems).length %> of <%= fmtNumber(total) %><%= pages > 1 ? ' · page ' + page + ' of ' + pages : '' %></span>
+  <span class="button-row">
+    <% if (page > 1) { %><a class="button button-outline button-small" href="<%= pageLink(page - 1) %>">Previous</a><% } %>
+    <% if (page < pages) { %><a class="button button-outline button-small" href="<%= pageLink(page + 1) %>">Next</a><% } %>
+  </span>
+</div>
 <%# The New Problem pop-up holds the visual editor, so its files load on this page. %>
 <% if (tab === 'problems' && user.can.can_publish) { %><%- include('../partials/editor-assets') %><% } %>
 <%- include('../partials/bottom') %>

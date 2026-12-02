@@ -1,0 +1,27 @@
+<%#
+  The banner on an editor and on the history page when a record has a draft
+  that is not published yet (v0.4, SITE-04). There is one draft per page, so it
+  names every section with unpublished changes and who made them:
+  "Our history (edited by Mele, Dec 1)".
+  Locals: record, base, pending ([{ label, text }]), canEdit, back (address to
+  return to after discarding; optional).
+%>
+<div class="alert alert-info draft-banner">
+  <div>
+    <p><%= record.name %> has a draft that is not published yet.</p>
+    <% if (pending.length) { %>
+      <ul class="draft-sections">
+        <% pending.forEach(function (s) { %><li><%= s.text %></li><% }) %>
+      </ul>
+    <% } %>
+  </div>
+  <% if (canEdit) { %>
+    <form class="inline-form" method="post" action="<%= base %>/discard" data-confirm="Discard the draft of <%= record.name %>? This throws away every unpublished change listed here. The published version stays as it is.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (locals.back) { %><input type="hidden" name="back" value="<%= back %>"><% } %>
+      <button class="link-button" type="submit">Discard the draft</button>
+    </form>
+    <%# Publishing goes through the confirm step, which lists everything that will go live. %>
+    <a href="<%= base %>/publish<%= locals.from ? '?from=' + encodeURIComponent(from) : '' %>">Publish the draft</a>
+  <% } %>
+</div>

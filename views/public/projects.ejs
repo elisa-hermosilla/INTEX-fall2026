@@ -44,7 +44,7 @@
             <p class="eyebrow"><%= p.pillar_name %></p>
             <h3 class="card-title"><%= p.name %></h3>
             <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= p.village %>, <%= p.province %></p>
-            <p><%= p.description %></p>
+            <div class="prose"><%- md(p.description) %></div>
             <p class="small muted"><%= fmtNumber(p.people_served) %> people served &middot; <%= fmtNumber(p.visits) %> visits<% if (p.last_updated) { %> &middot; updated <%= fmtDate(p.last_updated) %><% } %></p>
             <%- mapButton(p) %>
           </article>
@@ -56,7 +56,7 @@
   <section class="band band-follow" id="businesses" aria-labelledby="business-title">
     <div class="container">
       <h2 class="visually-hidden" id="business-title">Businesses</h2>
-      <p class="section-intro"><%= page.intro.text %></p>
+      <div class="prose section-intro"><%- md(page.intro.text) %></div>
       <% if (businesses.length === 0) { %><p class="muted">Business profiles will appear here.</p><% } %>
       <div class="grid grid-3" data-reveal-group>
         <% businesses.forEach(function (b) { %>

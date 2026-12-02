@@ -1,0 +1,44 @@
+<%#
+  The confirm step before publishing (v0.4, SITE-04). There is one draft per
+  page, so publishing makes EVERY section with unpublished changes live,
+  including another person's unfinished work. This page lists them all, with
+  who edited each and when, and asks for a yes.
+  An ordinary page and form: it works without JavaScript.
+  Locals: record, base, from (section key or null), backHref, own, others
+  ([{ label, text }]), token (the draft's version, so a draft saved again
+  after this page was shown is not published unseen).
+%>
+<%- include('../partials/top') %>
+<a class="back-link" href="<%= backHref %>"><%- icon('arrow-left', { size: 18 }) %> Back</a>
+<div class="page-head">
+  <div>
+    <h1>Publish <%= record.name %></h1>
+    <p>Check what will go live on the public site.</p>
+  </div>
+</div>
+
+<% if (own.length === 0 && others.length === 0) { %>
+  <div class="alert alert-info">There are no unpublished changes on <%= record.name %>, so there is nothing to publish.</div>
+  <p><a class="button button-outline" href="<%= backHref %>">Back</a></p>
+<% } else { %>
+  <section class="card" aria-labelledby="publish-list">
+    <% if (own.length) { %>
+      <h2 id="publish-list">You are publishing</h2>
+      <ul class="draft-sections"><% own.forEach(function (s) { %><li><%= s.text %></li><% }) %></ul>
+    <% } %>
+    <% if (others.length) { %>
+      <% if (!own.length) { %><h2 id="publish-list">You are publishing</h2><% } %>
+      <p class="publish-also"><strong>Publishing will also publish:</strong> <%= others.map(function (s) { return s.text; }).join('; ') %></p>
+      <p class="hint">A page has one draft. Everything listed goes live together. To keep a section back, discard the draft from the history page, or ask the person named to finish it first.</p>
+    <% } %>
+    <form method="post" action="<%= base %>/publish-draft" class="button-row">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="confirm" value="1">
+      <input type="hidden" name="_version" value="<%= token %>">
+      <input type="hidden" name="back" value="<%= backHref %>">
+      <button class="button" type="submit"><%- icon('check') %> Publish</button>
+      <a class="button button-outline" href="<%= backHref %>">Cancel</a>
+    </form>
+  </section>
+<% } %>
+<%- include('../partials/bottom') %>

@@ -3,10 +3,13 @@
   inquiry form: a summary at the top that takes focus and links to each field
   with a problem. Use it together with the helpers from src/view-helpers.js:
 
-    <%- include('../partials/form-errors', { errors }) %>          (path as needed)
-    <label for="email">Email</label>
-    <input id="email" name="email" <%- fieldAria(errors, 'email') %>>
-    <%- fieldError(errors, 'email') %>
+    include this partial at the top of the form, passing { errors }
+    (path as needed), then for each input:
+      label for="email"
+      input id="email" name="email" with the attributes from fieldAria(errors, 'email')
+      then the message from fieldError(errors, 'email')
+    (the three helpers are in src/view-helpers.js; written out with the
+    template tags they would end this comment early)
 
   and put errorTitle(title, errors) in the page title, so a screen reader
   user hears "Error:" as soon as the page loads.

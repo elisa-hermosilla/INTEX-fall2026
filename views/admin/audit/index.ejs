@@ -1,6 +1,6 @@
 <%#
   Audit Log. Locals: rows, filters, users, tables, actions, periods, total,
-  page, hasMore, show(), filtersOpen.
+  cursor, nextCursor, hasMore, show(), filtersOpen.
   Search and filters are an ordinary GET form (the shared list header), so a
   filtered view has its own address. More rows load as the reader scrolls;
   the "Load more" link does the same job without JavaScript.
@@ -43,7 +43,7 @@
           <td><span class="pill pill-closed"><%= r.action.replace(/_/g, ' ') %></span></td>
           <td><%= r.schema_name %>.<%= r.table_name %><% if (r.record_id) { %><br><span class="small muted">#<%= r.record_id.length > 12 ? r.record_id.slice(0, 8) + '…' : r.record_id %></span><% } %></td>
           <td>
-            <%= r.summary || '' %>
+            <%= r.summary || '' %><% if (r.target) { %> (<%= r.target %>)<% } %>
             <% if (r.changes) { %>
               <details class="changes">
                 <summary>Old and new values<span class="visually-hidden"> for record <%= r.record_id %></span></summary>
@@ -68,7 +68,11 @@
   </table>
 </div>
 
+<%# One batch of at most 50 rows. "Load more" is a link to the rows older than the last one above; with JavaScript the next batch is added as you scroll. %>
+<% if (cursor || pageNumber > 1) { %>
+  <p><a href="/admin/audit<%= qs(current) %>">Back to the newest records</a></p>
+<% } %>
 <% if (hasMore) { %>
-  <a class="load-more" data-load-more="#audit-rows" href="/admin/audit<%= qs(Object.assign({}, current, { page: page + 1 })) %>">Load more</a>
+  <a class="load-more" data-load-more="#audit-rows" href="/admin/audit<%= qs(Object.assign({}, current, { before: nextCursor })) %>">Load more</a>
 <% } %>
 <%- include('../partials/bottom') %>

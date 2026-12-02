@@ -12,7 +12,7 @@
     <article class="card card-pinned">
       <span class="icon-tile"><%- icon(p.icon || 'check', { size: 24 }) %></span>
       <<%= tag %> class="card-title"><%= p.name %></<%= tag %>>
-      <p><%= p.intro %></p>
+      <div class="prose card-intro"><%- md(p.intro) %></div>
       <p class="card-foot"><a class="pill-link" href="/pillars/<%= p.slug %>"><%= linkText(p) %></a></p>
     </article>
   <% }) %>

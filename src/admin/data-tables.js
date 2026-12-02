@@ -41,6 +41,8 @@
 //   unique      no other row may have the same value
 //   slugFrom    fill from another field when left empty
 //   timestamp   a date field stored in a timestamp column
+//   minDate / maxDate   'YYYY-MM-DD' bounds for a date field (default 1900 to 2100)
+//   uniqueTogether (table level)  field names that must be unique as a group
 
 const STAFF = { table: 'core.staff_user', labelSql: "first_name || ' ' || last_name", order: 'first_name' };
 // Owners must be active staff who may edit the CRM (team decision "Inquiry ownership").
@@ -111,7 +113,7 @@ module.exports = [
       { name: 'province_id', label: 'Province', type: 'select', required: true, lookup: { table: 'core.province', label: 'name', order: 'name' } },
       { name: 'latitude', label: 'Latitude', type: 'number', min: -90, maxValue: 90, hint: 'Map pin position, for example -9.4456. South is negative.' },
       { name: 'longitude', label: 'Longitude', type: 'number', min: -180, maxValue: 180, hint: 'For example 159.9729.' },
-      { name: 'start_date', label: 'Start date', type: 'date' },
+      { name: 'start_date', label: 'Start date', type: 'date', minDate: '1990-01-01', maxDate: '2100-12-31' },
       { name: 'photo_id', label: 'Cover photo', type: 'photo' },
     ],
   },
@@ -129,7 +131,7 @@ module.exports = [
     list: ['name', 'website', 'is_public_partner', 'partner_sort_order', 'logo_photo_id'],
     note: 'Organizations ticked as public partners appear under Current partners on the Home page, with their logo when one is uploaded.',
     fields: [
-      { name: 'name', label: 'Name', type: 'text', max: 200, required: true },
+      { name: 'name', label: 'Name', type: 'text', max: 200, required: true, unique: true },
       { name: 'website', label: 'Website', type: 'text', max: 255, pattern: /^https?:\/\/\S+$/i, hint: 'Full address starting with https://' },
       { name: 'is_public_partner', label: 'Show as a current partner on the public site', type: 'checkbox' },
       { name: 'logo_photo_id', label: 'Logo', type: 'photo' },
@@ -247,6 +249,8 @@ module.exports = [
     search: ['country', 'state_province'],
     list: ['country', 'state_province'],
     note: 'The choices in the "Country / state" dropdown on the inquiry form.',
+    // The same country and state (ignoring capitals) cannot be listed twice.
+    uniqueTogether: ['country', 'state_province'],
     fields: [
       { name: 'country', label: 'Country', type: 'text', max: 100, required: true },
       { name: 'state_province', label: 'State or province', type: 'text', max: 100, hint: 'Leave empty for a whole country.' },
@@ -313,7 +317,7 @@ module.exports = [
     fields: [
       { name: 'created_at', label: 'When', type: 'datetime' },
       { name: 'to_email', label: 'To', type: 'text' },
-      { name: 'email_type', label: 'Type', type: 'select', options: options('auto_reply', 'owner_notification', 'staff_reply', 'donor_update', 'mfa_code', 'invite', 'account_ready', 'university', 'other') },
+      { name: 'email_type', label: 'Type', type: 'select', options: options('auto_reply', 'owner_notification', 'staff_reply', 'donor_update', 'mfa_code', 'invite', 'account_ready', 'password_reset', 'password_changed', 'university', 'other') },
       { name: 'subject', label: 'Subject', type: 'text' },
       { name: 'status', label: 'Status', type: 'select', options: options('queued', 'sent', 'failed') },
       { name: 'sent_by_user_id', label: 'Sent by', type: 'select', lookup: STAFF, emptyLabel: 'System' },

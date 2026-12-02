@@ -19,7 +19,7 @@
       <div>
         <% if (home.tagline.text) { %><p class="eyebrow"><%= home.tagline.text %></p><% } %>
         <h1><%= home.hero_headline.text %></h1>
-        <p><%= home.hero_intro.text %></p>
+        <div class="prose hero-intro"><%- md(home.hero_intro.text) %></div>
         <div class="button-row">
           <%# The one button on the page that gently "breathes" to draw the eye. %>
           <a class="button button-cta breathe" href="/get-involved/form?type=donor" data-inquiry-open="donor">Donate</a>

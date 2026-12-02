@@ -19,23 +19,29 @@ const express = require('express');
 const knex = require('../../db/knex');
 const audit = require('../../services/audit');
 const markdown = require('../../services/markdown');
+const validation = require('../../validation');
 const { requireAdmin } = require('../../middleware/auth');
 
 const router = express.Router();
 const STYLES = ['/css/admin-manage.css'];
 
-const toId = (v) => (/^\d+$/.test(String(v)) ? Number(v) : null);
+// Ids and filter values: plain digits inside the integer range, else nothing (ERR-02).
+const toId = (v) => validation.toId(typeof v === 'string' ? v : '');
+const PAGE_SIZE = 50; // LOAD-09: the list is paged
 
 // Everything shown about a project, in one query: its lookups, the staff
 // assigned to it, its primary photo and a little activity.
-function projectQuery() {
+//   forList: leaves the full description out and takes a short start of it
+//   instead, so 500 rows never carry 500 long Markdown bodies (LOAD-09).
+function projectQuery({ forList = false } = {}) {
+  const columns = forList ? ['p.id', 'p.name', 'p.slug', 'p.project_type_id', 'p.pillar_id', 'p.province_id', 'p.village', 'p.latitude', 'p.longitude', 'p.start_date', 'p.is_active', 'p.created_at', 'p.updated_at', 'p.photo_id', knex.raw('left(p.description, 300) as description_start')] : ['p.*'];
   return knex('project as p')
     .join('project_type as t', 't.id', 'p.project_type_id')
     .join('pillar as pl', 'pl.id', 'p.pillar_id')
     .join('province as pr', 'pr.id', 'p.province_id')
     .leftJoin('photo as ph', 'ph.id', 'p.photo_id')
     .select(
-      'p.*',
+      ...columns,
       't.code as type',
       't.label as type_label',
       'pl.name as pillar_name',
@@ -51,7 +57,7 @@ function projectQuery() {
 router.get('/projects', async (req, res) => {
   const tab = req.query.tab === 'businesses' ? 'businesses' : 'projects';
   const type = tab === 'businesses' ? 'business' : 'project';
-  const search = String(req.query.q || '').trim().slice(0, 100);
+  const search = validation.stripControl(typeof req.query.q === 'string' ? req.query.q : '').trim().slice(0, 100);
   const [pillars, provinces, counts] = await Promise.all([
     knex('pillar').where({ is_active: true }).orderBy('sort_order').select('id', 'name'),
     knex('province').where({ is_active: true }).orderBy('name').select('id', 'name'),
@@ -62,7 +68,10 @@ router.get('/projects', async (req, res) => {
   const province = provinces.some((p) => p.id === toId(req.query.province)) ? toId(req.query.province) : '';
   const status = req.query.status === 'inactive' ? 'inactive' : '';
 
-  const rows = await projectQuery()
+  const page = toId(req.query.page) || 1;
+
+  // The same filters count the rows and fetch one page of them.
+  const filtered = (query) => query
     .where('t.code', type)
     .where('p.is_active', status !== 'inactive')
     .modify((q) => {
@@ -73,10 +82,13 @@ router.get('/projects', async (req, res) => {
         const like = `%${search.replace(/[%_\\]/g, '\\$&')}%`;
         q.where((w) => w.where('p.name', 'ilike', like).orWhere('p.village', 'ilike', like).orWhere('p.description', 'ilike', like));
       }
-    })
-    .orderBy('p.name');
+    });
+  const total = Number((await filtered(knex('project as p').join('project_type as t', 't.id', 'p.project_type_id')).count('* as n').first()).n);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const rows = await filtered(projectQuery({ forList: true })).orderBy('p.name').orderBy('p.id').limit(PAGE_SIZE).offset((Math.min(page, pages) - 1) * PAGE_SIZE);
+  // The list shows a plain-text start of each description; the full text is on the project's own page.
   rows.forEach((row) => {
-    row.descriptionHtml = markdown.render(row.description || '');
+    row.descriptionStart = markdown.excerpt(row.description_start || '', 200);
   });
 
   const countOf = (code) => (counts.find((c) => c.code === code) || { n: 0 }).n;
@@ -96,6 +108,9 @@ router.get('/projects', async (req, res) => {
     pillars,
     provinces,
     rows,
+    total,
+    page: Math.min(page, pages),
+    pages,
     filtersOpen: req.query.filters === 'open',
   });
 });
@@ -118,6 +133,8 @@ router.get('/projects/:id', async (req, res, next) => {
 router.post('/projects/:id/active', requireAdmin, async (req, res, next) => {
   const project = await loadProject(toId(req.params.id));
   if (!project) return next();
+  // Only "0" or "1" is a decision. Anything else used to deactivate (SITE-09).
+  if (req.body.active !== '0' && req.body.active !== '1') return next(Object.assign(new Error('That request was not understood.'), { status: 400 }));
   const makeActive = req.body.active === '1';
   if (project.is_active !== makeActive) {
     await knex.transaction(async (trx) => {
@@ -132,7 +149,7 @@ router.post('/projects/:id/active', requireAdmin, async (req, res, next) => {
       });
     });
   }
-  req.flash('success', makeActive ? `"${project.name}" is active again.` : `"${project.name}" was deactivated. Find it with the Status filter.`);
+  req.flash('success', makeActive ? `"${project.name}" is active again.` : `"${project.name}" was deactivated. To find it again, open Filters and set Status to Deactivated.`);
   return res.redirect(`/admin/projects?tab=${project.type === 'business' ? 'businesses' : 'projects'}`);
 });
 

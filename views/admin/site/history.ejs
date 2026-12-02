@@ -13,6 +13,9 @@
   </div>
 </div>
 
+<% if (draft) { %>
+  <%- include('_draft-banner', { record, base, pending, canEdit }) %>
+<% } %>
 <section class="card">
   <% if (history.length === 0) { %>
     <p class="muted">No changes yet. The first time someone saves a change, the version that was live is kept here so it can be restored.</p>
@@ -47,14 +50,5 @@
     <% }) %>
   </ul>
 </section>
-<% if (canEdit && draft) { %>
-  <%# After a restore the draft still has to be published. This publishes it exactly as saved. %>
-  <form method="post" action="<%= base %>/publish-draft" data-confirm="Publish the draft of <%= record.name %>? Visitors will see the changes straight away.">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <button class="button" type="submit"><%- icon('check') %> Publish the draft</button>
-    <span class="hint">Makes the draft of <%= record.name %> live on the public site.</span>
-  </form>
-<% } %>
-
 <%- include('_preview-dialog') %>
 <%- include('../partials/bottom') %>
