@@ -17,6 +17,11 @@ html {
   font-family: var(--font-body);
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
+  /* When the browser scrolls something into view (keyboard focus, or the
+     error summary after a failed save), keep it clear of the sticky app
+     header at the top and the fixed tab bar at the bottom (A11Y-04). */
+  scroll-padding-top: 76px;
+  scroll-padding-bottom: 96px;
 }
 
 body {
@@ -73,6 +78,13 @@ h1:focus,
 main:focus,
 .errors:focus {
   outline: none;
+}
+
+/* "Add photo" is a label for a hidden file input. The keyboard focuses the
+   input, which cannot be seen, so the label shows the outline (A11Y-09). */
+.visually-hidden:focus-visible + .btn {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .visually-hidden {
@@ -190,6 +202,10 @@ main:focus,
 }
 
 .toast {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   position: fixed;
   left: var(--space-4);
   right: var(--space-4);
@@ -203,6 +219,12 @@ main:focus,
   color: var(--accent-text);
   font-weight: 650;
   text-align: center;
+}
+
+/* Two classes, so the light color wins over .icon-btn's dark one below. */
+.toast .toast-close {
+  flex: none;
+  color: inherit;
 }
 
 .noscript {
@@ -422,6 +444,23 @@ main:focus,
   display: block;
 }
 
+/* A notice with buttons under its text (an item that needs attention). */
+.banner-stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* What the last "Sync now" did; stays until dismissed. */
+.sync-note {
+  margin-top: var(--space-3);
+}
+
 .banner-info { background: var(--accent-tint); color: var(--accent-dark); }
 .banner-ok { background: var(--status-success-bg); color: var(--status-success-text); }
 .banner-warn { background: var(--status-pending-bg); color: var(--status-pending-text); }
@@ -558,13 +597,33 @@ input[type='radio'] {
   margin-bottom: var(--space-4);
 }
 
+.errors h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
 .errors ul {
   margin: var(--space-2) 0 0;
   padding-left: 1.2rem;
 }
 
+.errors a {
+  color: inherit;
+  font-weight: 650;
+}
+
+.errors li {
+  padding: var(--space-1) 0;
+}
+
 .invalid {
   border: 2px solid var(--danger) !important;
+}
+
+input[type='checkbox'][aria-invalid='true'],
+input[type='radio'][aria-invalid='true'] {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
 }
 
 .gps {

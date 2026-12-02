@@ -19,6 +19,8 @@ const audit = require('../../services/audit');
 const images = require('../../services/images');
 const accounts = require('../../services/accounts');
 const entries = require('../../services/entries');
+const validation = require('../../validation');
+const config = require('../../config');
 
 const router = express.Router();
 const { isUuid } = entries;
@@ -72,30 +74,85 @@ router.get('/sw.js', (req, res) => {
     .readFileSync(path.join(__dirname, 'sw-template.js'), 'utf8')
     .replace('__VERSION__', appVersion())
     .replace("'__PRECACHE__'", JSON.stringify(PRECACHE));
-  res.set({ 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+  // The worker's scope is "/app" (no slash at the end) so that the address
+  // /app also opens offline (APP-07). A scope above the script's own folder
+  // is only allowed when the server says so with this header.
+  res.set({ 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/app' });
   res.send(source);
 });
 
 // ---------------------------------------------------------------- API guards
 const api = express.Router();
 
-api.use((req, res, next) => {
+// Why this phone's session stopped, when it was ended from somewhere else:
+//   'revoked'         an admin ended the sign-in (a lost phone)
+//   'password_reset'  the password was reset
+//   'deactivated'     the account was deactivated
+// The phone clears the worker's saved history when it hears one of these
+// (SEC-11). auth.js knows the reason only on the first request after the
+// session ended, and that one answer could be lost on a bad connection. So
+// the reason is also looked up from the sign-in record, using the session id
+// in the phone's cookie: the phone hears it on every try until it has acted.
+const SESSION_COOKIE = 'srca.sid';
+function cookieSessionId(req) {
+  const header = req.get('cookie') || '';
+  const part = header.split(';').map((c) => c.trim()).find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+  if (!part) return null;
+  let raw;
+  try { raw = decodeURIComponent(part.slice(SESSION_COOKIE.length + 1)); } catch { return null; }
+  // express-session writes "s:<id>.<signature>". Only an id this server
+  // signed is looked up, so nobody can ask about a made-up session.
+  const m = raw.match(/^s:([^.]+)\.(.+)$/);
+  if (!m) return null;
+  const expected = crypto.createHmac('sha256', config.sessionSecret).update(m[1]).digest('base64').replace(/=+$/, '');
+  const given = Buffer.from(m[2]);
+  const wanted = Buffer.from(expected);
+  if (given.length !== wanted.length || !crypto.timingSafeEqual(given, wanted)) return null;
+  return m[1];
+}
+
+async function endedReason(req) {
+  if (req.sessionEnded) return req.sessionEnded;
+  const sid = cookieSessionId(req);
+  if (!sid) return null;
+  const row = await knex('sign_in as s')
+    .join('staff_user as u', 'u.id', 's.user_id')
+    .where('s.session_sid', sid)
+    .orderBy('s.id', 'desc')
+    .first('s.ended_at', 's.end_reason', 'u.is_active');
+  if (!row) return null;
+  if (!row.is_active) return 'deactivated';
+  return row.ended_at ? row.end_reason || 'ended' : null;
+}
+
+api.use(async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   // Browsers will not let another site add this header to a request, which
   // is what protects the API from cross-site request forgery.
   if (req.get('x-requested-with') !== 'srca-app') return res.status(400).json({ error: 'bad_request' });
-  // 401 tells the phone to keep everything queued and ask the worker to sign in.
-  if (!req.user) return res.status(401).json({ error: 'sign_in' });
+  // 401 tells the phone to keep everything queued and ask the worker to sign
+  // in. "ended" adds why the session stopped, when someone else ended it.
+  if (!req.user) {
+    const ended = await endedReason(req);
+    return res.status(401).json({ error: 'sign_in', ...(ended ? { ended } : {}) });
+  }
   // Every API route is for Field staff only (v0.3). 403, not 401: signing in
   // again would not help. The phone keeps its queue and tries again later,
   // so nothing is lost if the role is given back.
   if (!req.user.hasFieldAccess) return res.status(403).json({ error: 'not_field' });
   // The phone says whose queue it is uploading. If a different person is
   // signed in, refuse, so entries are never recorded under the wrong name.
+  // Only the exact id counts ("5", not "5.0" or "0x5").
   const claimed = req.get('x-srca-user');
-  if (claimed && Number(claimed) !== req.user.id) return res.status(401).json({ error: 'wrong_user' });
+  if (claimed && validation.toId(claimed) !== req.user.id) return res.status(401).json({ error: 'wrong_user' });
   return next();
 });
+
+// Answers a refused item. `fields` are sentences in English (for logs and
+// older copies of the app); `codes` are what the app translates and shows.
+function invalid(res, errors, codes) {
+  return res.status(422).json({ error: 'invalid', fields: errors, codes });
+}
 
 async function codeMap(table) {
   const rows = await knex(table).select('id', 'code');
@@ -105,6 +162,10 @@ async function codeMap(table) {
 // ---------------------------------------------------------------- bootstrap
 // Lookup data and the worker's recent history. The phone refreshes this on
 // first sign-in and after every sync, so it works from saved data offline.
+//
+// It is sent on every sync over a slow connection, so it carries only what
+// the app shows (LOAD-15): a project's description is sent only for the
+// worker's own projects, the only ones with a project page in the app.
 api.get('/bootstrap', async (req, res) => {
   const user = req.user;
   const assigned = (await knex('user_assignment').where({ user_id: user.id }).select('project_id')).map((r) => r.project_id);
@@ -117,31 +178,49 @@ api.get('/bootstrap', async (req, res) => {
     .orderBy('p.name')
     .select('p.id', 'p.name', 'p.village', 'p.description', 't.code as type', 'pl.code as pillar', 'pl.name as pillar_name', 'pr.name as province');
 
-  // About 30 days of history, matching what the phone keeps.
+  // What the phone keeps (APP-06): an entry for 30 days after it uploaded,
+  // and longer (up to 90 days) while it is still waiting for a reviewer or
+  // was decided in the last 30 days, so the worker always gets to see the
+  // result. The project name comes with each entry because the list above
+  // has only active projects, and an entry of a project that was deactivated
+  // later must still show its name.
   const mine = await knex('field_entry as e')
     .join('entry_type as et', 'et.id', 'e.entry_type_id')
     .join('review_status as rs', 'rs.id', 'e.review_status_id')
+    .join('project as p', 'p.id', 'e.project_id')
     .where('e.recorded_by', user.id)
-    .andWhere('e.synced_at', '>', knex.raw("now() - interval '30 days'"))
+    .andWhere((w) =>
+      w.where('e.synced_at', '>', knex.raw("now() - interval '30 days'")).orWhere((late) =>
+        late
+          .where('e.synced_at', '>', knex.raw("now() - interval '90 days'"))
+          .andWhere((open) => open.whereIn('rs.code', ['pending', 'conflict']).orWhere('e.reviewed_at', '>', knex.raw("now() - interval '30 days'")))
+      )
+    )
     .orderBy('e.recorded_at', 'desc')
     .select(
-      'e.id', 'e.project_id', 'et.code as entry_type', 'e.entry_date', 'e.people_served', 'e.hours', 'e.employees', 'e.monthly_revenue',
-      'e.note', 'e.latitude', 'e.longitude', 'e.recorded_at', 'e.version', 'e.review_note', 'e.expected_photos', 'rs.code as status',
-      knex.raw("(select count(*)::int from photo ph where ph.entry_id = e.id and ph.upload_status = 'uploaded') as photos_received")
+      'e.id', 'e.project_id', 'p.name as project_name', 'et.code as entry_type', 'e.entry_date', 'e.people_served', 'e.hours', 'e.employees', 'e.monthly_revenue',
+      'e.note', 'e.latitude', 'e.longitude', 'e.recorded_at', 'e.synced_at', 'e.version', 'e.review_note', 'rs.code as status',
+      knex.raw("(select count(*)::int from photo ph where ph.entry_id = e.id and ph.upload_status = 'uploaded') as photos_received"),
+      knex.raw("(select count(*)::int from photo ph where ph.entry_id = e.id and ph.upload_status = 'uploaded' and ph.needs_review and not ph.is_hidden) as photos_in_review")
     );
 
   const requests = await knex('entry_edit_request as r')
     .join('edit_request_status as s', 's.id', 'r.status_id')
     .where('r.requested_by', user.id)
-    .andWhere('r.requested_at', '>', knex.raw("now() - interval '30 days'"))
+    .andWhere('r.requested_at', '>', knex.raw("now() - interval '90 days'"))
     .select('r.id', 'r.entry_id', 's.code as status', 'r.resolution_note', 'r.requested_at');
 
   await knex('staff_user').where({ id: user.id }).update({ last_synced_at: knex.fn.now() });
 
   res.json({
     serverTime: new Date().toISOString(),
-    user: { id: user.id, firstName: user.first_name, name: user.name, initials: user.initials, language: user.preferred_language, roles: user.roleLabels, assignedCount: assigned.length, adminSite: user.hasAdminAccess },
-    projects: projects.map((p) => ({ ...p, assigned: assigned.includes(p.id) })),
+    // roleCodes let the app show the role names in the worker's language;
+    // roles (the English labels) stay for a role the app has no word for.
+    user: { id: user.id, firstName: user.first_name, name: user.name, initials: user.initials, language: user.preferred_language, roles: user.roleLabels, roleCodes: user.roles, assignedCount: assigned.length, adminSite: user.hasAdminAccess },
+    projects: projects.map((p) => {
+      const mineToo = assigned.includes(p.id);
+      return { id: p.id, name: p.name, village: p.village, province: p.province, type: p.type, pillar: p.pillar, pillar_name: p.pillar_name, assigned: mineToo, ...(mineToo && p.description ? { description: p.description } : {}) };
+    }),
     entries: mine.map((e) => ({ ...e, entry_date: toIsoDate(e.entry_date), hours: num(e.hours), monthly_revenue: num(e.monthly_revenue), latitude: num(e.latitude), longitude: num(e.longitude) })),
     requests,
   });
@@ -167,18 +246,24 @@ api.put('/entries/:id', async (req, res) => {
     return res.status(409).json({ error: 'id_in_use' });
   }
 
-  const body = req.body || {};
-  const types = await codeMap('entry_type');
+  // Every value goes through the shared checks (ERR-04, ERR-06). A value
+  // that is wrong is answered with 422 and a code the app can translate; it
+  // is never quietly turned into something else, and never reaches the
+  // database to crash there.
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const typeCode = typeof body.entry_type === 'string' ? body.entry_type : '';
   const project = await entries.findProject(body.project_id);
-  const { values, errors } = entries.validateEntry(body, project, body.entry_type);
-  const people = entries.validatePeople(body.people, body.entry_type);
-  if (people.errors.length) errors.people = people.errors[0];
-  if (Object.keys(errors).length) return res.status(422).json({ error: 'invalid', fields: errors });
+  const { values, errors, codes } = entries.validateEntry(body, project, typeCode);
+  const extra = entries.validateSyncFields(body);
+  Object.assign(errors, extra.errors);
+  Object.assign(codes, extra.codes);
+  const people = entries.validatePeople(body.people, typeCode);
+  if (people.errors.length) { errors.people = people.errors[0]; codes.people = people.codes[0]; }
+  if (Object.keys(errors).length) return invalid(res, errors, codes);
 
-  const recordedAt = new Date(body.recorded_at);
-  const expectedPhotos = Math.min(Math.max(parseInt(body.expected_photos, 10) || 0, 0), 20);
+  const types = await codeMap('entry_type');
   const pending = (await codeMap('review_status')).byCode.pending;
-  const entryTypeId = types.byCode[body.entry_type];
+  const entryTypeId = types.byCode[typeCode];
 
   try {
     await knex.transaction(async (trx) => {
@@ -190,16 +275,27 @@ api.put('/entries/:id', async (req, res) => {
         ...values,
         // The server decides who recorded it, never the phone.
         recorded_by: req.user.id,
-        recorded_at: Number.isNaN(recordedAt.getTime()) ? new Date() : recordedAt,
+        recorded_at: extra.values.recorded_at,
         review_status_id: pending,
         possible_duplicate_of_id: duplicateOf,
-        expected_photos: expectedPhotos,
+        expected_photos: extra.values.expected_photos,
       });
-      if (people.people.length) await trx('entry_person').insert(people.people.map((p) => ({ ...p, entry_id: id }))).onConflict('id').ignore();
+      if (people.people.length) {
+        const stored = await trx('entry_person').insert(people.people.map((p) => ({ ...p, entry_id: id }))).onConflict('id').ignore().returning('id');
+        // A person id that already belongs to another entry used to be
+        // dropped without a word, leaving the entry without that person (and
+        // their consent). Refuse the whole entry instead; nothing is stored.
+        if (stored.length !== people.people.length) {
+          const err = new Error('person id in use');
+          err.code = 'PERSON_IN_USE';
+          throw err;
+        }
+      }
     });
   } catch (err) {
     // Two tries arriving at the same moment: the second finds the row there.
     if (err.code === '23505') return res.json({ ok: true, already: true });
+    if (err.code === 'PERSON_IN_USE') return invalid(res, { people: 'A person has no valid id.' }, { people: 'person_id' });
     throw err;
   }
   await knex('staff_user').where({ id: req.user.id }).update({ last_synced_at: knex.fn.now() });
@@ -221,12 +317,18 @@ api.put('/entries/:id', async (req, res) => {
 //   - A photo that arrives after the entry was approved is stored but marked
 //     "needs review": it is not public until a reviewer accepts it.
 //   - Every upload and every people link is written to the audit log.
-const MAX_PHOTOS = 10;
+const { MAX_PHOTOS } = entries; // 10; the entry form in the app has the same limit
 
 api.put('/photos/:id', express.raw({ type: ['image/*', 'application/octet-stream'], limit: '8mb' }), async (req, res) => {
   const id = String(req.params.id).toLowerCase();
   const entryId = typeof req.query.entry === 'string' ? req.query.entry.toLowerCase() : '';
   if (!isUuid(id) || !isUuid(entryId)) return res.status(400).json({ error: 'bad_id' });
+  // Who is in the photo: a list of person ids. Something in the list that is
+  // not an id at all means the request is damaged, so the photo is refused
+  // (and flagged on the phone) rather than stored without its people.
+  if (req.query.people !== undefined && typeof req.query.people !== 'string') return invalid(res, { people: 'A person has no valid id.' }, { people: 'person_id' });
+  const wanted = [...new Set((req.query.people || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))];
+  if (wanted.length > entries.MAX_PEOPLE || !wanted.every(isUuid)) return invalid(res, { people: 'A person has no valid id.' }, { people: 'person_id' });
 
   const entry = await knex('field_entry as e')
     .join('review_status as rs', 'rs.id', 'e.review_status_id')
@@ -262,7 +364,6 @@ api.put('/photos/:id', express.raw({ type: ['image/*', 'application/octet-stream
   // Who is in the photo. Only people recorded on the same entry are accepted,
   // and only for a photo that is new in this request or still waiting for
   // review: links on an already public photo change only through a reviewer.
-  const wanted = (typeof req.query.people === 'string' ? req.query.people : '').split(',').map((s) => s.toLowerCase()).filter(isUuid);
   let linked = 0;
   if (wanted.length && (isNew || photo.needs_review || !late)) {
     const valid = await knex('entry_person').where({ entry_id: entryId }).whereIn('id', wanted).select('id');
@@ -281,7 +382,9 @@ api.put('/photos/:id', express.raw({ type: ['image/*', 'application/octet-stream
       changes: { entry_id: [null, entryId], ...(linked ? { people_linked: [0, linked] } : {}) },
     });
   }
-  return res.json({ ok: true, ...(late && isNew ? { needs_review: true } : {}) });
+  // The app tells the worker that this photo waits for a reviewer. Also said
+  // on a repeat, in case the first answer was lost on the way.
+  return res.json({ ok: true, ...((late && isNew) || photo.needs_review ? { needs_review: true } : {}) });
 });
 
 // ---------------------------------------------------------------- change requests
@@ -289,56 +392,70 @@ api.put('/photos/:id', express.raw({ type: ['image/*', 'application/octet-stream
 // reviewer accepts or rejects in admin (like a pull request).
 api.put('/edit-requests/:id', async (req, res) => {
   const id = req.params.id.toLowerCase();
-  const body = req.body || {};
-  const entryId = String(body.entry_id || '').toLowerCase();
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const entryId = typeof body.entry_id === 'string' ? body.entry_id.toLowerCase() : '';
   if (!isUuid(id) || !isUuid(entryId)) return res.status(400).json({ error: 'bad_id' });
 
-  if (await knex('entry_edit_request').where({ id }).first('id')) return res.json({ ok: true, already: true });
+  // Already received on an earlier try: confirm without changing anything.
+  // Only for the worker who sent it; anyone else is told the id is taken.
+  const sent = await knex('entry_edit_request').where({ id }).first('id', 'requested_by');
+  if (sent) return sent.requested_by === req.user.id ? res.json({ ok: true, already: true }) : res.status(409).json({ error: 'id_in_use' });
 
   const entry = await knex('field_entry as e').join('entry_type as et', 'et.id', 'e.entry_type_id').join('review_status as rs', 'rs.id', 'e.review_status_id').where('e.id', entryId).first('e.*', 'et.code as entry_type', 'rs.code as status');
   if (!entry) return res.status(409).json({ error: 'entry_missing' });
   if (entry.recorded_by !== req.user.id) return res.status(403).json({ error: 'not_yours' });
 
-  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
   const project = await entries.findProject(body.project_id);
-  const { values, errors } = entries.validateEntry({ ...body, latitude: null, longitude: null }, project, entry.entry_type);
-  if (!reason) errors.reason = 'Say why the change is needed.';
-  if (Object.keys(errors).length) return res.status(422).json({ error: 'invalid', fields: errors });
+  // The entry keeps its own project even if that project was deactivated
+  // since: the worker is correcting a number, not moving the entry.
+  const { values, errors, codes } = entries.validateEntry({ ...body, latitude: null, longitude: null }, project, entry.entry_type, { currentProjectId: entry.project_id });
+  const extra = entries.validateRequestFields(body);
+  Object.assign(errors, extra.errors);
+  Object.assign(codes, extra.codes);
+  if (Object.keys(errors).length) return invalid(res, errors, codes);
 
   const statuses = await codeMap('edit_request_status');
-  const baseVersion = parseInt(body.base_version, 10) || 1;
+  const baseVersion = extra.values.base_version;
 
-  await knex.transaction(async (trx) => {
-    // Conflict: the entry changed since the phone last saw it, or another
-    // request is already waiting. Nothing is overwritten; a reviewer decides.
-    const open = await trx('entry_edit_request').where({ entry_id: entryId }).whereIn('status_id', [statuses.byCode.pending, statuses.byCode.conflict]).first('id');
-    const isConflict = entry.version !== baseVersion || Boolean(open);
-    await trx('entry_edit_request').insert({
-      id,
-      entry_id: entryId,
-      base_version: baseVersion,
-      project_id: project.id,
-      entry_date: values.entry_date,
-      people_served: values.people_served,
-      hours: values.hours,
-      employees: values.employees,
-      monthly_revenue: values.monthly_revenue,
-      note: values.note,
-      reason: reason.slice(0, 2000),
-      requested_by: req.user.id,
-      status_id: isConflict ? statuses.byCode.conflict : statuses.byCode.pending,
+  try {
+    await knex.transaction(async (trx) => {
+      // Conflict: the entry changed since the phone last saw it, or another
+      // request is already waiting. Nothing is overwritten; a reviewer decides.
+      const open = await trx('entry_edit_request').where({ entry_id: entryId }).whereIn('status_id', [statuses.byCode.pending, statuses.byCode.conflict]).first('id');
+      const isConflict = entry.version !== baseVersion || Boolean(open);
+      await trx('entry_edit_request').insert({
+        id,
+        entry_id: entryId,
+        base_version: baseVersion,
+        project_id: project.id,
+        entry_date: values.entry_date,
+        people_served: values.people_served,
+        hours: values.hours,
+        employees: values.employees,
+        monthly_revenue: values.monthly_revenue,
+        note: values.note,
+        reason: extra.values.reason,
+        requested_by: req.user.id,
+        status_id: isConflict ? statuses.byCode.conflict : statuses.byCode.pending,
+      });
+      if (isConflict && entry.status === 'pending') {
+        const review = await trx('review_status').where({ code: 'conflict' }).first('id');
+        await trx('field_entry').where({ id: entryId }).update({ review_status_id: review.id });
+      }
     });
-    if (isConflict && entry.status === 'pending') {
-      const review = await trx('review_status').where({ code: 'conflict' }).first('id');
-      await trx('field_entry').where({ id: entryId }).update({ review_status_id: review.id });
-    }
-  });
+  } catch (err) {
+    // Two tries arriving at the same moment: the second finds the row there.
+    if (err.code === '23505') return res.json({ ok: true, already: true });
+    throw err;
+  }
   return res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------- settings and sign-out
 api.post('/settings', async (req, res) => {
-  const language = req.body && req.body.language === 'pis' ? 'pis' : 'en';
+  // Only the two languages the app has; anything else is refused, not guessed.
+  const language = req.body ? req.body.language : undefined;
+  if (language !== 'en' && language !== 'pis') return invalid(res, { language: 'Choose English or Pijin.' }, { language: 'language' });
   await knex('staff_user').where({ id: req.user.id }).update({ preferred_language: language });
   res.json({ ok: true });
 });
