@@ -105,7 +105,7 @@ t.run(async ({ base, knex, sql, launch, PASSWORD }) => {
   await page.click('a:has-text("Export CSV")');
   await page.waitForSelector('#admin-modal[open] a:has-text("Export this view")');
   const modalText = await page.textContent('#admin-modal');
-  t.check('Export CSV opens a pop-up with both choices and their counts', /Export this view \(\d[\d,]* contacts?\)/.test(modalText) && /Export all contacts \(\d[\d,]* contacts?\)/.test(modalText), modalText.replace(/\s+/g, ' ').slice(0, 160));
+  t.check('Export CSV opens a pop-up with both choices and their counts', /Export This View \(\d[\d,]* contacts?\)/.test(modalText) && /Export All Contacts \(\d[\d,]* contacts?\)/.test(modalText), modalText.replace(/\s+/g, ' ').slice(0, 160));
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#admin-modal a:has-text("Export all contacts")')]);
   t.check('choosing a link downloads sr-c-contacts-YYYY-MM-DD.csv', /^sr-c-contacts-\d{4}-\d{2}-\d{2}\.csv$/.test(download.suggestedFilename()), download.suggestedFilename());
   await page.waitForFunction(() => !document.querySelector('#admin-modal[open]'), null, { timeout: 5000 });

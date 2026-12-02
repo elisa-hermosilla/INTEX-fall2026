@@ -59,7 +59,7 @@
       <%- fieldError(errors, 'organization') %>
     </div>
     <div class="field <%= errors.job_title ? 'has-error' : '' %>">
-      <label for="job_title">Role <span class="opt">(optional)</span></label>
+      <label for="job_title">Job title <span class="opt">(optional)</span></label>
       <input id="job_title" name="job_title" type="text" value="<%= values.job_title %>" <%- fieldAria(errors, 'job_title') %>>
       <%- fieldError(errors, 'job_title') %>
     </div>

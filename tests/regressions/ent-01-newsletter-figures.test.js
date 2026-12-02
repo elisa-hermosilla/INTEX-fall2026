@@ -42,7 +42,7 @@ t.run(async ({ client, signIn, sql }) => {
   const fmt = (n) => Number(n).toLocaleString('en-US');
   t.check('the newsletter page now says "Figures have changed since this draft was created"', shown.text.includes('Figures have changed since this draft was created'));
   t.check('...with the old and the new value', shown.text.includes(fmt(total.value)) && shown.text.includes(`→ ${fmt(after)}`), `${fmt(total.value)} → ${fmt(after)}`);
-  t.check('...and a Refresh figures button', shown.text.includes('/refresh-figures') && shown.text.includes('Refresh figures'));
+  t.check('...and a Refresh figures button', shown.text.includes('/refresh-figures') && shown.text.includes('Refresh Figures'));
 
   // Approve is blocked.
   await admin.submit(page, { title: 'Figures test', body: 'We served {{F1}} people.' }, page);

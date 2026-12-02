@@ -11,7 +11,7 @@
 </div>
 
 <%# data-modal-form: this part is what the pop-up shows when the page is opened from Photos & Consent (public/js/admin-modal.js). %>
-<div class="card withdraw-card" data-modal-form data-modal-title="Withdraw consent">
+<div class="card withdraw-card" data-modal-form data-modal-title="Withdraw Consent">
   <h2><%= person.full_name %></h2>
   <p>Current record: <%= status.label %><% if (person.is_child && person.guardian_name) { %> (guardian: <%= person.guardian_name %>)<% } %>.</p>
 

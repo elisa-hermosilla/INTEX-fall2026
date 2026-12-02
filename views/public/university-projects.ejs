@@ -36,7 +36,7 @@
               <% if (p.total_funding !== null) { %><div><dt>Funding</dt><dd><%= fmtMoney(p.total_funding) %>, released at milestones</dd></div><% } %>
               <% if (p.posted_at) { %><div><dt>Posted</dt><dd><%= fmtDate(p.posted_at) %></dd></div><% } %>
             </dl>
-            <p class="card-foot"><a class="button" href="/university-projects/<%= p.id %>">Apply with your team<span class="visually-hidden">: <%= p.title %></span></a></p>
+            <p class="card-foot"><a class="button" href="/university-projects/<%= p.id %>">Apply with Your Team<span class="visually-hidden">: <%= p.title %></span></a></p>
           </article>
         <% }) %>
       </div>

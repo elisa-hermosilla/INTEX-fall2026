@@ -1,12 +1,13 @@
-<%- include('../partials/head', { title: 'Sign in', noindex: true, styles: ['/css/admin.css'] }) %>
+<%# A wrong email or password is one message for both fields (it never says which was wrong), shown with the shared error pattern (A11Y-07). %>
+<% const signInErrors = error ? { password: error } : {}; %>
+<%- include('../partials/head', { title: errorTitle('Sign in', signInErrors), noindex: true, styles: ['/css/admin.css'] }) %>
 <main class="auth-page">
   <div class="card auth-card">
     <a class="auth-brand" href="/"><%- include('../partials/logo', { variant: 'stacked' }) %></a>
     <p class="eyebrow">Step 1 of 2</p>
     <h1>Sign in</h1>
-    <% if (error) { %>
-      <div class="alert alert-error" role="alert"><%= error %></div>
-    <% } else if (locals.notice) { %>
+    <%- include('../partials/form-errors', { errors: signInErrors, ids: { password: 'email' } }) %>
+    <% if (!error && locals.notice) { %>
       <div class="alert alert-info" role="status"><%= notice %></div>
     <% } %>
     <form method="post" action="/sign-in" novalidate>
@@ -14,11 +15,12 @@
       <input type="hidden" name="next" value="<%= next %>">
       <div class="field">
         <label for="email">Work email</label>
-        <input id="email" name="email" type="email" value="<%= email %>" autocomplete="username" required <%= email ? '' : 'autofocus' %>>
+        <input id="email" name="email" type="email" value="<%= email %>" autocomplete="username" required <%= email || error ? '' : 'autofocus' %> <%- error ? 'aria-invalid="true" aria-describedby="password-error"' : '' %>>
       </div>
       <div class="field">
         <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required <%= email ? 'autofocus' : '' %>>
+        <input id="password" name="password" type="password" autocomplete="current-password" required <%= email && !error ? 'autofocus' : '' %> <%- fieldAria(signInErrors, 'password') %>>
+        <%- fieldError(signInErrors, 'password') %>
         <span class="hint"><a href="/forgot-password">Forgot your password?</a></span>
       </div>
       <button class="button button-block" type="submit">Continue</button>

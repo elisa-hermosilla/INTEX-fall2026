@@ -37,7 +37,7 @@
           <% if (canEdit && v.status === 'draft') { %>
             <form class="inline-form" method="post" action="<%= base %>/discard" data-confirm="Discard this draft? The published version stays as it is.">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="button button-outline button-small" type="submit">Discard draft</button>
+              <button class="button button-outline button-small" type="submit">Discard Draft</button>
             </form>
           <% } else if (canEdit && v.status !== 'published') { %>
             <form class="inline-form" method="post" action="<%= base %>/restore/<%= v.id %>" data-confirm="Restore version <%= v.version_no %> of <%= record.name %>? It becomes the draft; you still choose when to publish it.">

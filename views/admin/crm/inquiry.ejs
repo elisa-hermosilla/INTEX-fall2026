@@ -23,7 +23,7 @@
   <div>
     <h1><%= name %></h1>
     <% if (inquiry.business_days_waiting) { %>
-      <p class="overdue"><%- icon('flag', { size: 16 }) %> Overdue: <%= inquiry.business_days_waiting %> business days with no reply</p>
+      <p class="overdue"><%- icon('flag', { size: 16 }) %> Overdue: <%= inquiry.business_days_waiting %> business days, no reply</p>
     <% } %>
   </div>
   <div class="button-row">
@@ -32,7 +32,7 @@
     <% if (erased) { %><span class="pill pill-closed">Erased</span><% } %>
     <%# The status is shown once, in the Status card just below (v0.3: the copy that sat here was removed). %>
     <a class="button button-outline" href="/admin/contacts/<%= contact.id %>"><%- icon('users') %> Contact page</a>
-    <% if (canEdit && !erased) { %><a class="button button-outline" href="/admin/contacts/<%= contact.id %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit record</a><% } %>
+    <% if (canEdit && !erased) { %><a class="button button-outline" href="/admin/contacts/<%= contact.id %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit Contact</a><% } %>
   </div>
 </div>
 
@@ -47,7 +47,7 @@
       </ol>
       <% if (canEdit) { %>
         <%# One button instead of three (Move to, Close, Set status). The pop-up preselects the next step. %>
-        <a class="button" href="/admin/contacts/<%= contact.id %>/status<%= backHere %>" data-modal>Change status</a>
+        <a class="button" href="/admin/contacts/<%= contact.id %>/status<%= backHere %>" data-modal>Change Status</a>
       <% } %>
     </section>
 
@@ -71,7 +71,7 @@
         <form method="post" action="<%= here %>/spam" class="spam-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <input type="hidden" name="spam" value="<%= inquiry.is_spam ? '0' : '1' %>">
-          <button class="link-button" type="submit"><%= inquiry.is_spam ? 'This is not spam' : 'Mark as spam' %></button>
+          <button class="link-button" type="submit"><%= inquiry.is_spam ? 'This Is Not Spam' : 'Mark as Spam' %></button>
         </form>
       <% } %>
     </section>
@@ -86,7 +86,7 @@
       <% } else if (canEdit) { %>
         <%# The reply is written in a pop-up (or on its own page without JavaScript), where "Draft with AI" also lives. %>
         <p class="muted"><%= draft ? 'An AI draft is waiting. Open it to check, edit and send it.' : (replies.length ? 'Write another reply, or draft one with AI.' : 'No reply has been sent yet. Write one, or draft one with AI.') %></p>
-        <a class="button" href="<%= here %>/reply" data-modal data-modal-size="wide"><%- icon('mail') %> <%= draft ? 'Open draft' : 'Reply' %></a>
+        <a class="button" href="<%= here %>/reply" data-modal data-modal-size="wide"><%- icon('mail') %> <%= draft ? 'Open Draft' : 'Reply' %></a>
       <% } else { %>
         <p class="muted">Your role can read inquiries but not reply to them.</p>
       <% } %>
@@ -110,11 +110,16 @@
       <h2>Contact</h2>
       <p><a href="/admin/contacts/<%= contact.id %>"><%= name %></a></p>
       <dl class="dl">
+        <%# A repeat sender's contact record keeps its first name (SEC-14). When they typed a
+            different name on this inquiry, staff see it here and can decide whether to update the contact. %>
+        <% if (!erased && inquiry.submitted_name && inquiry.submitted_name.trim().toLowerCase() !== [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim().toLowerCase()) { %>
+          <dt>Name on this inquiry</dt><dd><%= inquiry.submitted_name %></dd>
+        <% } %>
         <dt>Email</dt><dd><%= erased ? 'Erased' : contact.email %></dd>
         <dt>Phone</dt><dd><%= contact.phone || 'Not given' %></dd>
         <dt>Organization</dt><dd><%= contact.organization || 'Individual' %></dd>
-        <dt>Role</dt><dd><%= contact.job_title || 'Not given' %></dd>
-        <dt>Location</dt><dd><%= contact.country ? [contact.country, contact.state_province].filter(Boolean).join(' / ') : 'Not given' %></dd>
+        <dt>Job title</dt><dd><%= contact.job_title || 'Not given' %></dd>
+        <dt>Country / state</dt><dd><%= contact.country ? [contact.country, contact.state_province].filter(Boolean).join(' / ') : 'Not given' %></dd>
       </dl>
       <% if (others.length) { %>
         <p class="small muted">Matched by email to <%= fmtNumber(otherCount) %> other <%= otherCount === 1 ? 'inquiry' : 'inquiries' %>:</p>
@@ -139,7 +144,7 @@
         <% }) %>
       </ul>
       <% if (canEdit) { %>
-        <a class="button button-outline" href="/admin/contacts/new<%= qs({ organization: contact.organization }) %>" data-modal data-modal-size="wide"><%- icon('plus') %> Add contact</a>
+        <a class="button button-outline" href="/admin/contacts/new<%= qs({ organization: contact.organization }) %>" data-modal data-modal-size="wide"><%- icon('plus') %> Add Contact</a>
       <% } %>
     </section>
 
@@ -148,7 +153,7 @@
       <%# Shows who owns the contact; "Change owner" opens a pop-up with the list of staff. %>
       <p class="owner-now"><%= contact.owner_first ? fullName(contact.owner_first, contact.owner_last) : 'Unassigned' %><%= contact.owner_first && contact.owner_active === false ? ' (deactivated)' : '' %></p>
       <% if (canEdit && !erased) { %>
-        <a class="button button-outline" href="/admin/contacts/<%= contact.id %>/owner<%= qs({ back: here, inquiry: inquiry.id }) %>" data-modal>Change owner</a>
+        <a class="button button-outline" href="/admin/contacts/<%= contact.id %>/owner<%= qs({ back: here, inquiry: inquiry.id }) %>" data-modal>Change Owner</a>
       <% } %>
     </section>
 
@@ -207,7 +212,7 @@
       <p class="muted">Anything that differs from the AI's suggestion is logged to measure accuracy.</p>
       <%- include('partials/triage-fields', { prefix: 'dialog', errors: {}, submitted: null }) %>
       <div class="button-row">
-        <button class="button" type="submit">Save triage</button>
+        <button class="button" type="submit">Save</button>
         <button class="button button-outline" type="button" data-close-dialog>Cancel</button>
       </div>
     </form>

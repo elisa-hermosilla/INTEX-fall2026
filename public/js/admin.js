@@ -3,10 +3,17 @@
 (function () {
   'use strict';
 
-  // --- On phones the sidebar menu starts closed (it is open by default so it
-  //     still works without JavaScript). Desktop CSS always shows it.
+  // --- The sidebar <details> is closed in the HTML (so phones do not jump when
+  //     this script runs, A11Y-05). The desktop CSS shows the menu whatever its
+  //     state; here it is also opened on desktop so a screen reader hears
+  //     "expanded", and so browsers without ::details-content show it too.
   var menu = document.querySelector('.sidebar details');
-  if (menu && window.matchMedia('(max-width: 959px)').matches) menu.removeAttribute('open');
+  if (menu) {
+    var desktop = window.matchMedia('(min-width: 960px)');
+    var syncMenu = function () { if (desktop.matches) menu.setAttribute('open', ''); };
+    syncMenu();
+    if (desktop.addEventListener) desktop.addEventListener('change', syncMenu);
+  }
 
   // --- Confirm destructive or outward-facing actions in plain language.
   //     <form data-confirm="This sends the update to 42 people."> ...

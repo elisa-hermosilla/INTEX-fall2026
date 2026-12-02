@@ -155,6 +155,9 @@
 
   function focusFirst(dialog) {
     var content = dialog.querySelector('[data-modal-content]');
+    // The shared error pattern (A11Y-07): when the form came back with
+    // problems, focus goes to the summary that lists them (form-errors.js).
+    if (window.focusFormErrors && window.focusFormErrors(content)) return;
     var target =
       content.querySelector('[aria-invalid="true"]') ||
       content.querySelector('[autofocus]') ||

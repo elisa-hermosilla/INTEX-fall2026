@@ -22,7 +22,7 @@
   <% if (person && locals.locked) { %><span class="pill pill-danger">Locked</span><% } %>
 </div>
 
-<div <% if (!person) { %>data-modal-form data-modal-title="<%= kind === 'field' ? 'Invite a field staff member' : kind === 'admin' ? 'Invite an admin site user' : 'Invite User' %>"<% } %>>
+<div <% if (!person) { %>data-modal-form data-modal-title="Invite User"<% } %>>
 <%# The shared error pattern: a summary that links to each field with a problem. %>
 <%- include('../../partials/form-errors', { errors: errors }) %>
 
@@ -130,7 +130,7 @@
     <% } %>
 
     <div class="button-row">
-      <button class="button" type="submit"><%= person ? 'Save changes' : 'Create account' %></button>
+      <button class="button" type="submit"><%= person ? 'Save' : 'Create Account' %></button>
       <a class="button button-outline" href="/admin/users" data-modal-cancel>Cancel</a>
     </div>
   </form>
@@ -156,7 +156,7 @@
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <%# One email per press of the button (double submits, v0.4 Phase 5). %>
             <%- onceField() %>
-            <button class="button button-outline" type="submit"><%- icon('mail') %> Send set-password link</button>
+            <button class="button button-outline" type="submit"><%- icon('mail') %> Send Set-Password Link</button>
           </form>
         <% } else { %>
           <p>A deactivated account cannot set a password. Restore it first.</p>
@@ -200,14 +200,14 @@
           <form method="post" action="/admin/users/<%= person.id %>/active" data-confirm="Deactivate <%= person.first_name %> <%= person.last_name %>? They will be signed out and unable to sign in.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input type="hidden" name="active" value="0">
-            <button class="button button-danger" type="submit">Deactivate account</button>
+            <button class="button button-danger" type="submit">Deactivate Account</button>
           </form>
         <% } else { %>
           <p>This account is deactivated. Restoring it lets the person sign in again.</p>
           <form method="post" action="/admin/users/<%= person.id %>/active">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input type="hidden" name="active" value="1">
-            <button class="button" type="submit">Restore account</button>
+            <button class="button" type="submit">Restore Account</button>
           </form>
         <% } %>
       </section>

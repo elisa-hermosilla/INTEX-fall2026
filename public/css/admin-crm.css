@@ -32,6 +32,11 @@
   overflow-wrap: anywhere;
 }
 
+/* "Reply to <long email address>" must wrap, not run past the card (A11Y-06). */
+.reply-compose label {
+  overflow-wrap: anywhere;
+}
+
 .spam-form {
   margin-top: var(--space-3);
 }

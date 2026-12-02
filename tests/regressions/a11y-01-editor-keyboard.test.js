@@ -83,7 +83,7 @@ t.run(async ({ base, launch, sql, helpers, PASSWORD }) => {
   await page.click('a:has-text("New Problem")');
   await page.waitForSelector('dialog[open] .toastui-editor-ww-container [contenteditable="true"]');
   await page.locator('dialog[open] .rich-editor [data-rich-surface]').first().click();
-  const popup = await tabUntil((f) => f.tag === 'button' && /Create problem/.test(f.name));
+  const popup = await tabUntil((f) => f.tag === 'button' && /Create Problem/.test(f.name));
   t.check('in a pop-up, Tab leaves the editor and reaches the Create button', popup.presses < 20, `${popup.presses} presses: ${popup.seen.join(' > ')}`);
   const toClose = await tabUntil((f) => f.name === 'Close');
   t.check('...and then the X (Close) button, still inside the pop-up', toClose.presses < 20 && (await focused()).inDialog, `${toClose.presses} presses: ${toClose.seen.join(' > ')}`);

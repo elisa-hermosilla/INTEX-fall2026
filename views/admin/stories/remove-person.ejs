@@ -10,7 +10,7 @@
   <h1>Remove a person from a photo</h1>
 </div>
 
-<div class="card withdraw-card" data-modal-form data-modal-title="Remove a person from a photo">
+<div class="card withdraw-card" data-modal-form data-modal-title="Remove from This Photo">
   <h2><%= person.full_name %></h2>
   <img class="photo" src="/media/<%= photo.id %>/400" alt="<%= photo.alt_text || 'Photo without a description' %>" width="400" height="300">
   <p>Consent record: <%= person.consent.label %>.</p>

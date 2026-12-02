@@ -19,7 +19,7 @@
     <form class="inline-form" method="post" action="<%= base %>/discard" data-confirm="Discard the draft of <%= record.name %>? This throws away every unpublished change listed here. The published version stays as it is.">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <% if (locals.back) { %><input type="hidden" name="back" value="<%= back %>"><% } %>
-      <button class="link-button" type="submit">Discard the draft</button>
+      <button class="link-button" type="submit">Discard the Draft</button>
     </form>
     <%# Publishing goes through the confirm step, which lists everything that will go live. %>
     <a href="<%= base %>/publish<%= locals.from ? '?from=' + encodeURIComponent(from) : '' %>">Publish the draft</a>

@@ -131,6 +131,26 @@ function fmtNumber(value, digits = 0) {
   return Number(value).toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 }
 
+// Words that stay lower case inside a Title Case button, tab or menu label
+// ("Assigned to Me", "Review and Send"). The first word is always capitalized.
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+
+/**
+ * Title Case for a button label built from data (TXT-02): "Add " + a table's
+ * singular name becomes "Add Partner Organization". Words already containing a
+ * capital (SR&C, AI, CSV) are left alone.
+ */
+function titleCase(text) {
+  return String(text === null || text === undefined ? '' : text)
+    .split(' ')
+    .map((word, i) => {
+      if (!word || /[A-Z]/.test(word)) return word;
+      if (i > 0 && SMALL_WORDS.has(word)) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+}
+
 function fmtMoney(value, currency = 'USD') {
   if (value === null || value === undefined || value === '') return '';
   const prefix = currency === 'SBD' ? 'SBD ' : '$';
@@ -196,4 +216,4 @@ function versionField(row) {
   return `<input type="hidden" name="_version" value="${escapeHtml(stale.versionOf(row))}">`;
 }
 
-module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, localDay, isoDate, fmtNumber, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, onceField, versionField };
+module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, onceField, versionField };

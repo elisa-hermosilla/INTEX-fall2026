@@ -8,6 +8,10 @@
 (function () {
   'use strict';
 
+  // Admin pages load this on every page (for pop-ups) and the partial adds it
+  // again when a page has errors; run once.
+  if (window.focusFormErrors) return;
+
   function focusErrors(root) {
     var summary = (root || document).querySelector('[data-error-summary]');
     if (!summary) return false;

@@ -12,7 +12,7 @@
   margin-top: 0;
 }
 
-.project-detail h3 {
+.project-detail :is(h2, h3) {
   margin: var(--space-5) 0 var(--space-2);
   font-size: 1rem;
 }

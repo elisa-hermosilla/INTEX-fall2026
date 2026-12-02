@@ -1,7 +1,7 @@
 <%#
   Add a note on a contact. Opened in a pop-up from the Notes card ("Add
   note", data-modal); also the page a browser without JavaScript gets.
-  Locals: contact, back, body (text typed so far), error.
+  Locals: contact, back, body (text typed so far), errors.
 %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <% const name = fullName(contact.first_name, contact.last_name); %>
@@ -12,16 +12,17 @@
     <p>Notes on <%= name %> are seen by staff only.</p>
   </div>
 </div>
-<div data-modal-form>
+<div data-modal-form data-modal-title="Add Note">
+  <%- include('../../partials/form-errors', { errors: errors, ids: { body: 'note-body' } }) %>
   <form class="card narrow-form" method="post" action="/admin/contacts/<%= contact.id %>/notes" novalidate data-once>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <%- onceField() %>
     <input type="hidden" name="back" value="<%= back %>">
-    <div class="field <%= error ? 'has-error' : '' %>">
+    <div class="field <%= errors.body ? 'has-error' : '' %>">
       <label for="note-body">Note on <%= name %></label>
-      <textarea id="note-body" name="body" rows="5" maxlength="5000" required aria-describedby="note-hint<%= error ? ' note-error' : '' %>" <% if (error) { %>aria-invalid="true"<% } %>><%= body %></textarea>
-      <% if (error) { %><span class="field-error" id="note-error"><%= error %></span><% } %>
-      <span class="hint" id="note-hint">For example a phone call, or what was agreed. Your name and the time are added for you.</span>
+      <textarea id="note-body" name="body" rows="5" maxlength="5000" required <%- fieldAria(errors, 'body', { hint: true }) %>><%= body %></textarea>
+      <%- fieldError(errors, 'body') %>
+      <span class="hint" id="body-hint">For example a phone call, or what was agreed. Your name and the time are added for you.</span>
     </div>
     <div class="button-row">
       <button class="button" type="submit">Save</button>

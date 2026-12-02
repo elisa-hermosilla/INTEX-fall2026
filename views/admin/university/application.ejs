@@ -11,7 +11,12 @@
   const approved = application.status === 'approved';
   const scoreErrorKeys = Object.keys(scoreErrors);
   const milestoneErrorKeys = Object.keys(milestoneErrors);
-  const mErr = (name) => milestoneErrors[name] ? `<span class="field-error" id="m-${name}-error">${escapeHtml(milestoneErrors[name])}</span>` : '';
+  // Shared error pattern (A11Y-07): summary with links, aria-invalid and aria-describedby on each input.
+  const mErr = (name) => fieldError(milestoneErrors, name, 'm-');
+  const mAria = (name) => fieldAria(milestoneErrors, name, { prefix: 'm-' });
+  const scoreIds = {};
+  Object.keys(scoreErrors).forEach(function (k) { scoreIds[k] = 'score_' + k; });
+  const milestoneIds = { title: 'm-title', due_date: 'm-due', amount: 'm-amount' };
   const fundingLeft = application.total_funding === null ? null : Number(application.total_funding) - committed;
 %>
 <a class="back-link" href="/admin/university/problems/<%= application.problem_id %>"><%- icon('arrow-left') %> Back to <%= application.problem_title %></a>
@@ -66,12 +71,7 @@
       <% } %>
       <% if (canWrite && undecided) { %>
         <h3><%= hasScored ? 'Change your scores' : 'Score this application' %></h3>
-        <% if (scoreErrorKeys.length) { %>
-          <div class="error-summary" role="alert">
-            <h2>Please fix <%= scoreErrorKeys.length === 1 ? 'this score' : 'these scores' %></h2>
-            <ul><% scoreErrorKeys.forEach(function (k) { %><li><%= scoreErrors[k] %></li><% }) %></ul>
-          </div>
-        <% } %>
+        <%- include('../../partials/form-errors', { errors: scoreErrors, ids: scoreIds, heading: 'h3' }) %>
         <form method="post" action="/admin/university/applications/<%= application.id %>/score" novalidate data-once>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <% criteria.forEach(function (c) { const v = myScores[c.id] || { score: '', comment: '' }; %>
@@ -80,9 +80,10 @@
                 <label for="score_<%= c.id %>"><%= c.name %></label>
                 <span class="hint" id="score_<%= c.id %>-hint"><%= c.description %></span>
                 <span class="score-input">
-                  <input id="score_<%= c.id %>" name="score_<%= c.id %>" type="number" inputmode="numeric" min="0" max="<%= c.max_points %>" step="1" value="<%= v.score %>" required aria-describedby="score_<%= c.id %>-hint score_<%= c.id %>-max">
+                  <input id="score_<%= c.id %>" name="score_<%= c.id %>" type="number" inputmode="numeric" min="0" max="<%= c.max_points %>" step="1" value="<%= v.score %>" required aria-describedby="score_<%= c.id %>-hint score_<%= c.id %>-max<%= scoreErrors[c.id] ? ' score_' + c.id + '-error' : '' %>" <%- scoreErrors[c.id] ? 'aria-invalid="true"' : '' %>>
                   <span id="score_<%= c.id %>-max">of <%= c.max_points %></span>
                 </span>
+                <%- fieldError(scoreErrors, c.id, 'score_') %>
               </div>
               <div>
                 <label for="comment_<%= c.id %>">Comment <span class="opt">(optional)</span></label>
@@ -90,7 +91,7 @@
               </div>
             </div>
           <% }) %>
-          <button class="button" type="submit"><%= hasScored ? 'Save my scores' : 'Submit my scores' %></button>
+          <button class="button" type="submit"><%= hasScored ? 'Save My Scores' : 'Submit My Scores' %></button>
         </form>
       <% } %>
     </section>
@@ -124,7 +125,7 @@
                 <% if (!r.accepted_at && canWrite) { %>
                   <form method="post" action="/admin/university/reports/<%= r.id %>/accept">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button class="button button-small" type="submit"><%- icon('check') %> Accept report</button>
+                    <button class="button button-small" type="submit"><%- icon('check') %> Accept Report</button>
                   </form>
                 <% } %>
               </div>
@@ -136,13 +137,13 @@
                 <% if (m.hasAcceptedReport) { %>
                   <form method="post" action="/admin/university/milestones/<%= m.id %>/release" data-confirm="Mark <%= fmtMoney(m.amount) %> as released for this milestone? This cannot be undone.">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button class="button button-small" type="submit">Release funds</button>
+                    <button class="button button-small" type="submit">Release Funds</button>
                   </form>
                 <% } else { %><span class="small muted">Funds can be released after the progress report is accepted.</span><% } %>
                 <% if (m.reports.length === 0) { %>
                   <form method="post" action="/admin/university/milestones/<%= m.id %>/delete" data-confirm="Remove this milestone? It has no report and no funds released.">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button class="link-button" type="submit">Remove milestone</button>
+                    <button class="link-button" type="submit">Remove Milestone</button>
                   </form>
                 <% } %>
               </div>
@@ -152,33 +153,28 @@
 
         <% if (canWrite) { %>
           <h3>Add a milestone</h3>
-          <% if (milestoneErrorKeys.length) { %>
-            <div class="error-summary" role="alert">
-              <h2>The milestone was not added</h2>
-              <ul><% milestoneErrorKeys.forEach(function (k) { %><li><%= milestoneErrors[k] %></li><% }) %></ul>
-            </div>
-          <% } %>
+          <%- include('../../partials/form-errors', { errors: milestoneErrors, ids: milestoneIds, heading: 'h3' }) %>
           <form method="post" action="/admin/university/applications/<%= application.id %>/milestones" novalidate data-once>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <%- onceField() %>
             <div class="field <%= milestoneErrors.title ? 'has-error' : '' %>">
               <label for="m-title">Title</label>
-              <input id="m-title" name="title" type="text" maxlength="200" value="<%= milestoneValues.title %>" required>
+              <input id="m-title" name="title" type="text" maxlength="200" value="<%= milestoneValues.title %>" required <%- mAria('title') %>>
               <%- mErr('title') %>
             </div>
             <div class="form-grid">
               <div class="field <%= milestoneErrors.due_date ? 'has-error' : '' %>">
                 <label for="m-due">Due date <span class="opt">(optional)</span></label>
-                <input id="m-due" name="due_date" type="date" value="<%= milestoneValues.due_date %>">
+                <input id="m-due" name="due_date" type="date" value="<%= milestoneValues.due_date %>" <%- mAria('due_date') %>>
                 <%- mErr('due_date') %>
               </div>
               <div class="field <%= milestoneErrors.amount ? 'has-error' : '' %>">
                 <label for="m-amount">Amount in US dollars</label>
-                <input id="m-amount" name="amount" type="number" inputmode="decimal" min="0" step="0.01" value="<%= milestoneValues.amount %>" required>
+                <input id="m-amount" name="amount" type="number" inputmode="decimal" min="0" step="0.01" value="<%= milestoneValues.amount %>" required <%- mAria('amount') %>>
                 <%- mErr('amount') %>
               </div>
             </div>
-            <button class="button button-outline" type="submit"><%- icon('plus') %> Add milestone</button>
+            <button class="button button-outline" type="submit"><%- icon('plus') %> Add Milestone</button>
           </form>
         <% } %>
       <% } %>
@@ -221,7 +217,7 @@
           <p>Approved. The team lead has a private link for progress reports.</p>
           <form method="post" action="/admin/university/applications/<%= application.id %>/link" data-confirm="Email a new private link to <%= application.email %>? The old link will stop working.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button button-outline" type="submit"><%- icon('mail') %> Send a new link</button>
+            <button class="button button-outline" type="submit"><%- icon('mail') %> Send a New Link</button>
           </form>
         <% } else { %>
           <p>This application was declined.</p>

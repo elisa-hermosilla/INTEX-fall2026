@@ -172,7 +172,7 @@ t.run(async ({ client, signIn, sql }) => {
   // CRM-08 without JavaScript: the server sees the typed text and asks before replacing it.
   const draftsBefore = (await sql(`select count(*)::int n from crm.ai_reply_draft where inquiry_id = ?`, [inquiryForReply]))[0].n;
   const asks = await admin.post(`/admin/inquiries/${inquiryForReply}/draft`, { _csrf: csrf(replyPage), body: 'Words I wrote myself' });
-  t.check('Draft with AI over typed text, without JavaScript, asks first and keeps the text', asks.status === 200 && asks.text.includes('Replace my text with an AI draft') && asks.text.includes('Words I wrote myself'), String(asks.status));
+  t.check('Draft with AI over typed text, without JavaScript, asks first and keeps the text', asks.status === 200 && asks.text.includes('Replace My Text with an AI Draft') && asks.text.includes('Words I wrote myself'), String(asks.status));
   t.check('...and made no draft', (await sql(`select count(*)::int n from crm.ai_reply_draft where inquiry_id = ?`, [inquiryForReply]))[0].n === draftsBefore);
   const replaced = await admin.post(`/admin/inquiries/${inquiryForReply}/draft`, { _csrf: csrf(replyPage), body: 'Words I wrote myself', replace: '1' });
   t.check('...and with the confirming button it drafts', replaced.status === 302 && (await sql(`select count(*)::int n from crm.ai_reply_draft where inquiry_id = ?`, [inquiryForReply]))[0].n === draftsBefore + 1, String(replaced.status));
@@ -187,7 +187,7 @@ t.run(async ({ client, signIn, sql }) => {
   t.check('a search over 200 characters is refused with a message', longSearch.includes('The search text is too long'));
 
   // ------------------------------------------------------------------ AUTH-03: error pages keep the admin layout
-  const hasLayout = (res) => res.text.includes('class="staff-layout"') && res.text.includes('Sign out') && res.text.includes('href="/admin">Back to the dashboard');
+  const hasLayout = (res) => res.text.includes('class="staff-layout"') && res.text.includes('Sign Out') && res.text.includes('href="/admin">Back to the Dashboard');
   const missing = await admin.get('/admin/no-such-page');
   t.check('404 inside the admin site keeps the sidebar, sign out and a link to the dashboard', missing.status === 404 && hasLayout(missing), String(missing.status));
   const forbidden = await viewer.post(`/admin/contacts/${withNotes}/notes`, { _csrf: csrf((await viewer.get('/admin/inquiries')).text), body: 'viewers cannot write' });
@@ -207,7 +207,7 @@ t.run(async ({ client, signIn, sql }) => {
   await signIn(field, 'field.demo@example.org');
   const fieldAtAdmin = await field.get('/admin');
   t.check('a field worker at /admin is refused', fieldAtAdmin.status === 403 || fieldAtAdmin.status === 302, String(fieldAtAdmin.status));
-  if (fieldAtAdmin.status === 403) t.check('...and gets a link to the app', fieldAtAdmin.text.includes('href="/app/"') && fieldAtAdmin.text.includes('Open the SR&amp;C app'));
+  if (fieldAtAdmin.status === 403) t.check('...and gets a link to the app', fieldAtAdmin.text.includes('href="/app/"') && fieldAtAdmin.text.includes('Open the SR&amp;C App'));
   const hash = (await sql(`select password_hash h from core.staff_user where email = 'viewer.demo@example.org'`))[0].h;
   await sql(`insert into core.staff_user (first_name, last_name, email, password_hash) values ('No', 'Role', 'no.role@example.org', ?)`, [hash]);
   const noRole = client();

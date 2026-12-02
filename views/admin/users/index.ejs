@@ -85,7 +85,7 @@
               <%# Ending your own session is confirmed on a page of its own by the server (it works without JavaScript), so that row has no script question. %>
               <form method="post" action="/admin/sign-ins/<%= s.id %>/end" <% if (!s.own) { %>data-confirm="Sign this session out? They will need to sign in again."<% } %>>
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button class="button button-outline button-small" type="submit">Sign out<span class="visually-hidden"> <%= s.first_name %> <%= s.last_name %></span></button>
+                <button class="button button-outline button-small" type="submit">Sign Out<span class="visually-hidden"> <%= s.first_name %> <%= s.last_name %></span></button>
               </form>
             </td>
           </tr>
@@ -99,7 +99,7 @@
   <%# No search on this tab, so only the tab row is shown. %>
   <nav class="tabs" aria-label="Views">
     <% tabs.forEach(function (t) { %>
-      <a href="/admin/users?tab=<%= t.key %>" <% if (t.key === tab) { %>aria-current="page"<% } %>><%= t.label %><% if (t.count !== undefined) { %> <span class="tab-count"><%= t.count %></span><% } %></a>
+      <a href="/admin/users?tab=<%= t.key %>" <% if (t.key === tab) { %>aria-current="page"<% } %>><%= t.label %><% if (t.count !== undefined) { %> <span class="tab-count"><%= fmtNumber(t.count) %></span><% } %></a>
     <% }) %>
   </nav>
   <p class="muted">What each role can do. Everyone with an admin-site role can view the CRM, entries and pages.</p>
@@ -138,8 +138,8 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">The Admin role always has every permission. The SR&amp;C app is only for people who hold the Field staff role, and that role alone never opens the admin site, whatever is ticked here. Someone who needs both (for example an admin who also records entries) is given both roles on their user page.</p>
-    <% if (canSetAdmin) { %><button class="button" type="submit">Save permissions</button><% } %>
+    <p class="hint">The Admin role always has every permission. The SR&amp;C app is only for people who hold the Field staff role, and that role alone never opens the admin site, whatever is checked here. Someone who needs both (for example an admin who also records entries) is given both roles on their user page.</p>
+    <% if (canSetAdmin) { %><button class="button" type="submit">Save</button><% } %>
   </form>
 <% } %>
 <%# The invite pop-up holds the project picker, so its script loads on this page. %>

@@ -25,7 +25,7 @@
 </div>
 <div data-modal-form data-modal-title="Reply to <%= name %>">
   <% if (notice) { %><div class="alert alert-info" role="status" data-keep><%= notice %></div><% } %>
-  <% if (replyError) { %><div class="alert alert-error" role="alert"><%= replyError %></div><% } %>
+  <%- include('../../partials/form-errors', { errors: errors, ids: { body: 'reply-body' } }) %>
   <div class="card reply-compose">
     <details class="reply-original">
       <summary>Their message</summary>
@@ -36,26 +36,27 @@
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <%- onceField() %>
       <% if (draft) { %><input type="hidden" name="draft_id" value="<%= draft.id %>"><% } %>
-      <div class="field <%= replyError ? 'has-error' : '' %>">
+      <div class="field <%= errors.body ? 'has-error' : '' %>">
         <label for="reply-body">Reply to <%= contact.email %> <% if (draft) { %><span class="pill pill-new"><%- icon('sparkle', { size: 14 }) %> AI draft &middot; not sent</span><% } %></label>
-        <textarea id="reply-body" name="body" rows="12" maxlength="10000" aria-describedby="reply-hint" <% if (replyError) { %>aria-invalid="true"<% } %>><%= replyText !== null ? replyText : (draft ? draft.draft_text : '') %></textarea>
-        <span class="hint" id="reply-hint">Nothing is sent until you press Send. <%= draft ? 'Check and edit the AI draft first.' : '' %></span>
+        <textarea id="reply-body" name="body" rows="12" maxlength="10000" <%- fieldAria(errors, 'body', { hint: true }) %>><%= replyText !== null ? replyText : (draft ? draft.draft_text : '') %></textarea>
+        <%- fieldError(errors, 'body') %>
+        <span class="hint" id="body-hint">Nothing is sent until you press Send. <%= draft ? 'Check and edit the AI draft first.' : '' %></span>
       </div>
       <div class="button-row">
         <%# data-confirm-filled: the page script asks "Send this reply?" only when there is text; an empty box goes to the server, which says so. %>
-        <button class="button" type="submit" name="action" value="send" data-confirm-filled="Send this reply to <%= contact.email %>?"><%- icon('mail') %> <%= draft ? 'Review and send' : 'Send reply' %></button>
+        <button class="button" type="submit" name="action" value="send" data-confirm-filled="Send this reply to <%= contact.email %>?"><%- icon('mail') %> <%= draft ? 'Review and Send' : 'Send Reply' %></button>
         <% if (draft) { %>
-          <button class="button button-outline" type="submit" name="action" value="save">Save draft</button>
-          <button class="button button-outline" type="submit" name="action" value="discard" data-confirm="Discard this draft? Nothing has been sent.">Discard draft</button>
+          <button class="button button-outline" type="submit" name="action" value="save">Save Draft</button>
+          <button class="button button-outline" type="submit" name="action" value="discard" data-confirm="Discard this draft? Nothing has been sent.">Discard Draft</button>
         <% } %>
         <a class="button button-outline" href="<%= here %>" data-modal-cancel>Cancel</a>
       </div>
       <div class="draft-form">
         <% if (confirmReplace) { %>
-          <button class="button button-outline" type="submit" formaction="<%= here %>/draft" name="replace" value="1"><%- icon('sparkle') %> Replace my text with an AI draft</button>
+          <button class="button button-outline" type="submit" formaction="<%= here %>/draft" name="replace" value="1"><%- icon('sparkle') %> Replace My Text with an AI Draft</button>
         <% } else { %>
           <%# data-draft-ai: with JavaScript, asks first when the box has text (the server asks too, for browsers without it). %>
-          <button class="button button-outline" type="submit" formaction="<%= here %>/draft" data-draft-ai><%- icon('sparkle') %> <%= draft ? 'Draft again with AI' : 'Draft with AI' %></button>
+          <button class="button button-outline" type="submit" formaction="<%= here %>/draft" data-draft-ai><%- icon('sparkle') %> <%= draft ? 'Draft Again with AI' : 'Draft with AI' %></button>
         <% } %>
         <span class="hint">The AI sees the first name, inquiry type, pillars and message only. A person always edits and sends.</span>
       </div>

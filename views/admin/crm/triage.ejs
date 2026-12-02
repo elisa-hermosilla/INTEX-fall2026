@@ -7,17 +7,13 @@
     <p>Pick the right values. Anything that differs from the AI's suggestion is logged to measure accuracy.</p>
   </div>
 </div>
-<% if (Object.keys(errors).length) { %>
-  <div class="error-summary" role="alert">
-    <h2>Please fix <%= Object.keys(errors).length === 1 ? 'this problem' : 'these problems' %></h2>
-    <ul><% Object.keys(errors).forEach(function (k) { %><li><%= errors[k] %></li><% }) %></ul>
-  </div>
-<% } %>
+<%# The shared error pattern; the summary links go to the controls (their ids start with the "page" prefix). %>
+<%- include('../../partials/form-errors', { errors: errors, ids: { type: 'page-type', pillar: 'page-pillar', likely_value: 'page-value', owner: 'page-owner' } }) %>
 <form class="card narrow-form" method="post" action="/admin/inquiries/<%= inquiry.id %>/triage" novalidate data-once>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <%- include('partials/triage-fields', { prefix: 'page' }) %>
   <div class="button-row">
-    <button class="button" type="submit">Save triage</button>
+    <button class="button" type="submit">Save</button>
     <a class="button button-outline" href="/admin/inquiries/<%= inquiry.id %>">Cancel</a>
   </div>
 </form>

@@ -82,7 +82,7 @@
 
   <% if (isOpen && canReview) { %>
     <div class="button-row">
-      <button class="button" type="submit"><%- icon('check') %> <%= isConflict ? 'Save the chosen values' : 'Accept the change' %></button>
+      <button class="button" type="submit"><%- icon('check') %> <%= isConflict ? 'Save the Chosen Values' : 'Accept the Change' %></button>
     </div>
   <% } %>
 </form>
@@ -98,7 +98,7 @@
         <input type="text" id="resolution_note" name="resolution_note" maxlength="2000">
         <span class="hint">The worker sees this on their phone after the next sync. The rejected request is kept in the history.</span>
       </div>
-      <button class="button button-danger" type="submit"><%- icon('x') %> Reject the change</button>
+      <button class="button button-danger" type="submit"><%- icon('x') %> Reject the Change</button>
     </form>
   </section>
 <% } else if (!isOpen) { %>

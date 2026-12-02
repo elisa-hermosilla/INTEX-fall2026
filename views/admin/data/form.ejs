@@ -24,7 +24,7 @@
   <% if (archived) { %><span class="pill pill-closed"><%= cfg.archive === 'is_active' ? 'Deactivated' : 'Archived' %></span><% } %>
 </div>
 
-<div data-modal-form>
+<div data-modal-form data-modal-title="<%= row ? 'Edit ' + titleCase(cfg.singular) : 'Add ' + titleCase(cfg.singular) %>">
 <%- include('../../partials/form-errors', { errors, prefix: 'd_' }) %>
 <%- include('../partials/stale-warning') %>
 <% if (dropped && dropped.length) { %>
@@ -137,7 +137,7 @@
     <% }) %>
 
     <div class="button-row">
-      <button class="button" type="submit"><%= row ? 'Save' : 'Add ' + cfg.singular %></button>
+      <button class="button" type="submit"><%= row ? 'Save' : 'Add ' + titleCase(cfg.singular) %></button>
       <a class="button button-outline" href="<%= home %>" data-modal-cancel>Cancel</a>
     </div>
   </form>
@@ -150,14 +150,14 @@
         <form method="post" action="/admin/data/<%= cfg.slug %>/<%= row.id %>/archive">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <input type="hidden" name="restore" value="1">
-          <button class="button" type="submit">Restore <%= cfg.singular %></button>
+          <button class="button" type="submit">Restore <%= titleCase(cfg.singular) %></button>
         </form>
       <% } else { %>
         <h2><%= archiveVerb %></h2>
         <p>It will disappear from lists, dropdowns and the public site, but nothing is deleted and everything linked to it is kept. You can restore it later.</p>
         <form method="post" action="/admin/data/<%= cfg.slug %>/<%= row.id %>/archive" data-confirm="<%= archiveVerb %> &quot;<%= cfg.describe(row) %>&quot;? It leaves lists and the public site. Nothing is deleted and you can restore it.">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="button button-danger" type="submit"><%- icon('archive') %> <%= archiveVerb %> <%= cfg.singular %></button>
+          <button class="button button-danger" type="submit"><%- icon('archive') %> <%= titleCase(archiveVerb) %> <%= titleCase(cfg.singular) %></button>
         </form>
       <% } %>
     </section>

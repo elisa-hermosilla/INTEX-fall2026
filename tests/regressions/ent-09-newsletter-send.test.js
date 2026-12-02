@@ -67,7 +67,7 @@ t.run(async (tools) => {
   // Time passes with no heartbeat: the send is known to have stopped.
   await sql(`update cms.donor_update set send_heartbeat_at = now() - interval '10 minutes' where id = ?`, [first.id]);
   shown = (await admin.get(first.page)).text;
-  t.check('the page then says sending stopped and offers "Continue sending"', shown.includes('Sending stopped before it finished') && shown.includes(`${first.page}/continue`) && shown.includes('Continue sending'));
+  t.check('the page then says sending stopped and offers "Continue sending"', shown.includes('Sending stopped before it finished') && shown.includes(`${first.page}/continue`) && shown.includes('Continue Sending'));
 
   // Meanwhile one person who has not been emailed yet unsubscribes, and another is archived.
   const waiting = rows.filter((m) => m.status === 'queued');
@@ -91,7 +91,7 @@ t.run(async (tools) => {
   t.check('the contact archived mid-send got nothing', !rows.some((m) => m.contact_id === archived.contact_id));
   t.check('nothing is left queued', rows.every((m) => m.status === 'sent' || m.status === 'failed'));
   shown = (await admin.get(first.page)).text;
-  t.check('the page shows the final numbers', new RegExp(`<dt>Sent</dt><dd>${expected}</dd>`).test(shown) && /<dt>Remaining<\/dt><dd>0<\/dd>/.test(shown) && !shown.includes('Continue sending'));
+  t.check('the page shows the final numbers', new RegExp(`<dt>Sent</dt><dd>${expected}</dd>`).test(shown) && /<dt>Remaining<\/dt><dd>0<\/dd>/.test(shown) && !shown.includes('Continue Sending'));
   const audits = await sql(`select summary from core.audit_log where table_name = 'donor_update' and record_id = ? and action = 'send' order by id`, [String(first.id)]);
   t.check('the audit log has the continuation and the finish', audits.some((a) => /Continued sending/.test(a.summary)) && audits.some((a) => /Finished sending/.test(a.summary) && a.summary.includes(`${expected} sent`)), JSON.stringify(audits.map((a) => a.summary)));
   // Each email carries that subscriber's own unsubscribe link.

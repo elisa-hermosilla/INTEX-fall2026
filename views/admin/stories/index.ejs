@@ -80,7 +80,7 @@
                 <% if (ctx.tab === 'unapproved') { %>
                   <%# A story with no people recorded needs a confirmation that cannot be given in one click, so its button opens the story (ENT-04). %>
                   <% if (s.people_count === 0) { %>
-                    <a class="button button-small" href="/admin/stories/<%= s.id %>#confirm_no_people">Check and publish<span class="visually-hidden"> <%= s.title %></span></a>
+                    <a class="button button-small" href="/admin/stories/<%= s.id %>#confirm_no_people">Check and Publish<span class="visually-hidden"> <%= s.title %></span></a>
                   <% } else { %>
                     <%- action(s, 'publish-now', 'Publish', { cls: '', confirm: `Publish "${s.title}"? It appears on the public site if its entry is approved and everyone in it has given consent.` }) %>
                   <% } %>
@@ -116,7 +116,7 @@
             <span class="small"><%= excerpt(e.note, 160) %></span>
           </div>
           <% if (canEdit) { %>
-            <a class="button button-small" href="/admin/stories/new?entry=<%= e.id %>"><%- icon('plus') %> Create story<span class="visually-hidden"> from the <%= e.project_name %> entry of <%= fmtDate(e.entry_date) %></span></a>
+            <a class="button button-small" href="/admin/stories/new?entry=<%= e.id %>"><%- icon('plus') %> Create Story<span class="visually-hidden"> from the <%= e.project_name %> entry of <%= fmtDate(e.entry_date) %></span></a>
           <% } %>
         </li>
       <% }) %>

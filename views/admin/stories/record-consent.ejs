@@ -9,10 +9,10 @@
 <% const again = Boolean(person.withdrawn_at); %>
 <a class="back-link" href="<%= back %>"><%- icon('arrow-left', { size: 16 }) %> Back</a>
 <div class="page-head">
-  <h1><%= again ? 'Record consent again' : 'Record consent' %></h1>
+  <h1><%= again ? 'Record Consent Again' : 'Record Consent' %></h1>
 </div>
 
-<div class="card withdraw-card" data-modal-form data-modal-title="<%= again ? 'Record consent again' : 'Record consent' %>">
+<div class="card withdraw-card" data-modal-form data-modal-title="<%= again ? 'Record Consent Again' : 'Record Consent' %>">
   <h2><%= person.full_name %><% if (person.is_child) { %> <span class="pill pill-contacted">Child</span><% } %></h2>
   <p>Current record: <%= status.label %><% if (person.withdrawn_at) { %> on <%= fmtDate(person.withdrawn_at) %><% } %>.</p>
 
@@ -49,7 +49,7 @@
       </div>
       <div class="button-row">
         <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
-        <button class="button" type="submit"><%= again ? 'Record consent again' : 'Record consent' %> for <%= person.full_name %></button>
+        <button class="button" type="submit"><%= again ? 'Record Consent Again' : 'Record Consent' %> for <%= person.full_name %></button>
       </div>
     </form>
   <% } %>

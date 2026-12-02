@@ -75,7 +75,7 @@
             <% if (e.open_request_status && !waiting(e) && e.status !== 'rejected') { %>On an entry that is already <%= e.status_label.toLowerCase() %> &middot; <% } %>
             <% if (!e.open_request_status && e.new_photos > 0 && !waiting(e)) { %><%= e.new_photos === 1 ? '1 photo' : e.new_photos + ' photos' %> arrived after this entry was <%= e.status_label.toLowerCase() %> &middot; <% } %>
             <%= e.entry_type_label %> &middot; <%= fmtDate(e.entry_date) %> &middot; <%= e.recorded_by_name %> &middot; Synced <%= fmtDate(e.synced_at, { year: false }) %>
-            <% if (e.expected_photos > 0) { %>&middot; <%= e.photos_received %> of <%= e.expected_photos %> photos<% } %>
+            <% if (e.expected_photos > 0) { %>&middot; <%= fmtNumber(e.photos_received) %> of <%= fmtNumber(e.expected_photos) %> photos<% } %>
             <% if (e.possible_duplicate_of_id) { %>&middot; <span class="bad">Possible duplicate</span><% } %>
             <% if (e.latitude === null) { %>&middot; No GPS<% } %>
           </span>

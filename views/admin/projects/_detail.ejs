@@ -4,7 +4,8 @@
   Used twice: inside the pop-up on the list and on the full detail page.
   Locals: project, inDialog (true inside the pop-up).
 %>
-<% const p = project; %>
+<%# On the full page the page title is an h1, so these are h2 (no skipped level, A11Y-09); in the pop-up the title is an h2, so they are h3. %>
+<% const p = project; const hTag = locals.inDialog ? 'h3' : 'h2'; %>
 <div class="project-detail">
   <% if (p.photo_id) { %>
     <img class="project-photo" src="/media/<%= p.photo_id %>/800" alt="<%= p.photo_alt || '' %>" width="640" height="480" loading="lazy">
@@ -25,7 +26,7 @@
     <dt>Last changed</dt><dd><%= fmtDateTime(p.updated_at) %></dd>
   </dl>
 
-  <h3>Description</h3>
+  <<%= hTag %>>Description</<%= hTag %>>
   <% if (p.descriptionHtml) { %>
     <div class="prose"><%- p.descriptionHtml %></div>
   <% } else if (p.descriptionStart) { %>
@@ -34,7 +35,7 @@
     <p><a href="/admin/projects/<%= p.id %>">Read the full description</a></p>
   <% } else { %><p class="muted">No description yet.</p><% } %>
 
-  <h3>Assigned staff</h3>
+  <<%= hTag %>>Assigned staff</<%= hTag %>>
   <% if (p.staff.length === 0) { %>
     <p class="muted">No field staff are assigned. Assign people on their page under Users &amp; Access.</p>
   <% } else { %>

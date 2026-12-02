@@ -21,12 +21,14 @@
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
 
-  var pin = window.L.divIcon({ className: '', html: '<span class="map-pin"></span>', iconSize: [22, 22], iconAnchor: [11, 22] });
-  var marker = hasPoint ? window.L.marker([lat, lng], { icon: pin }).addTo(map) : null;
+  var pin = window.L.divIcon({ className: '', html: '<span class="map-pin"></span>', iconSize: [24, 24], iconAnchor: [12, 24] });
+  // The pin needs a name for screen readers (A11Y-09); Leaflet puts title on the marker.
+  var pinName = { icon: pin, title: 'Entry location', alt: 'Entry location' };
+  var marker = hasPoint ? window.L.marker([lat, lng], pinName).addTo(map) : null;
 
   function place(point) {
     if (marker) marker.setLatLng(point);
-    else marker = window.L.marker(point, { icon: pin }).addTo(map);
+    else marker = window.L.marker(point, pinName).addTo(map);
   }
 
   map.on('click', function (event) {

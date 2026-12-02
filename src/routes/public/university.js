@@ -23,6 +23,7 @@ const submitOnce = require('../../services/submit-once');
 const v = require('../../validation');
 const { publicFormLimit } = require('../../middleware/security');
 const { parseUpload } = require('../../middleware/upload');
+const { checkPdf } = require('../../admin/pdf-check');
 
 const router = express.Router();
 
@@ -116,8 +117,12 @@ router.post('/university-projects/report/:token', publicFormLimit('report'), rec
   if (!errors.summary && Array.from(values.summary).length < 30) errors.summary = 'Describe your progress in at least a few sentences.';
   if (!v.isChecked(req.body.consent)) errors.consent = 'Check the box to confirm you may share this report with SR&C.';
   if (req.uploadError) errors.file = req.uploadError;
-  // Check the file really is a PDF by its first bytes, not just its name.
-  else if (req.file && !(req.file.mimetype === 'application/pdf' && req.file.buffer.subarray(0, 5).toString('latin1') === '%PDF-')) errors.file = 'The file must be a PDF.';
+  // The whole file is checked (the same check as documents staff upload),
+  // not just its first bytes: SEC-14. Staff open this file from the admin site.
+  else if (req.file) {
+    const check = req.file.mimetype === 'application/pdf' ? checkPdf(req.file.buffer) : { ok: false, reason: 'it is not a PDF' };
+    if (!check.ok) errors.file = `The file must be a real PDF (${check.reason}).`;
+  }
   if (Object.keys(errors).length) {
     await submitOnce.release(token);
     return reportPage(req, res, { values, errors, status: 422 });

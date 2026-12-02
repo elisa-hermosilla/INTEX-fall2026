@@ -36,13 +36,13 @@
         <% if (canWithdraw || (canRemove && linked)) { %>
           <span class="consent-actions">
             <% if (canWithdraw && person.consent.ok) { %>
-              <a href="/admin/stories/people/<%= person.id %>/withdraw?back=<%= returnHere %>" data-modal>Withdraw consent<span class="visually-hidden"> for <%= person.full_name %></span></a>
+              <a href="/admin/stories/people/<%= person.id %>/withdraw?back=<%= returnHere %>" data-modal>Withdraw Consent<span class="visually-hidden"> for <%= person.full_name %></span></a>
             <% } %>
             <% if (canWithdraw && !person.consent.ok) { %>
-              <a href="/admin/stories/people/<%= person.id %>/consent?back=<%= returnHere %>" data-modal><%= person.withdrawn_at ? 'Record consent again' : 'Record consent' %><span class="visually-hidden"> for <%= person.full_name %></span></a>
+              <a href="/admin/stories/people/<%= person.id %>/consent?back=<%= returnHere %>" data-modal><%= person.withdrawn_at ? 'Record Consent Again' : 'Record Consent' %><span class="visually-hidden"> for <%= person.full_name %></span></a>
             <% } %>
             <% if (canRemove && linked) { %>
-              <a href="/admin/stories/consent/photos/<%= photo.id %>/people/<%= person.id %>/remove?back=<%= returnHere %>" data-modal>Remove from this photo<span class="visually-hidden">: <%= person.full_name %></span></a>
+              <a href="/admin/stories/consent/photos/<%= photo.id %>/people/<%= person.id %>/remove?back=<%= returnHere %>" data-modal>Remove from This Photo<span class="visually-hidden">: <%= person.full_name %></span></a>
             <% } %>
           </span>
         <% } %>

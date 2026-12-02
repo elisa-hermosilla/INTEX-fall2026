@@ -112,6 +112,9 @@ t.run(async ({ client, signIn, sql }) => {
     [statusNew, me]
   );
   await sql(`insert into crm.inquiry (contact_id, inquiry_type_id, message, source_page, contact_consent_at, submitted_at) values (?, ?, 'Nobody answered me', '/contact', now(), now() - interval '20 days')`, [contactId, typeId]);
+  // These rows went in with SQL, not through the app, so the app's 30-second
+  // sidebar badge memory (LOAD-08) was never told; forget it, as a real save would.
+  require('../../src/services/nav-counts').clear();
   await checkEverything('with a new overdue inquiry');
   const dashWith = (await admin.get('/admin')).text;
   t.check('the new overdue inquiry is on the dashboard', dashWith.includes('Overdue Tester'));

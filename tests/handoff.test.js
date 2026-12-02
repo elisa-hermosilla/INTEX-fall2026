@@ -31,23 +31,20 @@ async function main() {
   try {
     await signIn(page, base, 'admin.demo@example.org', 'SrcaDemo-2026');
 
-    // --- 1. Publish an update to a page: Site Management > the section > Publish > confirm (4 clicks).
-    //     The Publish button is in the "unsaved changes" bar that appears once something is edited;
-    //     it leads to the confirm step (v0.4), where a second Publish makes the changes live.
+    // --- 1. Publish an update to a page: Site Management > the section > Publish (3 clicks).
+    //     The Publish button is in the "unsaved changes" bar that appears once something is edited.
+    //     The confirm step (v0.4, SITE-04) only appears when the publish would also make someone
+    //     else's changes, or another section's, live; here the only change is the one on screen.
     const block = () => knex('page_block as b').join('page as p', 'p.id', 'b.page_id').where({ 'p.slug': 'home', 'b.block_key': 'hero_headline' }).first('b.id', 'b.text_value');
     const original = (await block()).text_value;
     const updated = `${original} (handoff test)`;
     const publish = '[data-unsaved-bar] button:has-text("Publish")';
-    const confirmPublish = 'form[action$="/publish-draft"] button:has-text("Publish")';
     await page.goto(`${base}/admin`);
     await click('.sidebar a:has-text("Site Management")'); // click 1
     await click('.section-card:has-text("Top of the page")'); // click 2
     await page.fill('#f_hero_headline', updated);
-    await click(publish); // click 3: saves the draft and opens the confirm step
-    check('The confirm step lists what will be published', (await page.textContent('main')).includes('Top of the page'));
-    check('Nothing is live until the confirm step is answered', (await block()).text_value === original);
-    await click(confirmPublish); // click 4
-    check('Publish a page update in 4 clicks from the dashboard (3 plus the confirm step)', (await block()).text_value === updated);
+    await click(publish); // click 3
+    check('Publish a page update in 3 clicks from the dashboard', (await block()).text_value === updated);
     const home = await (await fetch(`${base}/`)).text();
     check('The public home page shows the published headline', home.includes('(handoff test)'));
     // Put the headline back the same way a staff member would.
@@ -55,7 +52,6 @@ async function main() {
     await click('.section-card:has-text("Top of the page")');
     await page.fill('#f_hero_headline', original);
     await click(publish);
-    await click(confirmPublish);
     check('Headline restored', (await block()).text_value === original);
 
     // --- 2. Approve a field entry: Field Entries > open the first entry > Approve and publish (3 clicks).

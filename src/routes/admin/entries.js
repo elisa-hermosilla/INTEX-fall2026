@@ -27,6 +27,7 @@ const entries = require('../../services/entries');
 const stale = require('../../services/stale');
 const submitOnce = require('../../services/submit-once');
 const v = require('../../validation');
+const { errorTitle } = require('../../view-helpers');
 const { requirePermission } = require('../../middleware/auth');
 
 const router = express.Router();
@@ -398,7 +399,7 @@ async function editOptions(entry) {
 }
 
 function renderEdit(res, entry, options, { values, errors = {}, bigChanges = [], staleRows = null, status = 200 }) {
-  return res.status(status).render('admin/entries/edit', { title: 'Edit entry', section: 'entries', entry, values, errors, bigChanges, stale: staleRows, staleWho: null, ...options });
+  return res.status(status).render('admin/entries/edit', { title: errorTitle('Edit entry', errors), section: 'entries', entry, values, errors, bigChanges, stale: staleRows, staleWho: null, ...options });
 }
 
 router.get('/entries/:id/edit', canReview, async (req, res, next) => {

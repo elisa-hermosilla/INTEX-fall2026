@@ -28,7 +28,7 @@
   <% if (locals.detail) { %>
     <pre class="error-detail"><%= detail %></pre>
   <% } %>
-  <p><a class="button" href="/admin">Back to the dashboard</a></p>
+  <p><a class="button" href="/admin">Back to the Dashboard</a></p>
   <%- include('admin/partials/bottom') %>
 <% } else { %>
 <%- include('partials/head', { title: title, noindex: true, styles: ['/css/public.css'] }) %>
@@ -42,10 +42,10 @@
         <pre class="error-detail"><%= detail %></pre>
       <% } %>
       <div class="button-row">
-        <a class="button" href="/">Go to the home page</a>
+        <a class="button" href="/">Go to the Home Page</a>
         <%# A field worker who opened the admin site gets a way to the app they can use. %>
-        <% if (locals.user && user.hasFieldAccess && !user.hasAdminAccess) { %><a class="button button-outline" href="/app/">Open the SR&amp;C app</a><% } %>
-        <a class="button button-outline" href="/contact">Contact the office</a>
+        <% if (locals.user && user.hasFieldAccess && !user.hasAdminAccess) { %><a class="button button-outline" href="/app/">Open the SR&amp;C App</a><% } %>
+        <a class="button button-outline" href="/contact">Contact the Office</a>
       </div>
     </div>
   </section>

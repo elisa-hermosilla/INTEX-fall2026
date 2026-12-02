@@ -89,15 +89,15 @@
     <% if (canReview) { %>
       <form class="button-row duplicate-actions" method="post" action="/admin/entries/<%= entry.id %>/duplicate" data-once>
         <%- formStart %><%- onceField() %>
-        <% if (waiting) { %><button class="button button-danger" type="submit" name="decision" value="reject">Reject as duplicate</button><% } %>
-        <button class="button button-outline" type="submit" name="decision" value="keep">Not a duplicate</button>
+        <% if (waiting) { %><button class="button button-danger" type="submit" name="decision" value="reject">Reject as Duplicate</button><% } %>
+        <button class="button button-outline" type="submit" name="decision" value="keep">Not a Duplicate</button>
       </form>
     <% } %>
   </section>
 <% } %>
 
 <section class="card" id="photos">
-  <h2>Photos and consent</h2>
+  <h2>Photos &amp; Consent</h2>
   <% if (entry.newPhotos.length) { %>
     <p class="alert alert-warning"><%- icon('image') %> <span><strong><%= entry.newPhotos.length === 1 ? '1 photo' : `${entry.newPhotos.length} photos` %> arrived after this entry was approved.</strong> New photos are not public until a reviewer accepts them. Accept or hide each one below. The entry itself stays approved.</span></p>
   <% } %>
@@ -137,13 +137,13 @@
                 <% if (isNew) { %>
                   <form method="post" action="/admin/photos/<%= photo.id %>/accept" data-once>
                     <%- formStart %>
-                    <button class="button button-small" type="submit"><%- icon('check', { size: 16 }) %> Accept photo <%= i + 1 %></button>
+                    <button class="button button-small" type="submit"><%- icon('check', { size: 16 }) %> Accept Photo <%= i + 1 %></button>
                   </form>
                 <% } %>
                 <form method="post" action="/admin/photos/<%= photo.id %>/hidden" data-once>
                   <%- formStart %>
                   <input type="hidden" name="hidden" value="<%= photo.is_hidden ? '0' : '1' %>">
-                  <button class="button button-outline button-small" type="submit"><%- icon(photo.is_hidden ? 'eye' : 'eye-off', { size: 16 }) %> <%= photo.is_hidden ? 'Show' : 'Hide' %> photo <%= i + 1 %></button>
+                  <button class="button button-outline button-small" type="submit"><%- icon(photo.is_hidden ? 'eye' : 'eye-off', { size: 16 }) %> <%= photo.is_hidden ? 'Show' : 'Hide' %> Photo <%= i + 1 %></button>
                 </form>
               </div>
             <% } %>
@@ -215,9 +215,9 @@
         <input type="text" id="review_note" name="review_note" maxlength="2000" value="<%= entry.status === 'pending' ? '' : entry.review_note || '' %>">
       </div>
       <div class="button-row">
-        <button class="button" type="submit" <%= hasConflict || (entry.duplicate && waiting) || entry.status === 'approved' ? 'disabled' : '' %>><%- icon('check') %> Approve and publish</button>
+        <button class="button" type="submit" <%= hasConflict || (entry.duplicate && waiting) || entry.status === 'approved' ? 'disabled' : '' %>><%- icon('check') %> Approve and Publish</button>
         <button class="button button-danger" type="submit" formaction="/admin/entries/<%= entry.id %>/reject" <%= entry.status === 'rejected' ? 'disabled' : '' %>><%- icon('x') %> Reject</button>
-        <a class="button button-outline" href="<%= locals.editUrl || '/admin/entries/' + entry.id + '/edit' %>"><%- icon('pencil') %> Edit entry</a>
+        <a class="button button-outline" href="<%= locals.editUrl || '/admin/entries/' + entry.id + '/edit' %>"><%- icon('pencil') %> Edit Entry</a>
       </div>
       <p class="hint">Approved entries feed the public results, pillar pages and impact map.</p>
     </form>

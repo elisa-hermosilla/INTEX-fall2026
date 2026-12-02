@@ -75,7 +75,7 @@ async function main() {
     await signIn(admin, base, 'editor.demo@example.org', PASSWORD);
     await admin.goto(`${base}/admin/entries/${entryId}/edit`);
     await admin.fill('#people_served', '22');
-    await Promise.all([admin.waitForNavigation(), admin.click('button:has-text("Save changes")')]);
+    await Promise.all([admin.waitForNavigation(), admin.click('button[type="submit"]:text-is("Save")')]);
     const edited = await knex('field_entry').where({ id: entryId }).first('people_served', 'version');
     check('Reviewer edit saved and the version went up', edited.people_served === 22 && edited.version === 2, `people served ${edited.people_served}, version ${edited.version}`);
 
@@ -91,11 +91,11 @@ async function main() {
     await admin.goto(`${base}/admin/edit-requests/${request.id}`);
     const tableText = await admin.locator('table').innerText();
     check('Reviewer sees the original (20), current (22) and requested (25) values', ['20', '22', '25'].every((v) => tableText.includes(v)));
-    check('Approve is blocked while the conflict is open', await admin.goto(`${base}/admin/entries/${entryId}`).then(() => admin.locator('button:has-text("Approve and publish")').isDisabled()));
+    check('Approve is blocked while the conflict is open', await admin.goto(`${base}/admin/entries/${entryId}`).then(() => admin.locator('button:has-text("Approve and Publish")').isDisabled()));
     await admin.goto(`${base}/admin/edit-requests/${request.id}`);
     await admin.check('input[name="pick_people_served"][value="requested"]'); // take the worker's number
     await admin.check('input[name="pick_note"][value="current"]'); // keep the current note
-    await Promise.all([admin.waitForNavigation(), admin.click('button:has-text("Save the chosen values")')]);
+    await Promise.all([admin.waitForNavigation(), admin.click('button:has-text("Save the Chosen Values")')]);
 
     const final = await knex('field_entry as e').join('review_status as rs', 'rs.id', 'e.review_status_id').where('e.id', entryId).first('e.people_served', 'e.note', 'e.version', 'rs.code as status');
     check('Chosen values applied field by field', final.people_served === 25 && final.note.endsWith('original note') && final.version === 3, `people served ${final.people_served}, version ${final.version}`);

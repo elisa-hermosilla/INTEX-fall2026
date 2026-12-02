@@ -27,7 +27,7 @@
   </div>
 </div>
 
-<%- include('../../partials/form-errors', { errors }) %>
+<%- include('_errors') %>
 <%- include('../partials/stale-warning') %>
 <% if (droppedUploads && droppedUploads.length) { %>
   <div class="alert alert-warning" role="status">Nothing was saved, and the photo file you chose was not kept. Choose the file again before saving.</div>

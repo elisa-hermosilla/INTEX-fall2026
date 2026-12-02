@@ -117,7 +117,7 @@ t.run(async ({ client, signIn, sql }) => {
   // The organization's own name (kept, and shown once in the archive offer) happens to contain the surname.
   const personOnPage = shown.text.split(ORG).join('');
   t.check('the contact page no longer shows the name anywhere', shown.status === 200 && !personOnPage.includes(LAST) && !personOnPage.includes(FIRST), String(shown.status));
-  t.check('...and offers to archive the organization that has no contacts left', shown.text.includes('Archive the organization') && shown.text.includes(ORG));
+  t.check('...and offers to archive the organization that has no contacts left', shown.text.includes('Archive the Organization') && shown.text.includes(ORG));
   const auditPage = await admin.get(`/admin/audit?q=${LAST}`);
   t.check('the Audit Log search no longer finds the person', auditPage.status === 200 && !auditPage.text.includes(`${FIRST} ${LAST}`));
 

@@ -93,7 +93,7 @@ async function validate(body, { quick = false } = {}) {
     email: emailResult.value,
     phone: field('phone', body.phone, { max: 30, label: 'your phone number' }),
     organization: field('organization', body.organization, { max: 200, label: 'your organization' }),
-    jobTitle: field('job_title', body.job_title, { max: 100, label: 'your role' }),
+    jobTitle: field('job_title', body.job_title, { max: 100, label: 'your job title' }),
     regionId: region.value,
     pillarIds: pillars.value.filter((id) => options.pillars.some((p) => p.id === id)), // repeats already removed by idList
     supportTypeIds: support.value.filter((id) => options.supportTypes.some((s) => s.id === id)),

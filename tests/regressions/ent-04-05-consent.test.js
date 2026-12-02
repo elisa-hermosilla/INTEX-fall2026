@@ -119,7 +119,7 @@ t.run(async (tools) => {
 
   const agnesPage = `/admin/stories/people/${agnes.id}/consent`;
   const photoPage = (await admin.get(`/admin/stories/consent/photos/${withAgnes.id}`)).text;
-  t.check('Photos & Consent offers "Record consent again" for her', photoPage.includes(agnesPage) && photoPage.includes('Record consent again'));
+  t.check('Photos & Consent offers "Record consent again" for her', photoPage.includes(agnesPage) && photoPage.includes('Record Consent Again'));
   await h.submitForm(admin, agnesPage, agnesPage, { note: 'Withdrawn by mistake: it was meant for another person.' });
   const agnesRow = (await sql('select consent_given_at, withdrawn_at, withdrawn_by from field.entry_person where id = ?', [agnes.id]))[0];
   t.check('recording consent again sets a new consent time and clears the withdrawal', agnesRow.withdrawn_at === null && agnesRow.withdrawn_by === null && Date.now() - new Date(agnesRow.consent_given_at).getTime() < 60000, JSON.stringify(agnesRow));
@@ -182,7 +182,7 @@ t.run(async (tools) => {
   const removePage = `/admin/stories/consent/photos/${victim}/people/${outsider.people[0].id}/remove`;
   const victimPage = (await admin.get(`/admin/stories/consent/photos/${victim}`)).text;
   t.check('Photos & Consent offers an admin "Remove from this photo"', victimPage.includes(removePage));
-  t.check('...but not an editor', !(await editor.get(`/admin/stories/consent/photos/${victim}`)).text.includes('Remove from this photo'));
+  t.check('...but not an editor', !(await editor.get(`/admin/stories/consent/photos/${victim}`)).text.includes('Remove from This Photo'));
   const editorTry = await editor.post(removePage, { _csrf: await editor.token('/admin/entries'), reason: 'I am an editor' });
   t.check('an editor cannot remove a person from a photo', editorTry.status === 403 && (await h.photoStatus(victim)) === 404, String(editorTry.status));
   const noReason = await h.submitForm(admin, removePage, removePage, { reason: '' });

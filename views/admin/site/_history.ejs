@@ -24,7 +24,7 @@
           <% if (canEdit) { %>
             <form method="post" action="<%= base %>/discard" data-confirm="Discard this draft? The published version stays as it is.">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="link-button" type="submit">Discard draft</button>
+              <button class="link-button" type="submit">Discard Draft</button>
             </form>
           <% } else { %><span class="muted">Current</span><% } %>
         <% } else if (canEdit) { %>

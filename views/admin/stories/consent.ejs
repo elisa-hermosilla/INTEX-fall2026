@@ -67,7 +67,7 @@
             <% } else if (p.withoutConsent === 0) { %>
               <span class="ok"><%- icon('check', { size: 16 }) %></span> <%= p.people.length %> <%= p.people.length === 1 ? 'person' : 'people' %>, consent given
             <% } else { %>
-              <span class="bad"><%- icon('x', { size: 16 }) %></span> <%= p.withoutConsent %> of <%= p.people.length %> without consent
+              <span class="bad"><%- icon('x', { size: 16 }) %></span> <%= fmtNumber(p.withoutConsent) %> of <%= fmtNumber(p.people.length) %> without consent
             <% } %>
           </span>
           <span class="consent-see">See who is in this photo</span>

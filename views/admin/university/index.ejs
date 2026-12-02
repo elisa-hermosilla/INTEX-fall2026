@@ -108,7 +108,7 @@
   const pageLink = (n) => '/admin/university' + qs(Object.assign({}, keep, { page: n }));
 %>
 <div class="pagination">
-  <span>Showing <%= (locals.queue || locals.reports || locals.problems).length %> of <%= fmtNumber(total) %><%= pages > 1 ? ' · page ' + page + ' of ' + pages : '' %></span>
+  <span>Showing <%= (locals.queue || locals.reports || locals.problems).length %> of <%= fmtNumber(total) %><%= pages > 1 ? ' · page ' + fmtNumber(page) + ' of ' + fmtNumber(pages) : '' %></span>
   <span class="button-row">
     <% if (page > 1) { %><a class="button button-outline button-small" href="<%= pageLink(page - 1) %>">Previous</a><% } %>
     <% if (page < pages) { %><a class="button button-outline button-small" href="<%= pageLink(page + 1) %>">Next</a><% } %>

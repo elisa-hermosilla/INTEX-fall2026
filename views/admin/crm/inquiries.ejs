@@ -13,7 +13,7 @@
       <a class="button button-outline" href="/admin/inquiries/export<%= qs(Object.assign({ from: 'inquiries', tab: filters.tab }, params)) %>" data-modal><%- icon('upload') %> Export CSV</a>
     <% } %>
     <% if (user.can.can_edit_crm) { %>
-      <a class="button" href="/admin/contacts/new"><%- icon('plus') %> Add contact</a>
+      <a class="button" href="/admin/contacts/new"><%- icon('plus') %> Add Contact</a>
     <% } %>
   </div>
 </div>
@@ -72,7 +72,7 @@
             <% } else { %><span class="pill <%= pillClass(r.status_code) %>"><%= r.status_label %></span><% } %>
             <% if (r.archived_at || r.erased_at) { %> <span class="pill pill-closed"><%= r.erased_at ? 'Erased' : 'Archived' %></span><% } %>
             <% if (r.business_days_waiting) { %>
-              <span class="overdue"><%- icon('flag', { size: 16 }) %> Overdue: <%= r.business_days_waiting %> days, no reply</span>
+              <span class="overdue"><%- icon('flag', { size: 16 }) %> Overdue: <%= r.business_days_waiting %> business days, no reply</span>
             <% } %>
           </td>
           <td><%= r.owner_first ? `${r.owner_first} ${r.owner_last}` : 'Unassigned' %></td>

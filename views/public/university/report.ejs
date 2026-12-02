@@ -68,7 +68,7 @@
         <label class="check" for="consent"><input id="consent" name="consent" type="checkbox" value="yes" required <%- fieldAria(errors, 'consent') %>> <span>Our team agrees to share this report with SR&amp;C, and it contains no personal information about community members. <span class="req">(required)</span></span></label>
         <%- fieldError(errors, 'consent') %>
       </div>
-      <button class="button" type="submit">Send progress report</button>
+      <button class="button" type="submit">Send Progress Report</button>
     </form>
   <% } else if (next && next.hasWaitingReport) { %>
     <div class="alert alert-info" role="status">Your report for &ldquo;<%= next.title %>&rdquo; is waiting for review. You can send the next one after its funds are released.</div>

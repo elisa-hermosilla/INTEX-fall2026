@@ -4,7 +4,7 @@
   JavaScript gets.
   Locals: contact, owners, selected (user id or null), back, inquiryId
   (set when opened from an inquiry, so the change counts against the AI's
-  suggested owner), error.
+  suggested owner), errors.
 %>
 <%- include('../partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <% const name = fullName(contact.first_name, contact.last_name); %>
@@ -15,20 +15,21 @@
     <p><%= name %> is assigned to <strong><%= contact.owner_first ? fullName(contact.owner_first, contact.owner_last) : 'nobody' %><%= contact.owner_first && contact.owner_active === false ? ' (deactivated)' : '' %></strong> now.</p>
   </div>
 </div>
-<div data-modal-form>
-  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+<div data-modal-form data-modal-title="Change Owner">
+  <%- include('../../partials/form-errors', { errors: errors }) %>
   <form class="card narrow-form" method="post" action="/admin/contacts/<%= contact.id %>/owner" novalidate data-once>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <%- onceField() %>
     <input type="hidden" name="back" value="<%= back %>">
     <% if (inquiryId) { %><input type="hidden" name="inquiry_id" value="<%= inquiryId %>"><% } %>
-    <div class="field <%= error ? 'has-error' : '' %>">
+    <div class="field <%= errors.owner ? 'has-error' : '' %>">
       <label for="owner">Owner of <%= name %></label>
-      <select id="owner" name="owner" aria-describedby="owner-hint" <% if (error) { %>aria-invalid="true"<% } %>>
+      <select id="owner" name="owner" <%- fieldAria(errors, 'owner', { hint: true }) %>>
         <option value="">Unassigned</option>
         <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= selected === o.id ? 'selected' : '' %>><%= fullName(o.first_name, o.last_name) %><%= o.deactivated ? ' (deactivated)' : '' %> (<%= o.open_inquiries %> open)</option><% }) %>
       </select>
       <span class="hint" id="owner-hint">The new owner is emailed. The number is how many open inquiries each person already has (the same inquiries as their Assigned to Me tab). A deactivated owner stays until you choose someone else.</span>
+      <%- fieldError(errors, 'owner') %>
     </div>
     <div class="button-row">
       <button class="button" type="submit">Save</button>

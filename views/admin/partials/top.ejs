@@ -4,19 +4,20 @@
   Sections: dashboard, inquiries, entries, stories, consent, updates, projects,
   university, site, users, data, audit.
   The sidebar is a <details> element so it collapses to a "Menu" button on
-  phones without any JavaScript; CSS keeps it open on desktop.
+  phones without any JavaScript; CSS shows it on desktop.
 %>
 <%- include('../../partials/head', { title: title + ' - SR&C Admin', noindex: true, styles: ['/css/admin.css'].concat(locals.styles || []) }) %>
 <%
   const section = locals.section || '';
   const counts = locals.navCounts || {};
   const item = (key, href, iconName, label, badge, nested) =>
-    `<li${nested ? ' class="nested"' : ''}><a href="${href}" ${section === key ? 'aria-current="page"' : ''}>${icon(iconName)}<span>${label}</span>${badge ? `<span class="badge">${badge}<span class="visually-hidden"> waiting</span></span>` : ''}</a></li>`;
+    `<li${nested ? ' class="nested"' : ''}><a href="${href}" ${section === key ? 'aria-current="page"' : ''}>${icon(iconName)}<span>${label}</span>${badge ? `<span class="badge">${fmtNumber(badge)}<span class="visually-hidden"> waiting</span></span>` : ''}</a></li>`;
 %>
 <a class="skip-link" href="#main">Skip to main content</a>
 <div class="staff-layout">
   <aside class="sidebar">
-    <details open>
+    <%# Closed in the HTML so phones never see it drawn open and then collapse (A11Y-05). On desktop the CSS shows the menu whatever the state, and admin.js opens it so assistive technology says "expanded". %>
+    <details>
       <summary>
         <span class="sidebar-brand"><%- include('../../partials/logo', { variant: 'white', name: 'SR&C Admin', sub: 'Solomon Rise & Care' }) %></span>
         <span class="sidebar-menu-label"><%- icon('menu', { size: 18 }) %> Menu</span>
@@ -34,7 +35,7 @@
           <%- item('university', '/admin/university', 'graduation-cap', 'University Board') %>
           <%- item('site', '/admin/site', 'pencil', 'Site Management') %>
           <%# Only for people who hold Field staff as well as an admin-site role. %>
-          <% if (user.hasFieldAccess) { %><%- item('fieldapp', '/app/', 'smartphone', 'Field app') %><% } %>
+          <% if (user.hasFieldAccess) { %><%- item('fieldapp', '/app/', 'smartphone', 'Field App') %><% } %>
         </ul>
         <% if (user.isAdmin) { %>
           <p class="sidebar-group" id="nav-access">Admin only</p>
@@ -42,7 +43,7 @@
             <%- item('users', '/admin/users', 'users', 'Users &amp; Access') %>
             <%- item('data', '/admin/data', 'database', 'Manage Data') %>
             <%- item('audit', '/admin/audit', 'clock', 'Audit Log') %>
-            <%- item('emails', '/admin/email-templates', 'file', 'Email templates') %>
+            <%- item('emails', '/admin/email-templates', 'file', 'Email Templates') %>
           </ul>
         <% } %>
       </nav>
@@ -53,7 +54,7 @@
           <%= user.roleLabels.join(', ') %> &middot;
           <form class="inline-form" method="post" action="/sign-out">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="link-button" type="submit">Sign out</button>
+            <button class="link-button" type="submit">Sign Out</button>
           </form>
         </div>
       </div>

@@ -39,8 +39,8 @@ t.run(async ({ client, signIn, sql }) => {
 
   const choices = async (query) => {
     const page = (await admin.get(`/admin/inquiries/export${query}`)).text;
-    const view = page.match(/href="([^"]+)"[^>]*>Export this view \(([0-9,]+) contacts?\)</);
-    const all = page.match(/href="([^"]+)"[^>]*>Export all contacts \(([0-9,]+) contacts?\)</);
+    const view = page.match(/href="([^"]+)"[^>]*>Export This View \(([0-9,]+) contacts?\)</);
+    const all = page.match(/href="([^"]+)"[^>]*>Export All Contacts \(([0-9,]+) contacts?\)</);
     return { page, view: view && { href: decode(view[1]), n: num(view[2]) }, all: all && { href: decode(all[1]), n: num(all[2]) } };
   };
   const csv = async (href) => {

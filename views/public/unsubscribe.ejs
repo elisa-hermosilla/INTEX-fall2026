@@ -14,19 +14,19 @@
     <form method="post" action="<%= action %>">
       <div class="button-row">
         <button class="button" type="submit" name="confirm" value="yes">Unsubscribe</button>
-        <a class="button button-outline" href="/">Keep me subscribed</a>
+        <a class="button button-outline" href="/">Keep Me Subscribed</a>
       </div>
     </form>
   <% } else if (state === 'done') { %>
     <h1 class="page-title">You are unsubscribed</h1>
     <p class="lead">We will not send you any more SR&amp;C updates. Thank you for following our work.</p>
     <p>Changed your mind? Check the newsletter box on the <a href="/get-involved/form">inquiry form</a> at any time.</p>
-    <p><a class="button button-outline" href="/">Go to the home page</a></p>
+    <p><a class="button button-outline" href="/">Go to the Home Page</a></p>
   <% } else { %>
     <h1 class="page-title">This link is not valid</h1>
     <p class="lead">We could not use this unsubscribe link. It may have been cut short when it was copied.</p>
     <p>Open the link in your most recent SR&amp;C email again, or <a href="/contact">contact us</a> and we will remove you by hand.</p>
-    <p><a class="button button-outline" href="/">Go to the home page</a></p>
+    <p><a class="button button-outline" href="/">Go to the Home Page</a></p>
   <% } %>
 </main>
 <%- include('../partials/public-footer') %>

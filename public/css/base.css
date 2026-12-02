@@ -223,6 +223,12 @@ small,
   text-decoration: underline;
   text-underline-offset: 4px;
   cursor: pointer;
+  /* A button-sized target of at least 24 px (WCAG 2.5.8, A11Y-09): the
+     sidebar "Sign out" and a note's "Delete" were 22 px tall. */
+  display: inline-block;
+  min-height: 24px;
+  min-width: 24px;
+  line-height: 24px;
 }
 
 .button-row {
@@ -299,8 +305,10 @@ textarea {
 
 input[type='checkbox'],
 input[type='radio'] {
-  width: 1.2rem;
-  height: 1.2rem;
+  /* 24 px, the WCAG 2.5.8 minimum (A11Y-09): the Roles and Permissions
+     checkboxes were 19 px. */
+  width: 1.5rem;
+  height: 1.5rem;
   accent-color: var(--accent);
   flex: none;
 }

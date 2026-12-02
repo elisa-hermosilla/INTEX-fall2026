@@ -63,7 +63,7 @@
       <% if (canEdit) { %>
         <form method="post" action="/admin/updates/<%= update.id %>/refresh-figures" data-once>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="button" type="submit"><%- icon('refresh') %> Refresh figures</button>
+          <button class="button" type="submit"><%- icon('refresh') %> Refresh Figures</button>
           <span class="hint">Placeholders keep their meaning; only the numbers change.<% if (update.status === 'approved') { %> The newsletter goes back to draft, because it was approved with the old numbers.<% } %></span>
         </form>
       <% } %>
@@ -103,7 +103,7 @@
           <% if (canEdit) { %>
             <form method="post" action="/admin/updates/<%= update.id %>/continue" data-once>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="button" type="submit"><%- icon('send') %> Continue sending</button>
+              <button class="button" type="submit"><%- icon('send') %> Continue Sending</button>
             </form>
           <% } %>
         </div>
@@ -141,8 +141,8 @@
           <%- fieldError(errors, 'body') %>
         </div>
         <div class="button-row">
-          <button class="button" type="submit">Save draft</button>
-          <button class="button button-outline" type="submit" name="then" value="preview"><%- icon('eye') %> Save and preview</button>
+          <button class="button" type="submit">Save Draft</button>
+          <button class="button button-outline" type="submit" name="then" value="preview"><%- icon('eye') %> Save and Preview</button>
         </div>
       </form>
     <% } %>
@@ -203,12 +203,12 @@
           <%# data-ai-draft: admin-updates.js shows a loading state while the server waits for the AI. %>
           <form method="post" action="/admin/updates/<%= update.id %>/regenerate" data-confirm="Replace the saved text with a new AI draft? Your edits to the text will be lost." data-ai-draft>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button button-outline" type="submit" data-busy-label="Drafting&hellip;"><%- icon('sparkle') %> Draft again with AI</button>
+            <button class="button button-outline" type="submit" data-busy-label="Drafting&hellip;"><%- icon('sparkle') %> Draft Again with AI</button>
             <p class="ai-status" role="status" data-ai-status="The AI is writing the draft. This can take up to a minute. Please keep this page open." hidden></p>
           </form>
           <form method="post" action="/admin/updates/<%= update.id %>/delete" data-confirm="Delete this draft for good? It has not been sent to anyone.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="button button-danger" type="submit">Delete draft</button>
+            <button class="button button-danger" type="submit">Delete Draft</button>
           </form>
         <% } else if (update.status === 'approved') { %>
           <p>Approved and ready. <strong><%= fmtNumber(recipientCount) %></strong> contact<%= recipientCount === 1 ? ' is' : 's are' %> opted in.</p>
@@ -217,17 +217,17 @@
             <form method="post" action="/admin/updates/<%= update.id %>/send-test" data-once>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <%- onceField() %>
-              <button class="button button-outline" type="submit"><%- icon('mail') %> Send test to me</button>
+              <button class="button button-outline" type="submit"><%- icon('mail') %> Send Test to Me</button>
             </form>
             <% if (figuresChanged) { %>
-              <span class="button is-disabled" aria-disabled="true"><%- icon('send') %> Send to subscribers</span>
+              <span class="button is-disabled" aria-disabled="true"><%- icon('send') %> Send to Subscribers</span>
               <span class="hint">Refresh the figures first.</span>
             <% } else { %>
-              <a class="button" href="/admin/updates/<%= update.id %>/send"><%- icon('send') %> Send to subscribers</a>
+              <a class="button" href="/admin/updates/<%= update.id %>/send"><%- icon('send') %> Send to Subscribers</a>
             <% } %>
             <form method="post" action="/admin/updates/<%= update.id %>/unapprove">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="link-button" type="submit">Move back to draft to edit</button>
+              <button class="link-button" type="submit">Move Back to Draft to Edit</button>
             </form>
           </div>
         <% } else if (update.status === 'sending') { %>

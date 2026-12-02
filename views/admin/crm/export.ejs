@@ -19,11 +19,11 @@
 <div data-modal-form data-modal-title="Export CSV">
   <ul class="export-choices">
     <li>
-      <a class="button" href="<%= viewHref %>" data-close-after>Export this view (<%= contacts(viewCount) %>)</a>
+      <a class="button" href="<%= viewHref %>" data-close-after>Export This View (<%= contacts(viewCount) %>)</a>
       <p class="hint">Exactly what is on the <%= from === 'contacts' ? 'contact list' : 'inbox' %> now: the tab, search and filters you chose.</p>
     </li>
     <li>
-      <a class="button button-outline" href="<%= allHref %>" data-close-after>Export all contacts (<%= contacts(allCount) %>)</a>
+      <a class="button button-outline" href="<%= allHref %>" data-close-after>Export All Contacts (<%= contacts(allCount) %>)</a>
       <p class="hint">Every contact, ignoring the tab, search and filters, including contacts staff added who sent no inquiry. Archived and erased contacts are left out.</p>
     </li>
   </ul>

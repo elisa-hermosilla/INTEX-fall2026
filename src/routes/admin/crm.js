@@ -410,7 +410,7 @@ router.post('/inquiries/:id/triage', canEdit, async (req, res, next) => {
   const typedOwner = typeof req.body.owner === 'string' ? req.body.owner.trim() : req.body.owner ? 'x' : '';
   if (typedOwner && !page.owners.some((o) => o.id === values.ownerId)) errors.owner = 'Choose an active staff member who can edit the CRM.';
   if (Object.keys(errors).length) {
-    return show(res.status(400), 'admin/crm/triage', { title: 'Change triage', section: 'inquiries', ...page, errors, submitted: values });
+    return show(res.status(400), 'admin/crm/triage', { title: errorTitle('Change triage', errors), section: 'inquiries', ...page, errors, submitted: values });
   }
   const result = await inquiries.changeTriage(page.inquiry.id, values, req);
   req.flash('success', result.decision === 'changed' ? 'Your changes were saved and logged as an override.' : 'Saved. Your choices match the suggestion.');
@@ -425,8 +425,11 @@ router.post('/inquiries/:id/triage', canEdit, async (req, res, next) => {
 // it in a pop-up; without JavaScript the "Reply" button is a link to it.
 function renderReply(res, page, extra = {}) {
   const { contact } = page;
+  // A refusal uses the shared error pattern (A11Y-07): summary, aria-invalid, "Error:" in the title.
+  const errors = extra.replyError ? { body: extra.replyError } : {};
   return show(res.status(extra.replyError ? 400 : 200), 'admin/crm/reply-form', {
-    title: `Reply to ${fullName(contact.first_name, contact.last_name)}`,
+    title: errorTitle(`Reply to ${fullName(contact.first_name, contact.last_name)}`, errors),
+    errors,
     section: 'inquiries',
     ...page,
     replyText: null,
@@ -602,7 +605,7 @@ async function readContactForm(body, options, existing = null) {
   const last = validation.text(body.last_name, { max: 100, label: 'the last name' });
   const mail = validation.email(body.email);
   const phone = validation.text(body.phone, { max: 30, label: 'the phone number' });
-  const job = validation.text(body.job_title, { max: 100, label: 'the role' });
+  const job = validation.text(body.job_title, { max: 100, label: 'the job title' });
   const org = validation.text(body.organization, { max: 200, label: 'the organization' });
   if (first.error) errors.first_name = first.error;
   if (last.error) errors.last_name = last.error;
@@ -786,7 +789,7 @@ const COMPARE_FIELDS = [
   { name: 'email', label: 'Email' },
   { name: 'phone', label: 'Phone' },
   { name: 'organization', label: 'Organization' },
-  { name: 'job_title', label: 'Role' },
+  { name: 'job_title', label: 'Job title' },
   { name: 'region', label: 'Country / state' },
   { name: 'status', label: 'Status' },
   { name: 'owner', label: 'Owner' },
@@ -892,7 +895,7 @@ router.get('/contacts/:id/status', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
   const statuses = await knex('contact_status').orderBy('sort_order');
-  return show(res, 'admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: nextStatusCode(statuses, contact.status_code), back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), error: null });
+  return show(res, 'admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: nextStatusCode(statuses, contact.status_code), back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), errors: {} });
 });
 
 router.post('/contacts/:id/status', canEdit, async (req, res, next) => {
@@ -904,7 +907,7 @@ router.post('/contacts/:id/status', canEdit, async (req, res, next) => {
   const target = code.error ? null : await knex('contact_status').where({ code: code.value }).first();
   if (!target) {
     const statuses = await knex('contact_status').orderBy('sort_order');
-    return show(res.status(400), 'admin/crm/status-form', { title: 'Change status', section: 'inquiries', contact, statuses, selected: contact.status_code, back, error: 'Choose a status from the list.' });
+    return show(res.status(400), 'admin/crm/status-form', { title: errorTitle('Change status', { status: 1 }), section: 'inquiries', contact, statuses, selected: contact.status_code, back, errors: { status: 'Choose a status from the list.' } });
   }
   if (target.id === contact.contact_status_id) {
     req.flash('success', 'No changes. The status is already ' + target.label + '.');
@@ -930,7 +933,7 @@ router.get('/contacts/:id/owner', canEdit, async (req, res, next) => {
   // can be compared with the owner the AI suggested for it.
   const inquiryId = toId(req.query.inquiry);
   const inquiry = inquiryId ? await knex('inquiry').where({ id: inquiryId, contact_id: contact.id }).first('id') : null;
-  return show(res, 'admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners: await crm.ownerChoices(req.user, contact.owner_user_id), selected: contact.owner_user_id, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), inquiryId: inquiry ? inquiry.id : null, error: null });
+  return show(res, 'admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners: await crm.ownerChoices(req.user, contact.owner_user_id), selected: contact.owner_user_id, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), inquiryId: inquiry ? inquiry.id : null, errors: {} });
 });
 
 router.post('/contacts/:id/owner', canEdit, async (req, res, next) => {
@@ -946,7 +949,7 @@ router.post('/contacts/:id/owner', canEdit, async (req, res, next) => {
   // with that person still chosen keeps them.
   const owners = await crm.ownerChoices(req.user, contact.owner_user_id);
   if (typed && !owners.some((o) => o.id === ownerId)) {
-    return show(res.status(400), 'admin/crm/owner-form', { title: 'Change owner', section: 'inquiries', contact, owners, selected: contact.owner_user_id, back, inquiryId: toId(req.body.inquiry_id), error: 'Choose an active staff member who can edit the CRM.' });
+    return show(res.status(400), 'admin/crm/owner-form', { title: errorTitle('Change owner', { owner: 1 }), section: 'inquiries', contact, owners, selected: contact.owner_user_id, back, inquiryId: toId(req.body.inquiry_id), errors: { owner: 'Choose an active staff member who can edit the CRM.' } });
   }
   if ((ownerId || null) === (contact.owner_user_id || null)) {
     req.flash('success', 'No changes. The owner is the same.');
@@ -972,7 +975,7 @@ router.post('/contacts/:id/owner', canEdit, async (req, res, next) => {
 router.get('/contacts/:id/notes/new', canEdit, async (req, res, next) => {
   const contact = await loadContact(toId(req.params.id));
   if (!contact) return next();
-  return show(res, 'admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), body: '', error: null });
+  return show(res, 'admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back: safeBack(req.query.back, `/admin/contacts/${contact.id}`), body: '', errors: {} });
 });
 
 router.post('/contacts/:id/notes', canEdit, async (req, res, next) => {
@@ -982,7 +985,7 @@ router.post('/contacts/:id/notes', canEdit, async (req, res, next) => {
   const back = backTo(req, `/admin/contacts/${contact.id}`);
   const note = validation.text(req.body.body, { max: 5000, required: true, multiline: true, label: 'the note' });
   if (note.error) {
-    return show(res.status(400), 'admin/crm/note-form', { title: 'Add note', section: 'inquiries', contact, back, body: note.value, error: note.error === 'Enter the note.' ? 'Write the note before saving it.' : note.error });
+    return show(res.status(400), 'admin/crm/note-form', { title: errorTitle('Add note', { body: 1 }), section: 'inquiries', contact, back, body: note.value, errors: { body: note.error === 'Enter the note.' ? 'Write the note before saving it.' : note.error } });
   }
   const once = await submitOnce.claim(req.body._once);
   if (once.repeat) return res.redirect(`${once.result || back}#notes`);
