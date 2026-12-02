@@ -253,6 +253,14 @@ Open **Site Management**. The page lists every part of the public site you can e
 
 If you try to leave with unsaved changes, the browser asks you first.
 
+**One draft per page.** A page (or a project, board member or focus area) has a single draft, however many sections it has. Publishing therefore makes every section with unpublished changes live, including a section someone else has not finished. Before anything goes live, **Publish** opens a confirm page that lists each section with changes, who edited it and when, for example "Publishing will also publish: Our history (edited by Mele, Dec 1)". Select **Publish** there to go ahead, or **Cancel** to go back. The blue banner at the top of each section says the same: which sections have a draft, and who made it. To throw a draft away, use **Discard the draft**.
+
+**Only what you changed is published.** A draft remembers the published text it started from. Publishing applies only the fields the draft changed, so a correction made elsewhere in the meantime (for example a board member's title fixed under Manage Data) is not undone.
+
+**Two people at once.** If someone else saved the section you are editing after you opened it, your save is not written. A yellow box shows their text beside yours, and your text stays in the form. Look, adjust if needed, and select **Save Draft** again. Two people editing different sections of the same page do not get in each other's way.
+
+**Contact details.** The email must be an address that can receive mail, and phone numbers must look like phone numbers (digits, spaces, hyphens and brackets, with an optional leading +). The footer and emails show a published change straight away.
+
 **History**, beside each page heading, lists every earlier version of that page. You can **Preview** any version. **Restore** turns an old version of the whole page into a new draft, which you then publish.
 
 Headline numbers cannot be typed in. They are calculated from approved field entries.
@@ -260,6 +268,11 @@ Headline numbers cannot be typed in. They are calculated from approved field ent
 ### Writing long text
 
 Long text fields have a small editor like a word processor. Its buttons give you headings, bold, italic, bulleted and numbered lists, and links. The usual keyboard shortcuts work, such as Ctrl+B for bold.
+
+- Press **Enter** once for a new line; the public page shows it as a line break. Leave a blank line for a new paragraph.
+- Press **Tab** to move to the next field, and **Shift+Tab** to go back. The editor never keeps the keyboard.
+- Only formatting is kept. HTML pasted or typed into the text (for example from a field worker's note) is removed, and links must start with http, https, mailto or tel. A picture in page text must come from this site.
+- Text you do not touch is saved exactly as it was.
 
 ## 8. Stories
 
@@ -293,7 +306,9 @@ Newsletters go only to contacts who opted in. Every email has an unsubscribe lin
 **Projects & Businesses** lists every project and business, on two tabs.
 
 - Select a row to see its details in a pop-up: all its fields, its main photo and the field staff assigned to it.
-- Admins can **Add**, **Edit**, and **Deactivate** or **Reactivate** a project or business. Add and Edit open in a pop-up. Deactivating keeps its history.
+- Admins can **Add**, **Edit**, and **Deactivate** or **Reactivate** a project or business. Add and Edit open in a pop-up. Deactivating keeps its history. To find a deactivated one again, open **Filters** and set Status to Deactivated.
+- The list shows 50 rows at a time (Previous and Next at the bottom) and the start of each description; the full text is on the project's own page.
+- A name with no Latin letters or digits still works: the web address name is made up automatically. If two projects would get the same web address, the form says so on the Name field.
 
 ## 11. University Board
 
@@ -303,7 +318,10 @@ The page has three tabs: **Applications to Review**, **Progress Reports to Accep
 - Teams apply through the public University Projects page. There are no student accounts.
 - Reviewers score each application against the rubric. An editor or admin approves or declines.
 - An approved team gets a private emailed link for submitting progress reports.
-- Each milestone's funds are marked released only after its progress report is accepted.
+- Each milestone's funds are marked released only after its progress report is accepted. The **Release funds** button appears only then.
+- Scores can be changed until a decision is made, then they are locked. Each score keeps the points its criterion was worth when it was given, so retiring or changing a criterion later does not change past totals.
+- Applications for an archived problem leave the Applications to Review list. Lists show 50 rows at a time.
+- If a problem's status or pillar has been deactivated, the problem can still be edited; the old value shows as "(deactivated)" and is kept unless you choose another.
 
 ## 12. Users & Access (admins)
 
@@ -353,20 +371,26 @@ Manage Data covers records that have no screen of their own: organizations and p
 - Each card says what the data is used for.
 - Each has a list with search. Adding and editing open in a pop-up.
 - Items are **archived**, not deleted. Use the Archived tab to restore one.
+- A record that points at a value that has since been deactivated (a province, a staff member, a document type) shows it as "(deactivated)" and keeps it unless you pick something else. Deactivated values are not offered for new choices.
+- If someone else saved the record after you opened it, your save is not written; you see their values beside yours and can save again.
+- Documents must be real PDF files (a text file renamed to .pdf, a cut-off upload or a PDF with scripts in it is refused). Replacing a document's file deletes the old file. A document with a published date in the future is not public until that date.
+- Dates must be real calendar dates, numbers must be plain digits, and latitude and longitude go together. Text over its limit is refused with the limit named, never cut.
+- If a form is sent back with a problem, a photo you chose is not kept: choose the file again.
 
 ## 14. Audit Log (admins)
 
-The Audit Log records who created, edited, archived, restored, published, erased or exported what, and when. Search it, or use **Filters** for user, table, action and period. More rows load as you scroll. Entries cannot be edited or deleted.
+The Audit Log records who created, edited, archived, restored, published, erased or exported what, and when. Search it, or use **Filters** for user, table, action and period. The newest records show first, 50 at a time. More load as you scroll; without JavaScript, **Load more** shows the next 50 (older) records, and **Back to the newest records** returns to the top. Records that arrive while you scroll never repeat. Roles and projects are shown by name, and ending someone's session names whose it was. Entries cannot be edited or deleted.
 
 ## 15. Three common tasks, step by step
 
-Each task is at most three clicks from the dashboard.
+Each task is at most three clicks from the dashboard (publishing a page update has a fourth, the confirm step that lists what will go live).
 
 ### Publish an update to a page
 
 1. Select **Site Management** in the sidebar.
 2. Select the section and change the text.
 3. Select **Publish** in the unsaved-changes bar.
+4. Check the list on the confirm page and select **Publish** again.
 
 ### Approve a field entry
 
