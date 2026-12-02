@@ -575,14 +575,16 @@ dialog::backdrop {
 }
 
 .auth-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-weight: 800;
-  line-height: 1.2;
-  margin-bottom: var(--space-5);
-  color: var(--ink);
-  text-decoration: none;
+  display: block;
+  width: fit-content;
+  margin: 0 auto var(--space-5);
+}
+
+/* The stacked logo on sign-in pages: centered, and never wider than the card. */
+.logo-stacked {
+  display: block;
+  max-width: 100%;
+  height: auto;
 }
 
 .auth-brand small {

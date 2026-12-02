@@ -92,7 +92,7 @@ The baseline SQL script also creates `admin@example.org` with the temporary pass
 | `node tests/page-weight.js` | Measures first-load size of the field app and public pages against the 1 MB budget |
 | `npm run ai:accuracy` | Runs AI triage on the seeded inquiries and writes `docs/ai-accuracy-results.md` |
 | `npm run check:clone` | Clones the current branch into a temporary folder, runs `npm ci` and loads the app, to prove a fresh clone works |
-| `npm run brand:placeholders` | Regenerates the placeholder logo and app icons in `public/brand/` |
+| `npm run brand:build` | Rebuilds the logo, favicon and app icons in `public/brand/` from the artwork in `project-instructions/Logos/` (only needed when the artwork changes) |
 
 `db:seed` and `db:setup` change data everyone on the shared development database sees. Tell the team before running them. Both refuse to run when `NODE_ENV=production`.
 
@@ -127,7 +127,7 @@ src/db/                  Knex config, migrations, seed, setup and check scripts
 src/admin/data-tables.js Config that generates the Manage Data screens
 views/                   EJS templates (public/, admin/, app/, auth/, partials/)
 public/                  Static files: css/, js/, brand/ (logo and icons), app/ (field app), vendor/ (Leaflet, Toast UI Editor)
-scripts/                 One-off scripts: photo import, placeholder brand files, AI accuracy test
+scripts/                 One-off scripts: photo import, logo and icon build, fresh clone check, AI accuracy test
 tests/                   Playwright acceptance tests and measuring scripts
 docs/                    Handoff documents (drafts) and the build report
 ```
@@ -142,7 +142,7 @@ Public numbers are never typed in. They come from the read-only views in the `re
 
 ## Logo and brand
 
-The logo is still a placeholder (the real logo files were not ready for version 0.2). To swap in the real one, replace the files in `public/brand/` (same file names). Colors live in `public/css/tokens.css`.
+The logo and icon files in `public/brand/` are made from SR&C's artwork by `npm run brand:build` and are committed, so nobody needs to run it unless the artwork changes. `views/partials/logo.ejs` is the one place a page asks for the logo. Colors live in `public/css/tokens.css`.
 
 ## Documents
 

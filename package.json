@@ -15,7 +15,7 @@
     "migrate": "knex migrate:latest",
     "migrate:make": "knex migrate:make",
     "db:seed": "node src/db/seed.js",
-    "brand:placeholders": "node scripts/make-brand-placeholders.js",
+    "brand:build": "node scripts/build-brand.js",
     "ai:accuracy": "node scripts/ai-accuracy.js",
     "test:field-sync": "node tests/field-sync.test.js",
     "test:conflict": "node tests/edit-conflict.test.js",

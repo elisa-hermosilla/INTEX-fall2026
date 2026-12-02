@@ -37,7 +37,10 @@ const PRECACHE = [
   '/app/js/sync.js',
   '/app/js/app.js',
   '/app/manifest.webmanifest',
-  '/brand/icon-white.svg',
+  '/brand/icon-white.png',
+  '/brand/icon-white@2x.png',
+  '/brand/icon-color-lg.png',
+  '/brand/icon-color-lg@2x.png',
   '/brand/icon-192.png',
 ];
 

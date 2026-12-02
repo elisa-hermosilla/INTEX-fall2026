@@ -171,10 +171,15 @@ Photos and documents are in S3, not in the database. `[TBD: S3 versioning or bac
 
 The field app updates itself. Phones download the new version in the background and use it the next time the app is opened.
 
-### Replace the placeholder logo
+### Change the logo
 
-1. Put the real files in `public/brand/` with the same names: `icon.svg`, `icon-white.svg`, `logo.svg`, `logo-white.svg`, `favicon.ico`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`.
-2. Deploy. No other file changes.
+The files in `public/brand/` are made from the original artwork by a script, at the sizes the pages show.
+
+1. Put the new artwork in `project-instructions/Logos/` (same file names as before; see `Logos/README.md`).
+2. Run `npm run brand:build`. It rewrites the logo, favicon and app icon files in `public/brand/`.
+3. Commit the changed files and deploy. Installed field apps pick up the new icons by themselves.
+
+The horizontal `logo-full-*` artwork received in December 2026 misspells "Association" as "Assocation", so the site shows the icon with the name as text beside it. When corrected files arrive, see the note at the top of `scripts/build-brand.js`.
 
 ### Rotate secrets
 
