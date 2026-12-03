@@ -103,6 +103,13 @@ main:focus,
   white-space: nowrap;
 }
 
+/* v0.7: while the search box on the photo step is active on a phone, the
+   page gets room at the bottom so it can scroll the box up to the top bar,
+   clear of the on-screen keyboard (app.js adds and removes the class). */
+body.kbd-room {
+  padding-bottom: 70vh;
+}
+
 /* ---------------------------------------------------------------- chrome */
 .app-header {
   position: sticky;

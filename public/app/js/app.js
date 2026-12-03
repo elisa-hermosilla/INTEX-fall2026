@@ -1545,6 +1545,40 @@
     }
 
     search.addEventListener('input', paintSuggestions);
+
+    // On a phone the on-screen keyboard covers the lower half of the screen,
+    // and with it the names to pick from (v0.7). When the search box is
+    // tapped, the page scrolls so the box sits just under the app's top bar,
+    // which leaves the first names visible above the keyboard.
+    //   - Only on touch screens: on a computer nothing covers the page, and a
+    //     page that jumps when a box is clicked is a nuisance.
+    //   - The keyboard takes a moment to open, and it does not always change
+    //     the page's size, so the scroll is done at once, again when the
+    //     visible area changes (the keyboard arriving), and once more shortly
+    //     after for phones that report nothing.
+    //   - While the box is active the page gets extra room at the bottom
+    //     (the kbd-room class), or a short page could not scroll that far.
+    var touchScreen = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var searchField = search.closest('.field') || search;
+    function showSearch() {
+      if (document.activeElement !== search) return;
+      // The top bar is sticky; html's scroll-padding-top keeps the box clear of it.
+      searchField.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    function onViewportChange() {
+      // This screen has been replaced: stop listening.
+      if (!search.isConnected) { window.visualViewport.removeEventListener('resize', onViewportChange); return; }
+      showSearch();
+    }
+    if (touchScreen) {
+      search.addEventListener('focus', function () {
+        document.body.classList.add('kbd-room');
+        showSearch();
+        setTimeout(showSearch, 400);
+      });
+      search.addEventListener('blur', function () { document.body.classList.remove('kbd-room'); });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
+    }
     // Enter picks the first match instead of submitting the form (that would be Next).
     search.addEventListener('keydown', function (event) {
       if (event.key !== 'Enter') return;

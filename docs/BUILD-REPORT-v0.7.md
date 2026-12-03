@@ -171,6 +171,14 @@ In the field app's entry form, step 3 (who is in each photo), adding a name or t
 - Tests: five new checks in `v06-field-steps` (92 in all). The eight field app regression files (207 checks) and the offline sync acceptance test (22 of 22) pass. The full suite was not run again for this change.
 - Checked in desktop Chrome at phone size only. Whether the keyboard stays closed on a real Android phone or iPhone is not confirmed.
 
+### Added after this report: the search box and the phone keyboard (Dec 3)
+
+On step 3 of the entry form, a phone's on-screen keyboard covered the search box's list of names.
+
+- On a touch screen, tapping the search box now scrolls it up to just under the app's top bar, so the box and the first names stay above the keyboard. The page gets extra room at the bottom while the box is active, so a short page can scroll that far. On a computer nothing moves.
+- New test `v07-photo-search` (7 checks). The test browser has no on-screen keyboard, so it checks where the box ends up, not that a keyboard misses it. **Needs one try on a real phone.**
+- **If a change to the field app does not show up when testing:** the app keeps its files on the device and only switches to a new version after every tab or window of the app has been closed and opened again. A plain reload keeps the old version.
+
 ## A fault found on the way
 
 The v0.4 migration `20261204000700_v04_public` dropped and re-created `report.v_business_monthly_revenue`. Dropping a view drops its grants, and the migration did not give them back. So the roles `srandc_app` and `srandc_readonly` could read every report view except that one.
