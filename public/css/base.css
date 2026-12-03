@@ -332,11 +332,25 @@ input[type='radio'] {
   margin-top: var(--space-1);
 }
 
+/* A field with a problem (v0.6): red border, red label, short red message.
+   Both ways of marking it are styled: the wrapper class the server adds, and
+   aria-invalid on the control itself, so a form that only has the attribute
+   looks the same. --danger on white is 8.6:1 and on the light blue page
+   background 8:1 (AA needs 4.5:1). */
 .has-error input,
 .has-error select,
-.has-error textarea {
+.has-error textarea,
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
   border-color: var(--danger);
   border-width: 2px;
+}
+
+.has-error > label,
+.has-error > legend,
+.field:has(> [aria-invalid='true']) > label {
+  color: var(--danger);
 }
 
 .check {
@@ -456,27 +470,20 @@ input[type='radio'] {
 .alert-warning { background: var(--status-pending-bg); border-color: var(--status-pending-bg); color: var(--status-pending-text); }
 .alert-info { background: var(--accent-tint); border-color: var(--accent-tint); color: var(--accent-dark); }
 
-.error-summary {
-  border: 2px solid var(--danger);
-  border-radius: var(--radius-control);
-  padding: var(--space-4);
-  margin-bottom: var(--space-5);
-  background: var(--surface);
-}
-
-.error-summary h2 {
-  font-family: var(--font-body);
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.3;
+/* The one line at the top of a form with problems (v0.6): red text and a
+   small icon, no box and no list (views/partials/form-errors.ejs). */
+.form-error-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
   color: var(--danger);
-  margin-bottom: var(--space-2);
+  font-weight: 650;
+  margin: 0 0 var(--space-4);
 }
 
-.error-summary ul {
-  margin: 0;
-  padding-left: 1.2rem;
+.form-error-line svg {
+  flex: none;
+  margin-top: 0.15em;
 }
 
 /* Photo placeholder used until a real, consented photo is chosen. */

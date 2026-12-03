@@ -1,10 +1,6 @@
 <%# Contact: the office contact details (editable site content) and a quick message form that creates an "Ask a question" inquiry. %>
 <%
-  // The shared error pattern (A11Y-07): summary that takes focus, aria-invalid, "Error:" in the title.
-  const has = (name) => Boolean(errors[name]);
-  const errorKeys = Object.keys(errors);
-  const formIds = { name: 'contact-name', email: 'contact-email', message: 'contact-message', consent: 'contact-consent' };
-  const req = '<span class="req">(required)</span>';
+  // The shared error pattern: "Error:" in the title; the form itself is partials/contact-form.
   const contactEmail = page.contact_email.text;
   const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail);
 %>
@@ -45,40 +41,10 @@
 
       <div class="card card-static">
         <h2 class="h2-small" id="quick-title">Send a quick message</h2>
-        <%- include('../partials/form-errors', { errors: errors, ids: formIds, heading: 'h3' }) %>
-        <form method="post" action="/contact" novalidate aria-labelledby="quick-title" data-once>
-          <%# One-time token: a double click or a second tab sends one message (PUB-03). %>
-          <%- onceField() %>
-          <div class="hp-field" aria-hidden="true">
-            <label for="contact-website">Leave this field empty</label>
-            <input type="text" id="contact-website" name="website" tabindex="-1" autocomplete="off">
-          </div>
-          <div class="form-grid">
-            <div class="field <%= has('name') ? 'has-error' : '' %>">
-              <label for="contact-name">Name <%- req %></label>
-              <input id="contact-name" name="name" type="text" value="<%= values.name %>" autocomplete="name" maxlength="200" required <%- fieldAria(errors, 'name') %>>
-              <%- fieldError(errors, 'name') %>
-            </div>
-            <div class="field <%= has('email') ? 'has-error' : '' %>">
-              <label for="contact-email">Email <%- req %></label>
-              <input id="contact-email" name="email" type="email" value="<%= values.email %>" autocomplete="email" maxlength="254" required <%- fieldAria(errors, 'email') %>>
-              <%- fieldError(errors, 'email') %>
-            </div>
-          </div>
-          <div class="field <%= has('message') ? 'has-error' : '' %>">
-            <label for="contact-message">Message <%- req %></label>
-            <textarea id="contact-message" name="message" rows="5" maxlength="5000" required <%- fieldAria(errors, 'message') %>><%= values.message %></textarea>
-            <%- fieldError(errors, 'message') %>
-          </div>
-          <div class="field <%= has('consent') ? 'has-error' : '' %>">
-            <label class="check"><input type="checkbox" id="contact-consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- fieldAria(errors, 'consent') %>> <span>I agree to be contacted by SR&amp;C about this message. <%- req %></span></label>
-            <%- fieldError(errors, 'consent') %>
-          </div>
-          <div class="button-row">
-            <button class="button" type="submit">Send Now</button>
-            <p class="small muted form-note"><a href="/privacy">Privacy policy</a></p>
-          </div>
-        </form>
+        <%# The form is its own partial: the server also sends it alone when site.js posts it in the background (v0.6). %>
+        <div data-background-area>
+          <%- include('partials/contact-form', { values: values, errors: errors }) %>
+        </div>
       </div>
     </div>
   </section>

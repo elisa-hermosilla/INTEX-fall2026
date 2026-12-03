@@ -184,10 +184,50 @@ function qs(params) {
 // The shared error pattern (views/partials/form-errors.ejs). `errors` is the
 // { fieldName: message } object every form route builds.
 
-/** The message under one field, tied to it by id. Empty when the field is fine. */
+//
+// v0.6 made the pattern lighter: one short line at the top of the form and a
+// very short message under each field. Routes still write one full sentence
+// per problem ("Enter your email address."); the three functions below turn
+// those sentences into the short forms, so no route had to change.
+
+// A sentence that only says "this required field is empty". Sentences that
+// describe a wrong value (a number, "valid", "from the list", a length) are
+// left out on purpose: calling a filled-in field "Required" would mislead.
+const MISSING = /^(Enter|Choose|Check|Select|Tick|Type|Add|Describe|Upload|Write|Pick|Give)\b/;
+const NOT_MISSING = /valid|\d|from the list|for example|that can|using|as a |as plain text|both|a few|characters|on or after|real /i;
+const isMissing = (message) => MISSING.test(message) && !NOT_MISSING.test(message);
+
+/** A few words for under the field: "Required", or the start of the sentence. */
+function shortError(message) {
+  const text = String(message || '').trim();
+  if (isMissing(text)) return 'Required';
+  // The first clause says what is wrong; the rest is advice the hint or the top line carries.
+  const clause = text.split(/[.:;(]|, | - /)[0].trim();
+  return clause.length >= 8 ? clause : text.replace(/\.$/, '');
+}
+
+/**
+ * The one line at the top of a form with problems ('' when there are none):
+ *   every problem is an empty required field -> "Please fill out all required fields."
+ *   exactly one problem                      -> that problem, as the route wrote it
+ *   anything else                            -> "Please fix the fields marked in red."
+ */
+function errorLine(errors) {
+  const messages = Object.values(errors || {}).filter(Boolean).map(String);
+  if (!messages.length) return '';
+  if (messages.length === 1) return messages[0];
+  if (messages.every(isMissing)) return 'Please fill out all required fields.';
+  return 'Please fix the fields marked in red.';
+}
+
+/**
+ * The short message under one field, tied to it by id. Empty when the field
+ * is fine. The full sentence is kept in a title, for anyone who wants more
+ * than the few words (and it is the top line when it is the only problem).
+ */
 function fieldError(errors, name, prefix = '') {
   if (!errors || !errors[name]) return '';
-  return `<span class="field-error" id="${prefix}${name}-error">${escapeHtml(errors[name])}</span>`;
+  return `<span class="field-error" id="${prefix}${name}-error" title="${escapeHtml(errors[name])}">${escapeHtml(shortError(errors[name]))}</span>`;
 }
 
 /**
@@ -216,4 +256,4 @@ function versionField(row) {
   return `<input type="hidden" name="_version" value="${escapeHtml(stale.versionOf(row))}">`;
 }
 
-module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, onceField, versionField };
+module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, errorLine, shortError, onceField, versionField };

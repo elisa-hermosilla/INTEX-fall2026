@@ -1035,11 +1035,6 @@ ul.grid {
   margin-bottom: var(--space-2);
 }
 
-.error-summary h3 {
-  font-size: 1.1rem;
-  color: var(--danger);
-}
-
 @media (min-width: 860px) {
   .split-contact {
     grid-template-columns: 0.8fr 1fr;

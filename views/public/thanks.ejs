@@ -11,10 +11,8 @@
           <% steps.forEach(function (s) { %><li><%= s %></li><% }) %>
         </ol>
         <p class="muted">If the confirmation email does not arrive within an hour, check your spam folder or <a href="/contact">contact us</a>.</p>
-        <%# The same two links the pop-up shows after an inquiry is sent. %>
+        <%# v0.6: one way on, like the pop-up's single Close button. The two result and contact links were removed. %>
         <div class="button-row">
-          <a class="button" href="/impact">See Our Results</a>
-          <a class="button" href="/contact">Contact the Office</a>
           <a class="button button-outline" href="/">Back to Home</a>
         </div>
       </div>

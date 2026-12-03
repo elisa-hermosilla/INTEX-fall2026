@@ -61,7 +61,7 @@
   form.addEventListener('input', markDirty);
   form.addEventListener('change', markDirty);
   // A form sent back with problems still holds edits that were not saved.
-  if (document.querySelector('.error-summary')) markDirty();
+  if (document.querySelector('[data-error-summary]')) markDirty();
 
   // Listening on window means this runs after admin.js (on document) has had
   // its chance to cancel the submit with its "Publish ...?" question.
