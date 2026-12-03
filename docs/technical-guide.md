@@ -61,6 +61,8 @@ views/                     EJS templates; shared pieces in views/partials/ and v
                            email templates in views/emails/
 public/                    Static files: css/, js/, brand/, app/ (field app),
                            vendor/ (Leaflet map, Toast UI Editor)
+brand-kit/                 The logo in every format (PNG, SVG, PDF, editable source) and the
+                           brand guide; not served, read only by the logo build (version 0.8)
 scripts/                   One-off scripts (logo and icon build, photo import, fresh clone check,
                            AI accuracy test)
 tests/                     Playwright acceptance scripts
@@ -177,7 +179,7 @@ Middleware order is set in `src/app.js`.
 
 ### Logo and icons
 
-- The files in `public/brand/` are built from SR&C's artwork by `npm run brand:build` (`scripts/build-brand.js`) and are committed. The artwork lives in `project-instructions/Logos/`, which is not in Git and is never read while the app runs. Run the script only when the artwork changes.
+- The files in `public/brand/` are built from SR&C's artwork by `npm run brand:build` (`scripts/build-brand.js`) and are committed. The artwork lives in `brand-kit/` (in the repository since version 0.8; PNG, SVG, PDF and editable source) and is never read while the app runs. Run the script only when the artwork changes.
 - It writes each logo at the size shown and at double size (`name.png`, `name@2x.png`), plus `favicon.ico` (16, 32, 48), `favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `apple-touch-icon.png`.
 - `views/partials/logo.ejs` is the only place a page asks for the logo. `variant` is `white` (white icon with the name as text, for teal backgrounds), `color` (color icon with the name as text), `icon` (the icon alone; add `tone: 'white'` on teal) or `stacked` (the full color logo, used on sign-in pages and in emails).
 - **The horizontal `logo-full-*` artwork is deliberately not used.** In the files received in December 2026 its small print reads "Rise & Care Assocation". The site shows the icon with the name as real text instead. When corrected files arrive, see the note at the top of `scripts/build-brand.js`.
@@ -340,7 +342,7 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 
 ### Logo files (version 0.5)
 
-`npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the team's corrected brand set in `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. The old folder with the misspelled horizontal logo is never read, and the build stops if a needed file is missing. On the teal bands (public top bar and footer, admin sidebar) the color horizontal logo sits on a small white chip (`.logo-chip`), because its dark lettering cannot be read on teal. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the same transparent artwork (`logo-email`), and the email layout draws the white box around it (version 0.6; the copy with its own white background looked pasted on in dark mode). The field app's top bar uses `icon-color-bordered`, the color icon with a thin white border built into the picture. `views/partials/logo.ejs` is the one place a page includes the logo.
+`npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the PNG set of the brand kit, `brand-kit/png/`. The build stops if a needed file is missing. On the teal bands (public top bar and footer, admin sidebar) the color horizontal logo sits on a small white chip (`.logo-chip`), because its dark lettering cannot be read on teal. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the same transparent artwork (`logo-email`), and the email layout draws the white box around it (version 0.6; the copy with its own white background looked pasted on in dark mode). The field app's top bar uses `icon-color-bordered`, the color icon with a thin white border built into the picture. `views/partials/logo.ejs` is the one place a page includes the logo.
 
 ### Icon addresses (version 0.7)
 

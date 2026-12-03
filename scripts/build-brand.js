@@ -1,24 +1,21 @@
-// Builds the logo and icon files in public/brand/ from the team's corrected
-// brand set (npm run brand:build).
+// Builds the logo and icon files in public/brand/ from the brand kit
+// (npm run brand:build).
 //
-// The originals live in
-//   project-instructions/Logos/Logos redone/SRC-complete-brand-assets/
-// (not in Git, never read while the app runs). They are large PNGs, so this
-// script makes small copies at the sizes the pages really show, plus a
-// double-size copy of each for sharp phone and laptop screens. The output IS
-// committed, so teammates and the server never need the originals or this
-// script.
+// The originals are the PNG set of the brand kit:
+//   brand-kit/png/
+// (v0.8: the kit is in the repository, so a fresh clone can run this; it is
+// never read while the app runs). They are large PNGs, so this script makes
+// small copies at the sizes the pages really show, plus a double-size copy
+// of each for sharp phone and laptop screens. The output IS committed, so
+// the server never needs the kit or this script.
 //
 // Run it again only when the artwork changes:
 //   npm run brand:build
-//   npm run brand:build -- "C:\path\to\SRC-complete-brand-assets"
+//   npm run brand:build -- "C:\path\to\another\png\folder"
 //
-// About the artwork (v0.5):
-//   - This corrected set spells "Rise & Care Association" correctly in the
-//     horizontal ("full") and stacked ("compact") logos. The OLD folder,
-//     project-instructions/Logos/logos/, has misspelled horizontal logos and
-//     is never read. If a file listed below is missing the build stops; it
-//     does not fall back to the old files.
+// About the artwork:
+//   - If a file listed below is missing the build stops; it never guesses
+//     at another file.
 //   - Every item comes "rounded" and "square". The site uses ROUNDED wherever
 //     it draws the logo itself. SQUARE is used only where the phone rounds
 //     the icon itself: the maskable manifest icon and the Apple touch icon.
@@ -32,7 +29,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const sharp = require('sharp');
 
-const SOURCE = process.argv[2] || path.join(__dirname, '..', 'project-instructions', 'Logos', 'Logos redone', 'SRC-complete-brand-assets');
+const SOURCE = process.argv[2] || path.join(__dirname, '..', 'brand-kit', 'png');
 const OUT = path.join(__dirname, '..', 'public', 'brand');
 
 const WHITE = '#FFFFFF';
