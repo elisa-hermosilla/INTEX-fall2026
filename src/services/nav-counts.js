@@ -8,9 +8,9 @@
 // The numbers must not look wrong after someone acts, so the memory is
 // cleared whenever anything is changed through the app: app.js calls clear()
 // after every request that is not a plain read (a save, a decision, a public
-// inquiry, a field app sync), and the inquiry follow-up clears it when it
-// assigns an owner. With more than one copy of the app running, another copy
-// can show a number up to 30 seconds old; the list the badge opens is always
+// inquiry, a field app sync), and assigning an owner clears it. With more
+// than one copy of the app running, another copy can show a number up to 30
+// seconds old; the list the badge opens is always
 // counted fresh.
 
 const KEEP_MS = 30 * 1000;

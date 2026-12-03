@@ -74,7 +74,7 @@ The app never waits on the AI and never fails because of it. Calls time out afte
 
 | Feature | What staff see | What to do |
 | --- | --- | --- |
-| Inquiry triage | The inquiry is saved as normal and shows **Not triaged** with a **Retry** button. The owner falls back to the usual owner for that inquiry type, or Unassigned. | Triage by hand, or select Retry later. |
+| Inquiry triage | The inquiry is saved as normal and shows **Not triaged** with a **Retry** button. The inquiry stays Unassigned, like every new inquiry since version 0.6; the Assign pop-up then offers the usual owner for that inquiry type. The app retries by itself up to 3 times, 10 minutes apart, and the sender's auto-reply is sent once whatever the AI does. | Triage by hand, or select Retry later. |
 | Draft reply | No draft appears. | Write the reply. |
 | Donor newsletter | The update is created with its figures table and an empty text area. | Write the text. |
 
