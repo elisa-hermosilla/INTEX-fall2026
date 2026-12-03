@@ -27,7 +27,7 @@ app.set('views', path.join(__dirname, '..', 'views'));
 
 // Helpers such as icon() and fmtDate() are available in every template.
 // asset('/css/x.css') adds ?v=<hash of the files>, so the static handler below can cache them for a year (PUB-06).
-Object.assign(app.locals, helpers, { siteName: 'Solomon Rise & Care Association', aiMode: config.ai.mode, asset: require('./services/assets').asset });
+Object.assign(app.locals, helpers, { siteName: 'Solomon Rise & Care Association', aiMode: config.ai.mode, asset: require('./services/assets').asset, brandAsset: require('./services/brand-version').brandAsset });
 
 app.use(safeClientIp);
 app.use(httpsRedirect);

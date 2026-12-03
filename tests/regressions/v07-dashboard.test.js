@@ -108,6 +108,14 @@ t.run(async ({ client, signIn, sql, launch, base, helpers, PASSWORD }) => {
   // ------------------------------------------------------------------ in the browser: 5 rows, scroll, footer, packing
   const unassigned = count(dash, 'unassigned');
   t.check('the demo data has more than 5 unassigned inquiries', unassigned > 5, String(unassigned));
+  // Five reviewed triage rows, so the accuracy widget shows its four figures.
+  const adminId = (await sql(`select id from core.staff_user where email = 'admin.demo@example.org'`))[0].id;
+  await sql(
+    `insert into crm.ai_triage (inquiry_id, suggested_inquiry_type_id, suggested_is_spam, final_inquiry_type_id, final_is_spam, decision, decided_by, decided_at)
+     select i.id, i.inquiry_type_id, false, i.inquiry_type_id, false, 'accepted', ?, now() from crm.inquiry i where not exists (select 1 from crm.ai_triage t where t.inquiry_id = i.id) order by i.id limit 5`,
+    [adminId],
+  );
+
   const browser = await launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
@@ -143,6 +151,11 @@ t.run(async ({ client, signIn, sql, launch, base, helpers, PASSWORD }) => {
   t.check('Entries to review also shows 5 rows and scrolls', m.fully === 5 && m.scrolls, JSON.stringify(m));
   m = await measure('sync');
   t.check('a list of 5 or fewer has no scroll and is not a tab stop', m.items <= 5 && m.items === staff.length && !m.scrolls && m.tab === null, JSON.stringify(m));
+
+  // AI Triage Accuracy: the four percentages are a 2 by 2 grid (Type, Pillar / Spam, Owner).
+  const grid = await page.evaluate(() => [...document.querySelectorAll('[data-ai-accuracy] .accuracy-figures > div')].map((d) => { const r = d.getBoundingClientRect(); return { name: d.querySelector('dt').textContent, left: Math.round(r.left), top: Math.round(r.top) }; }));
+  t.check('the four accuracy figures are a 2 by 2 grid', grid.length === 4 && grid.map((g) => g.name).join() === 'Type,Pillar,Spam,Owner'
+    && grid[0].top === grid[1].top && grid[2].top === grid[3].top && grid[2].top > grid[0].top && grid[0].left === grid[2].left && grid[1].left === grid[3].left && grid[1].left > grid[0].left, JSON.stringify(grid));
 
   // Packed: every widget's top is the page top of the grid or directly under another widget (one gap), never lower.
   const packing = await page.evaluate(() => {

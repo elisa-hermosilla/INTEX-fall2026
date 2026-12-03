@@ -154,6 +154,13 @@
   // Dates use the phone's own clock and time zone.
   function localDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 
+  // "Village, Province" for a project. A project may have no village (v0.7:
+  // joining the two by hand printed "null, Guadalcanal"); only the parts
+  // that exist are shown.
+  function placeName(project) {
+    return [project.village, project.province].filter(function (part) { return part !== null && part !== undefined && String(part).trim() !== ''; }).join(', ');
+  }
+
   // Dates are day first ("1 Dec 2026"), the way they are written in the
   // Solomon Islands. Times use the 12-hour clock, like the rest of the site.
   function niceDate(isoDate) {
@@ -492,7 +499,7 @@
         record.href = '#/start/' + p.id;
         record.setAttribute('aria-label', t('home.recordFor', { project: p.name }));
         slot(row, 'title').textContent = p.name;
-        slot(row, 'meta').textContent = p.village + ', ' + p.province;
+        slot(row, 'meta').textContent = placeName(p);
         list.appendChild(row);
       });
       slot(root, 'projectsEmpty').hidden = mine.length > 0;
@@ -540,7 +547,7 @@
     return Promise.all([db.all('entries'), sync.waiting()]).then(function (r) {
       var root = clone('tpl-project');
       slot(root, 'name').textContent = project.name;
-      slot(root, 'place').textContent = project.village + ', ' + project.province;
+      slot(root, 'place').textContent = placeName(project);
       slot(root, 'record').href = '#/start/' + project.id;
       slot(root, 'kind').textContent = t('project.kind.' + (project.type === 'business' ? 'business' : 'project'));
       slot(root, 'pillar').textContent = pillarName(project);

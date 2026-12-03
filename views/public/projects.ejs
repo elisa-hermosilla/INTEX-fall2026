@@ -43,7 +43,7 @@
             <%- include('partials/photo', { photo: p.photo, placeholder: 'Project photo', sizes: '(min-width: 860px) 33vw, (min-width: 640px) 50vw, 100vw' }) %>
             <p class="eyebrow"><%= p.pillar_name %></p>
             <h3 class="card-title"><%= p.name %></h3>
-            <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= p.village %>, <%= p.province %></p>
+            <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= placeName(p.village, p.province) %></p>
             <div class="prose"><%- md(p.description) %></div>
             <p class="small muted"><%= fmtNumber(p.people_served) %> people served &middot; <%= fmtNumber(p.visits) %> visits<% if (p.last_updated) { %> &middot; updated <%= fmtDate(p.last_updated) %><% } %></p>
             <%- mapButton(p) %>
@@ -64,7 +64,7 @@
             <%- include('partials/photo', { photo: b.photo, placeholder: 'Business photo', sizes: '(min-width: 860px) 33vw, (min-width: 640px) 50vw, 100vw' }) %>
             <%# The name is the way into the business profile (v0.3: no separate button). %>
             <h3 class="card-title"><a class="card-title-link" href="/businesses/<%= b.slug %>"><%= b.name %></a></h3>
-            <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= b.village %>, <%= b.province %></p>
+            <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= placeName(b.village, b.province) %></p>
             <p><%= excerpt(b.description, 140) %></p>
             <p class="small muted">
               <% if (b.start_date) { %>Started <%= fmtDate(b.start_date) %> &middot; <% } %>

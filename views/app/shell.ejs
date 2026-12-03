@@ -14,9 +14,10 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#006C73">
   <link rel="manifest" href="/app/manifest.webmanifest">
-  <link rel="icon" href="/brand/favicon.ico" sizes="48x48">
-  <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32">
-  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <%# v0.7: versioned icon addresses, so a phone that stored an old icon asks again when the artwork changes (src/services/brand-version.js). %>
+  <link rel="icon" href="<%= brandAsset('/brand/favicon.ico') %>" sizes="48x48">
+  <link rel="icon" href="<%= brandAsset('/brand/favicon-32.png') %>" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="<%= brandAsset('/brand/apple-touch-icon.png') %>">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/app/app.css">
 </head>

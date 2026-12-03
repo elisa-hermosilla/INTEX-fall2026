@@ -73,6 +73,16 @@ The password is never written to a file, the log or the command line.
 1. Sign in as a real admin (create one with the command above if there is none).
 2. Open **Users & Access**, open the starter account and select **Deactivate account**.
 
+### Someone still sees an old icon
+
+Browsers and phones store a site's icon for a long time. Since version 0.7 the icon addresses change whenever the artwork does, so this should only happen with icons stored before then.
+
+- Browser tab icon: open the site and press Ctrl+F5. If it stays, clear the browser's cached images for the site.
+- Installed field app on Android or a computer: it refreshes by itself within a few days of a change; to do it now, remove the app and install it again.
+- Installed field app on an iPhone: it never refreshes. Remove it from the home screen and add it again.
+
+After changing the artwork run `npm run brand:build`. It rebuilds the icon files and writes their new version into the field app's manifest.
+
 ### Reset a password
 
 The person can do it themselves: **Forgot your password?** on the sign-in page emails a link that lasts 60 minutes and works once. Resetting signs them out everywhere and clears a lockout.

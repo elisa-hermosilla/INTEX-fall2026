@@ -141,7 +141,26 @@ Changes Jared asked for after the build. No database change.
   - It is plain text at the bottom of the last widget, so a failing AI is easier to miss than with the red notice.
 - **Something the demo data shows:** the seed gives no field worker a sync time, so on a fresh database all of them say "Never synced" until they open the field app.
 
-Tests: new `v07-dashboard` (32 checks). Two older tests were updated for the changes: `crm-01-numbers` (a widget lists up to 50 rows) and `v06-followup-once` (the new line in place of the red notice). @@DASH_TESTS@@
+- **AI Triage Accuracy:** the four percentages are a 2 by 2 grid (Type and Pillar above Spam and Owner).
+
+Tests: new `v07-dashboard` (33 checks). Two older tests were updated for the changes: `crm-01-numbers` (a widget lists up to 50 rows) and `v06-followup-once` (the new line in place of the red notice).
+
+### Added after this report: no "null" on screen, and icon versions (Dec 3)
+
+**"null" for an empty village.** The field app printed "null, Guadalcanal" for a project with no village, on Home and on the project screen. The same join was in two more places: the impact map's list and pin pop-up also printed "null", and the public project, pillar and business pages printed ", Guadalcanal" with a stray comma.
+
+- All of them now use one rule: show only the parts that exist (`placeName` in `src/view-helpers.js`, and the same small function in the field app).
+- New test `v07-no-null-text` (47 checks) empties every optional field it can (village, dates, descriptions, phone, organization, owner, GPS, notes) and then reads 16 public pages, 22 admin pages and 5 field app screens for the words "null", "undefined", "NaN" and "Invalid Date", and for stray commas. With the fix taken out it fails 14 checks; with it, none. It found no other page with the problem.
+- What the test does not cover: pop-up forms, emails, the CSV export, and screens it does not open (for example the field app's later entry steps with data typed in).
+
+**Icons.** Jared's device showed an older app icon than a teammate's, on the same AWS site. Both get the same files, so the difference is what each device had stored: browsers keep a tab icon for a long time, and an installed app keeps the icon it was installed with.
+
+- The icon addresses now carry a version, a short hash of the icon files (`src/services/brand-version.js`): the three icon links in the head of every page, and the three icons in the field app's manifest. New artwork changes the addresses, so browsers ask again, and a changed manifest is what makes Android and desktop Chrome refresh an installed app's icon. `npm run brand:build` writes the version into the manifest.
+- New test `v07-icons` (12 checks): the pages and the manifest use the same version and the files are served at those addresses.
+- **This only helps once v0.7 is on AWS**, and an iPhone never updates the icon of an app already on the home screen: remove it and add it again. Until then, on the device that shows the old icon: press Ctrl+F5 on the site for the tab icon, and remove and reinstall the field app.
+- **Not changed:** the artwork. The installed-app icons `icon-192.png` and `icon-512.png` have transparent rounded corners on purpose (v0.5); the maskable icon (Android) and the Apple icon are on solid white. A desktop computer uses the first kind, so an app installed from desktop Chrome has transparent corners while the same app on a phone has a white background. If that is the difference Jared saw, the fix is to build those two from the white-background artwork; say so and I will change it.
+
+@@FINAL_TESTS@@
 
 ## A fault found on the way
 

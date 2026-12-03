@@ -10,6 +10,10 @@
   // asset() is in app.locals; the fallback keeps a template that is rendered
   // outside the app (a test, an email preview) working.
   const A = typeof asset === 'function' ? asset : function (href) { return href; };
+  // v0.7: icon addresses carry a version too (a hash of the icon files), so a
+  // browser that stored an old icon asks again when the artwork changes
+  // (src/services/brand-version.js).
+  const B = typeof brandAsset === 'function' ? brandAsset : function (href) { return href; };
 %><!doctype html>
 <html lang="en">
 <head>
@@ -19,9 +23,9 @@
   <meta name="description" content="<%= locals.description || 'Solomon Rise & Care Association works alongside communities in the Solomon Islands through education, basic human needs and job creation.' %>">
   <% if (locals.noindex) { %><meta name="robots" content="noindex, nofollow"><% } else if (locals.canonicalUrl) { %><link rel="canonical" href="<%= canonicalUrl %>"><% } %>
   <meta name="theme-color" content="#006C73">
-  <link rel="icon" href="/brand/favicon.ico" sizes="48x48">
-  <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32">
-  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <link rel="icon" href="<%= B('/brand/favicon.ico') %>" sizes="48x48">
+  <link rel="icon" href="<%= B('/brand/favicon-32.png') %>" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="<%= B('/brand/apple-touch-icon.png') %>">
   <link rel="stylesheet" href="<%= A('/css/tokens.css') %>">
   <link rel="stylesheet" href="<%= A('/css/base.css') %>">
   <% (locals.styles || []).forEach(function (href) { %><link rel="stylesheet" href="<%= A(href) %>">

@@ -182,6 +182,15 @@ const PILL = {
 };
 const pillClass = (code) => PILL[code] || 'pill-closed';
 
+/**
+ * "Village, Province" for a project or business (v0.7). A project may have no
+ * village: joining the two by hand printed "null, Guadalcanal" in some places
+ * and ", Guadalcanal" in others. Only the parts that exist are joined.
+ */
+function placeName(village, province) {
+  return [village, province].map((part) => String(part === null || part === undefined ? '' : part).trim()).filter(Boolean).join(', ');
+}
+
 /** Builds a query string from an object, skipping empty values. */
 function qs(params) {
   const out = new URLSearchParams();
@@ -279,4 +288,4 @@ function versionField(row) {
   return `<input type="hidden" name="_version" value="${escapeHtml(stale.versionOf(row))}">`;
 }
 
-module.exports = { icon, escapeHtml, fmtDate, fmtDateNumeric, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, errorLine, shortError, passwordToggle, onceField, versionField };
+module.exports = { icon, escapeHtml, fmtDate, fmtDateNumeric, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, placeName, qs, fieldError, fieldAria, errorTitle, errorLine, shortError, passwordToggle, onceField, versionField };

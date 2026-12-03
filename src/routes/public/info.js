@@ -30,7 +30,7 @@ const settings = { storiesPageSize: 12 };
 const pillarCode = (value) => (typeof value === 'string' && /^[a-z_]{1,30}$/.test(value) ? value : null);
 router.settings = settings;
 
-const { fmtNumber, fmtDate } = require('../../view-helpers');
+const { fmtNumber, fmtDate, placeName } = require('../../view-helpers');
 
 // The text of one map pin's pop-up, built here so the page and the script
 // never disagree. v0.3: the map no longer has a list of project cards under
@@ -48,7 +48,7 @@ function mapPoint(p) {
     business: isBusiness,
     name: p.name,
     kind: `${p.pillar_name} \u00b7 ${isBusiness ? 'Business' : 'Project'}`,
-    place: `${p.village}, ${p.province}`,
+    place: placeName(p.village, p.province),
     numbers: parts.join(' \u00b7 '),
     photo: p.photo ? `/media/${p.photo.id}/400` : '',
     photoAlt: p.photo ? p.photo.alt || '' : '',
@@ -130,7 +130,7 @@ router.get('/impact/pin/:id', async (req, res) => {
     business: isBusiness,
     kind: isBusiness ? 'Business' : 'Project',
     name: place.name,
-    place: `${place.village}, ${place.province}`,
+    place: placeName(place.village, place.province),
     pillar: place.pillar_name,
     // Rendered by the same Markdown that renders the pages (raw HTML is escaped).
     descriptionHtml: markdown.render(place.description),
