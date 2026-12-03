@@ -147,7 +147,7 @@
     'err.story': 'Write the story.',
     'err.personName': 'Enter a name for person {n}.',
     'err.guardian': 'Person {n} is a child. Enter the guardian’s name.',
-    'err.storyConsent': 'Everyone in a story must agree first. Check the box for person {n}.',
+    'err.storyConsent': 'Everyone in a story must agree first. Person {n} has not agreed: tap the X beside their name to change it, or remove them.',
     'err.photoWho': 'Say who is in photo {n}, or choose “No people in this photo”.',
     'err.reason': 'Say why the change is needed.',
     'err.storage': 'This phone could not save the entry. Free some space and try again.',

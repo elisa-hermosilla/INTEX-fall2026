@@ -148,7 +148,7 @@
     'err.story': 'Raetem stori.',
     'err.personName': 'Putim nem fo namba {n} man o mere.',
     'err.guardian': 'Namba {n} hem pikinini. Putim nem blong man wea lukaftarem hem.',
-    'err.storyConsent': 'Evriwan long stori mas agri fastaem. Tikim boks fo namba {n}.',
+    'err.storyConsent': 'Evriwan long stori mas agri fastaem. Namba {n} no agri yet: presim X saet long nem blong hem fo sensim, o aotem hem.',
     'err.photoWho': 'Talem hu nao stap long piksa {n}, o siusim “No eni man long piksa ia”.',
     'err.reason': 'Talem waswe nao nidim fo sensim.',
     'err.storage': 'Fon ia no save sevem ripot. Mekem samfala spes and traem moa.',
