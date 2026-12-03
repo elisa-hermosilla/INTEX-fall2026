@@ -10,6 +10,7 @@
 
 const sharp = require('sharp');
 const { startApp, launch, signIn, knex } = require('./helpers');
+const phone = require('./regressions/phone');
 
 const EMAIL = 'field.demo@example.org';
 const PASSWORD = 'SrcaDemo-2026';
@@ -79,16 +80,15 @@ async function main() {
       await page.check('input[name="f-type"][value="people_served"]');
       await page.fill('#f-peopleServed', String(10 + n));
       await page.fill('#f-note', `${MARK} entry ${n}`);
-      if (n % 3 === 0) {
-        await page.click('[data-slot="addPerson"]');
-        await page.fill('.person [data-slot="name"]', `Test Person ${n}`);
-        await page.check('.person [data-slot="consent"]');
-      }
       await page.setInputFiles('#f-photos', { name: `photo-${n}.jpg`, mimeType: 'image/jpeg', buffer: await cameraPhoto(n) });
-      await page.waitForSelector('.photo-card');
-      if (n % 3 === 0) await page.check('.photo-card [data-slot="people"] input');
-      else await page.check('.photo-card [data-slot="none"]');
-      await page.click('[data-slot="save"]');
+      await page.waitForSelector('.thumb-tile');
+      // v0.6: four steps. Step 2 adds the person, step 3 says who is in the photo, step 4 saves.
+      await page.click('[data-slot="next"]');
+      if (n % 3 === 0) await phone.addPerson(page, { name: `Test Person ${n}`, agreed: true });
+      await page.click('[data-slot="next"]');
+      if (n % 3 === 0) await page.click('[data-slot="suggest"] button');
+      else await page.check('#ph-none');
+      await phone.finish(page);
       await page.waitForSelector('h1:has-text("Hello")', { timeout: 10000 });
     }
     check(`Recorded ${COUNT} entries with photos while offline`, true);

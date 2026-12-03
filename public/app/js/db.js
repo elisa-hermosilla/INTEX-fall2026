@@ -11,30 +11,46 @@
 //   photos    full-size (already compressed) photos waiting to upload
 //   thumbs    small thumbnails kept for "My entries" after upload
 //   requests  change requests for entries that were already uploaded
+//   drafts    unfinished entries (v0.6, database version 2): key "new" for the
+//             new entry, "edit:<entryId>" for an entry being edited. A draft is
+//             not "unsent work": it is not in the outbox, so it never locks
+//             the phone for another worker or blocks sign-out (see sync.js).
 
 (function (root) {
   'use strict';
 
   var SRCA = (root.SRCA = root.SRCA || {});
   var DB_NAME = 'srca-app';
-  var DB_VERSION = 1;
+  var DB_VERSION = 2;
   var dbPromise = null;
 
   function open() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve, reject) {
       var request = indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = function () {
+      request.onupgradeneeded = function (event) {
         var db = request.result;
-        db.createObjectStore('settings', { keyPath: 'key' });
-        db.createObjectStore('lookups', { keyPath: 'key' });
-        db.createObjectStore('entries', { keyPath: 'id' });
-        db.createObjectStore('outbox', { keyPath: 'id' });
-        db.createObjectStore('photos', { keyPath: 'id' }).createIndex('entryId', 'entryId');
-        db.createObjectStore('thumbs', { keyPath: 'id' }).createIndex('entryId', 'entryId');
-        db.createObjectStore('requests', { keyPath: 'id' }).createIndex('entryId', 'entryId');
+        // Each version only adds what it needs, so a phone that already holds
+        // entries and photos (version 1) keeps all of them.
+        if (event.oldVersion < 1) {
+          db.createObjectStore('settings', { keyPath: 'key' });
+          db.createObjectStore('lookups', { keyPath: 'key' });
+          db.createObjectStore('entries', { keyPath: 'id' });
+          db.createObjectStore('outbox', { keyPath: 'id' });
+          db.createObjectStore('photos', { keyPath: 'id' }).createIndex('entryId', 'entryId');
+          db.createObjectStore('thumbs', { keyPath: 'id' }).createIndex('entryId', 'entryId');
+          db.createObjectStore('requests', { keyPath: 'id' }).createIndex('entryId', 'entryId');
+        }
+        if (event.oldVersion < 2) db.createObjectStore('drafts', { keyPath: 'key' });
       };
-      request.onsuccess = function () { resolve(request.result); };
+      request.onsuccess = function () {
+        var opened = request.result;
+        // The page and the service worker share this database. If one of them
+        // is still on version 1 when the other upgrades, step aside instead of
+        // blocking the upgrade; the next call opens the database again.
+        opened.onversionchange = function () { opened.close(); dbPromise = null; };
+        resolve(opened);
+      };
       request.onerror = function () { dbPromise = null; reject(request.error); };
     });
     return dbPromise;

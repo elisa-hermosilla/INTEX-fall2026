@@ -44,7 +44,7 @@
 
   var screen = document.getElementById('screen');
   var state = { lang: 'en', user: null, locked: null, projects: [], syncing: false, installEvent: null, view: '', objectUrls: [], offlineReady: false, readyNote: false, syncNote: null };
-  var gps = { watchId: null, best: null, timer: null, pendingEntryId: null, denied: false, onUpdate: null };
+  var gps = { watchId: null, best: null, timer: null, pendingEntryId: null, denied: false, onUpdate: null, expired: false };
 
   // ---------------------------------------------------------------- small helpers
   function has(key) {
@@ -489,7 +489,7 @@
         link.href = '#/project/' + p.id;
         link.setAttribute('aria-label', t('home.openProject', { project: p.name }));
         var record = slot(row, 'record');
-        record.href = '#/new/' + p.id;
+        record.href = '#/start/' + p.id;
         record.setAttribute('aria-label', t('home.recordFor', { project: p.name }));
         slot(row, 'title').textContent = p.name;
         slot(row, 'meta').textContent = p.village + ', ' + p.province;
@@ -541,7 +541,7 @@
       var root = clone('tpl-project');
       slot(root, 'name').textContent = project.name;
       slot(root, 'place').textContent = project.village + ', ' + project.province;
-      slot(root, 'record').href = '#/new/' + project.id;
+      slot(root, 'record').href = '#/start/' + project.id;
       slot(root, 'kind').textContent = t('project.kind.' + (project.type === 'business' ? 'business' : 'project'));
       slot(root, 'pillar').textContent = pillarName(project);
       if (project.description) {
@@ -562,9 +562,11 @@
   // ---------------------------------------------------------------- GPS
   // Starts reading as soon as the entry form opens and keeps the most
   // accurate position. Never blocks saving.
-  function startGps(onUpdate) {
+  // `seed` is the best fix an earlier visit to the form already had (it is part of the draft).
+  function startGps(onUpdate, seed) {
     stopGps();
-    gps.best = null;
+    gps.best = seed || null;
+    gps.expired = false;
     gps.denied = false;
     gps.onUpdate = onUpdate;
     gps.pendingEntryId = null;
@@ -596,7 +598,7 @@
       { enableHighAccuracy: true, maximumAge: 60000, timeout: GPS_WINDOW_MS }
     );
     // Give up quietly after about two minutes to save battery.
-    gps.timer = setTimeout(stopGps, GPS_WINDOW_MS);
+    gps.timer = setTimeout(function () { stopGps(); gps.expired = true; }, GPS_WINDOW_MS);
   }
 
   function stopGps() {
@@ -648,70 +650,204 @@
     });
   }
 
-  // ---------------------------------------------------------------- entry form
-  // mode: 'new' (optionally with a project chosen), 'edit' (an entry that
-  // has not uploaded yet) or 'change' (a change request for an uploaded
-  // entry; with requestId, a request the server refused, to edit and resend).
-  function showForm(mode, id, requestId) {
-    var load = mode === 'new' ? Promise.resolve(null) : db.get('entries', id);
-    return load.then(function (existing) {
-      if (mode !== 'new' && !existing) { location.hash = '#/entries'; return null; }
-      // An uploaded entry is locked: it can only be changed through a request.
-      if (mode === 'edit' && existing.state === 'sent') { location.hash = '#/entry/' + id; return null; }
+  // ---------------------------------------------------------------- form errors (v0.6)
+  // No boxed list of problems. One short line at the top of the form (red,
+  // with an icon, role="alert"), and on each field with a problem a red
+  // border, a red label, aria-invalid, and a very short red message tied to
+  // the field with aria-describedby. Focus goes to the first problem. A
+  // field's red state clears as soon as the worker changes it, and the top
+  // line goes when no problems are left.
+  //
+  // A problem is { id, long, short, required }: the id of the field, the full
+  // sentence (the top line when it is the only problem), the very short
+  // message under the field, and whether the field is simply missing.
+  function problem(id, long, short, required) { return { id: id, long: long, short: short, required: Boolean(required) }; }
 
-      var assigned = state.projects.filter(function (p) { return p.assigned; });
-      var form = {
-        id: existing ? existing.id : SRCA.uuid(),
-        projectId: existing ? existing.projectId : mode === 'new' && id ? Number(id) : assigned.length === 1 ? assigned[0].id : null,
-        entryType: existing ? existing.entryType : null,
-        people: existing && mode === 'edit' ? JSON.parse(JSON.stringify(existing.people || [])) : [],
-        photos: [],
-        request: null,
-      };
-      var ready = Promise.resolve();
-      if (existing && mode === 'edit') {
-        ready = Promise.all([db.byIndex('photos', 'entryId', existing.id), db.byIndex('thumbs', 'entryId', existing.id)]).then(function (r) {
-          var thumbs = {};
-          r[1].forEach(function (th) { thumbs[th.id] = th.blob; });
-          form.photos = r[0].map(function (p) { return { id: p.id, blob: p.blob, thumb: thumbs[p.id] || p.blob, people: p.people || [], none: Boolean(p.none) }; });
-        });
-      }
-      if (mode === 'change' && requestId) {
-        ready = db.get('requests', requestId).then(function (request) {
-          // Only a request that has not been accepted by the server can be edited.
-          if (request && request.entryId === existing.id && request.state !== 'sent') form.request = request;
-        });
-      }
-      return ready.then(function () { renderForm(mode, form, existing); });
-    });
-  }
+  // `root` holds a [data-slot="formError"] line. `withTitle` also puts
+  // "Error:" in front of the browser title, so the tab and a screen reader
+  // say so (A11Y-07); the Add Person pop-up has no title of its own.
+  function errorUi(root, withTitle) {
+    var line = slot(root, 'formError');
+    var lineText = slot(root, 'formErrorText');
 
-  function renderForm(mode, form, existing) {
-    var root = clone('tpl-form');
-    var isChange = mode === 'change';
-    var $ = function (id) { return root.querySelector('#' + id); };
-    // What the fields start with: the entry, or the refused request being fixed.
-    var start = form.request || existing;
+    function holderOf(node) { return node.closest('[data-error-holder], .field, fieldset') || node.parentNode; }
 
-    slot(root, 'title').textContent = t(isChange ? 'form.changeTitle' : mode === 'edit' ? 'form.editTitle' : 'form.newTitle');
-    slot(root, 'saveText').textContent = t(isChange ? 'form.sendChange' : 'form.save');
-    if (mode !== 'new') slot(root, 'back').href = '#/entry/' + form.id;
-    if (isChange) {
-      slot(root, 'intro').hidden = false;
-      slot(root, 'intro').textContent = t('form.changeIntro');
-      slot(root, 'reasonField').hidden = false;
-      slot(root, 'peopleSection').hidden = true;
-      slot(root, 'photoSection').hidden = true;
-      slot(root, 'typeField').hidden = true;
-      slot(root, 'typeLine').hidden = false;
-      slot(root, 'typeText').textContent = t('type.' + form.entryType);
-      slot(root, 'saveHint').hidden = true;
-      if (form.request) $('f-reason').value = form.request.reason || '';
+    function clearField(node) {
+      var group = node.type === 'radio' ? Array.prototype.slice.call(root.querySelectorAll('input[type="radio"][name="' + node.name + '"]')) : [node];
+      group.forEach(function (n) {
+        n.removeAttribute('aria-invalid');
+        n.removeAttribute('aria-describedby');
+        n.classList.remove('invalid');
+      });
+      var holder = holderOf(node);
+      holder.classList.remove('has-error');
+      holder.querySelectorAll('.field-error').forEach(function (m) { m.remove(); });
     }
 
-    // --- Project list: the worker's own projects first, then every other one.
+    function leftover() { return root.querySelector('[aria-invalid="true"]') !== null; }
+
+    function clearAll() {
+      root.querySelectorAll('[aria-invalid="true"]').forEach(clearField);
+      line.hidden = true;
+      if (withTitle) setTitle(root, false);
+    }
+
+    // The red state of a field goes as soon as it is changed.
+    function onEdit(event) {
+      var node = event.target;
+      if (!node || !node.getAttribute) return;
+      // Any radio of a group clears the group (only its first one is marked).
+      if (node.type === 'radio') node = root.querySelector('input[type="radio"][name="' + node.name + '"][aria-invalid="true"]') || node;
+      if (node.getAttribute('aria-invalid') !== 'true') return;
+      clearField(node);
+      if (!leftover()) {
+        line.hidden = true;
+        if (withTitle) setTitle(root, false);
+      }
+    }
+    root.addEventListener('input', onEdit);
+    root.addEventListener('change', onEdit);
+
+    return {
+      clear: clearAll,
+      // A line with no field behind it (for example "could not save").
+      message: function (text) {
+        clearAll();
+        lineText.textContent = text;
+        line.hidden = false;
+        if (withTitle) setTitle(root, true);
+      },
+      show: function (problems) {
+        clearAll();
+        if (!problems.length) return;
+        // Exactly one problem: say it. Otherwise, if every one is a missing
+        // field, say that; otherwise point at the red fields.
+        lineText.textContent = problems.length === 1 ? problems[0].long
+          : problems.every(function (p) { return p.required; }) ? t('err.top.required') : t('err.top.many');
+        line.hidden = false;
+        var first = null;
+        problems.forEach(function (p) {
+          var node = root.querySelector('#' + p.id);
+          if (!node) return;
+          if (!first) first = node;
+          node.setAttribute('aria-invalid', 'true');
+          node.classList.add('invalid');
+          var holder = holderOf(node);
+          holder.classList.add('has-error');
+          if (!holder.querySelector('.field-error')) {
+            var note = el('p', 'field-error', p.short);
+            note.id = p.id + '-err';
+            holder.appendChild(note);
+          }
+          node.setAttribute('aria-describedby', p.id + '-err');
+        });
+        if (withTitle) setTitle(root, true);
+        if (first) first.focus();
+        else line.scrollIntoView({ block: 'start' });
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- checks
+  // The same rules the server applies (see src/services/entries.js). Both
+  // return the problems found; validateDetails also returns the cleaned
+  // values ready to save. `box` is the details markup when it is on screen:
+  // a number box holding letters reports an empty value, and only the box
+  // knows (validity.badInput).
+  function validateDetails(d, isChange, box) {
+    var problems = [];
+    var values = {
+      projectId: Number(d.projectId) || null,
+      entryType: d.entryType || null,
+      entryDate: d.entryDate || '',
+      note: (d.note || '').trim(),
+      reason: (d.reason || '').trim(),
+    };
+    var today = localDate(new Date());
+    if (!values.projectId) problems.push(problem('f-project', t('err.project'), t('err.short.required'), true));
+    if (!values.entryType) problems.push(problem('f-type-visit', t('err.type'), t('err.short.required'), true));
+    if (!values.entryDate) problems.push(problem('f-date', t('err.date'), t('err.short.required'), true));
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(values.entryDate) || values.entryDate > today) problems.push(problem('f-date', t('err.date'), t('err.short.date')));
+    else if (values.entryDate < MIN_DATE) problems.push(problem('f-date', t('srv.date_early'), t('err.short.date')));
+    var rules = TYPE_RULES[values.entryType] || { show: [], required: [] };
+    NUMBER_FIELDS.forEach(function (f) {
+      var raw = String(d[f] === null || d[f] === undefined ? '' : d[f]).trim();
+      var label = t(FIELD_LABEL[f]);
+      var id = 'f-' + f;
+      values[f] = null;
+      if (rules.show.indexOf(f) === -1) return;
+      if (raw === '') {
+        var input = box && box.querySelector('#' + id);
+        if (input && input.validity && input.validity.badInput) problems.push(problem(id, t(DECIMALS[f] ? 'err.number' : 'err.whole', { field: label }), t('err.short.number')));
+        else if (rules.required.indexOf(f) !== -1) problems.push(problem(id, f === 'peopleServed' ? t('err.peopleServed') : t('err.required', { field: label }), t('err.short.required'), true));
+        return;
+      }
+      // Plain digits only, like the server: no "1e3", no minus sign.
+      var pattern = DECIMALS[f] ? new RegExp('^[0-9]{1,15}(\\.[0-9]{1,' + DECIMALS[f] + '})?$') : /^[0-9]{1,15}$/;
+      if (!pattern.test(raw)) problems.push(problem(id, t(DECIMALS[f] === 0 ? 'srv.number_whole' : DECIMALS[f] === 1 ? 'srv.number_tenths' : 'srv.number_cents', { field: label }), t('err.short.number')));
+      else if (Number(raw) > LIMITS[f]) problems.push(problem(id, t('srv.number_max', { field: label, max: niceNumber(LIMITS[f]) }), t('err.short.big')));
+      else values[f] = Number(raw);
+    });
+    if (values.entryType === 'visit' && !values.note) problems.push(problem('f-note', t('err.visitNote'), t('err.short.required'), true));
+    if (values.entryType === 'story' && !values.note) problems.push(problem('f-note', t('err.story'), t('err.short.required'), true));
+    if (Array.from(values.note).length > 5000) problems.push(problem('f-note', t('srv.note_long'), t('err.short.long')));
+    if (isChange) {
+      if (!values.reason) problems.push(problem('f-reason', t('err.reason'), t('err.short.required'), true));
+      else if (Array.from(values.reason).length > 2000) problems.push(problem('f-reason', t('srv.reason_long'), t('err.short.long')));
+    }
+    return { problems: problems, values: values };
+  }
+
+  // Step 2. Names and guardians are checked in the Add Person pop-up; this
+  // is the rule the pop-up cannot enforce because the type can change later:
+  // in a story everyone named must have agreed (err.storyConsent).
+  function validatePeople(d) {
+    var problems = [];
+    d.people.forEach(function (person, index) {
+      var n = index + 1;
+      var id = 'pr-' + person.id;
+      if (!(person.name || '').trim()) problems.push(problem(id, t('err.personName', { n: n }), t('err.short.required'), true));
+      else if (person.isChild && !(person.guardianName || '').trim()) problems.push(problem(id, t('err.guardian', { n: n }), t('err.short.required'), true));
+      else if (d.entryType === 'story' && !person.consentAt) problems.push(problem(id, t('err.storyConsent', { n: n }), t('err.short.agree')));
+    });
+    return problems;
+  }
+
+  // Step 3. Every photo needs at least one person, or "No people in this
+  // photo" (err.photoWho). Returns the first photo that does not, with its
+  // problem, so the screen can show that photo.
+  function validatePhotos(d) {
+    for (var i = 0; i < d.photos.length; i += 1) {
+      var photo = d.photos[i];
+      if (!photo.none && photo.people.length === 0) return { index: i, problems: [problem('ph-search', t('err.photoWho', { n: i + 1 }), t('err.short.photoWho'))] };
+    }
+    if (d.photos.length > MAX_PHOTOS) return { index: 0, problems: [problem('ph-search', t('form.photoMax', { max: MAX_PHOTOS }), t('err.short.long'))] };
+    return null;
+  }
+
+  // Everything, in step order, for the Save button. Returns the first step
+  // with a problem, or null.
+  function firstProblem(d) {
+    if (validateDetails(d, false, null).problems.length) return { step: 1 };
+    if (validatePeople(d).length) return { step: 2 };
+    var photoProblem = validatePhotos(d);
+    if (photoProblem) return { step: 3, photoIndex: photoProblem.index };
+    return null;
+  }
+
+  // ---------------------------------------------------------------- details fields
+  // Shows and edits the fields of step 1 (and of the change request). The
+  // values live in `d` (strings, as typed); every edit calls onChange().
+  // Returns { afterShow } which the caller runs once the markup is in the
+  // page.
+  function bindDetails(box, d, opts) {
+    var isChange = opts.isChange;
+    var $ = function (id) { return box.querySelector('#' + id); };
     var select = $('f-project');
-    var startProject = start ? start.projectId : form.projectId;
+    var dateInput = $('f-date');
+    var changed = opts.onChange || function () {};
+
+    // --- Project list: the worker's own projects first, then every other one.
     select.appendChild(new Option(t('form.chooseProject'), ''));
     function group(label, items) {
       if (!items.length) return;
@@ -722,64 +858,343 @@
     }
     // The entry's project was deactivated since: it is no longer in the
     // list, but the box must still show it (it used to be empty, APP-07).
-    if (startProject && !projectById(startProject)) {
-      select.appendChild(new Option(t('form.deactivated', { name: projectName(startProject, existing) }), startProject));
+    if (d.projectId && !projectById(d.projectId)) {
+      select.appendChild(new Option(t('form.deactivated', { name: d.projectName || '#' + d.projectId }), d.projectId));
     }
     group(t('form.myProjects'), state.projects.filter(function (p) { return p.assigned; }));
     group(t('form.allProjects'), state.projects.filter(function (p) { return !p.assigned; }));
-    if (startProject) select.value = String(startProject);
+    if (d.projectId) select.value = String(d.projectId);
 
-    var dateInput = $('f-date');
-    dateInput.value = start ? start.entryDate : localDate(new Date());
+    // The browser must know the limits before it is given a value. The value
+    // is set again by afterShow(), once the box is in the page: the first
+    // phone test showed an empty date on Android Chrome, where a date box
+    // that is still inside the template's inert copy can ignore its value.
+    var today = localDate(new Date());
     dateInput.min = MIN_DATE;
-    dateInput.max = localDate(new Date());
-    NUMBER_FIELDS.forEach(function (f) { $('f-' + f).max = LIMITS[f]; });
-    if (start) {
-      NUMBER_FIELDS.forEach(function (f) { if (start[f] !== null && start[f] !== undefined) $('f-' + f).value = start[f]; });
-      $('f-note').value = start.note || '';
-    }
-    if (form.entryType) {
-      var chosen = root.querySelector('input[name="f-type"][value="' + form.entryType + '"]');
+    dateInput.max = today;
+    dateInput.value = d.entryDate || '';
+    NUMBER_FIELDS.forEach(function (f) { $('f-' + f).max = LIMITS[f]; $('f-' + f).value = d[f] === null || d[f] === undefined ? '' : d[f]; });
+    $('f-note').value = d.note || '';
+    if (isChange) $('f-reason').value = d.reason || '';
+    if (d.entryType) {
+      var chosen = box.querySelector('input[name="f-type"][value="' + d.entryType + '"]');
       if (chosen) chosen.checked = true;
     }
 
     // --- Show the fields that fit the chosen project and entry type.
     function refreshFields() {
       var project = projectById(Number(select.value));
-      slot(root, 'pillarLine').hidden = !project;
-      if (project) slot(root, 'pillar').textContent = pillarName(project);
+      slot(box, 'pillarLine').hidden = !project;
+      if (project) slot(box, 'pillar').textContent = pillarName(project);
       // Business metrics is only offered for a business.
-      var businessCard = root.querySelector('[data-type="business_metrics"]');
+      var businessCard = box.querySelector('[data-type="business_metrics"]');
       var isBusiness = project && project.type === 'business';
       businessCard.hidden = !isBusiness;
-      if (!isBusiness && form.entryType === 'business_metrics' && !isChange) {
-        form.entryType = null;
+      if (!isBusiness && d.entryType === 'business_metrics' && !isChange) {
+        d.entryType = null;
         businessCard.querySelector('input').checked = false;
       }
-      var rules = TYPE_RULES[form.entryType] || { show: [], required: [] };
+      var rules = TYPE_RULES[d.entryType] || { show: [], required: [] };
       NUMBER_FIELDS.forEach(function (f) {
-        root.querySelector('[data-number="' + f + '"]').hidden = rules.show.indexOf(f) === -1;
+        box.querySelector('[data-number="' + f + '"]').hidden = rules.show.indexOf(f) === -1;
         // Screen readers are told which fields must be filled in.
         $('f-' + f).setAttribute('aria-required', rules.required.indexOf(f) !== -1 ? 'true' : 'false');
       });
-      slot(root, 'peopleServedNote').textContent = '(' + t(rules.required.indexOf('peopleServed') !== -1 ? 'form.required' : 'form.optional') + ')';
-      var isStory = form.entryType === 'story';
-      var noteRequired = isStory || form.entryType === 'visit';
-      slot(root, 'noteLabel').textContent = t(isStory ? 'form.story' : 'form.note');
-      slot(root, 'noteNote').textContent = '(' + t(noteRequired ? 'form.required' : 'form.optional') + ')';
+      slot(box, 'peopleServedNote').textContent = '(' + t(rules.required.indexOf('peopleServed') !== -1 ? 'form.required' : 'form.optional') + ')';
+      var isStory = d.entryType === 'story';
+      var noteRequired = isStory || d.entryType === 'visit';
+      slot(box, 'noteLabel').textContent = t(isStory ? 'form.story' : 'form.note');
+      slot(box, 'noteNote').textContent = '(' + t(noteRequired ? 'form.required' : 'form.optional') + ')';
       $('f-note').setAttribute('aria-required', noteRequired ? 'true' : 'false');
     }
-    select.addEventListener('change', refreshFields);
-    root.querySelectorAll('input[name="f-type"]').forEach(function (radio) {
-      radio.addEventListener('change', function () { form.entryType = radio.value; refreshFields(); });
+    select.addEventListener('change', function () { d.projectId = Number(select.value) || null; refreshFields(); changed(); });
+    box.querySelectorAll('input[name="f-type"]').forEach(function (radio) {
+      radio.addEventListener('change', function () { d.entryType = radio.value; refreshFields(); changed(); });
     });
+    dateInput.addEventListener('input', function () { d.entryDate = dateInput.value; changed(); });
+    dateInput.addEventListener('change', function () { d.entryDate = dateInput.value; changed(); });
+    NUMBER_FIELDS.forEach(function (f) { $('f-' + f).addEventListener('input', function () { d[f] = $('f-' + f).value; changed(); }); });
+    $('f-note').addEventListener('input', function () { d.note = $('f-note').value; changed(); });
+    $('f-reason').addEventListener('input', function () { d.reason = $('f-reason').value; changed(); });
     refreshFields();
 
-    // --- Location (not on change requests).
-    var gpsBox = slot(root, 'gps');
-    var savedPosition = existing && existing.latitude !== null && existing.latitude !== undefined ? { latitude: existing.latitude, longitude: existing.longitude } : null;
-    function paintGps() {
-      var position = gps.best || savedPosition;
+    return {
+      afterShow: function () {
+        // Set again now that the box is part of the page (see above). A new
+        // entry never shows an empty date: it falls back to today.
+        if (!d.entryDate && !isChange) d.entryDate = today;
+        if (dateInput.value !== (d.entryDate || '')) dateInput.value = d.entryDate || '';
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- drafts (v0.6)
+  // An unfinished entry is kept on the phone, one draft per new entry
+  // (key "new") and one per entry being edited (key "edit:<entryId>"). A
+  // draft holds the whole form: fields as typed, people, photos with their
+  // blobs and thumbnails, who is in each photo, the GPS fix so far, and the
+  // step. It is saved on every change, so leaving through the bottom tabs, the
+  // back button or closing the app loses nothing.
+  //
+  // `wiz` is the draft being worked on, plain data only (it is saved as it
+  // is). It stays in memory while the worker moves between steps and
+  // screens; opening Record again after a reload reads it from the database.
+  // SEC-11: a draft belongs to `ownerId` and is never opened for anyone else.
+  var wiz = null;
+  var draftUi = { timer: null, chain: Promise.resolve(), photoIndex: 0, revalidate: false };
+
+  function draftKeyOf(mode, entryId) { return mode === 'new' ? 'new' : 'edit:' + entryId; }
+
+  function blankDraft(mode, entryId) {
+    var assigned = state.projects.filter(function (p) { return p.assigned; });
+    return {
+      key: draftKeyOf(mode, entryId),
+      mode: mode,
+      entryId: mode === 'new' ? SRCA.uuid() : entryId,
+      ownerId: state.user.id,
+      step: mode === 'edit' ? 4 : 1,
+      touched: false,
+      projectId: assigned.length === 1 ? assigned[0].id : null,
+      projectName: '',
+      entryType: null,
+      entryDate: localDate(new Date()),
+      peopleServed: '', employees: '', hours: '', monthlyRevenue: '',
+      note: '',
+      people: [],
+      photos: [],
+      gps: null,
+      savedPosition: null,
+      reading: false,
+      updatedAt: null,
+    };
+  }
+
+  function draftFromEntry(entry, photos) {
+    var d = blankDraft('edit', entry.id);
+    d.projectId = entry.projectId;
+    d.projectName = entry.projectName || '';
+    d.entryType = entry.entryType;
+    d.entryDate = entry.entryDate;
+    NUMBER_FIELDS.forEach(function (f) { d[f] = entry[f] === null || entry[f] === undefined ? '' : String(entry[f]); });
+    d.note = entry.note || '';
+    d.people = JSON.parse(JSON.stringify(entry.people || []));
+    d.savedPosition = entry.latitude !== null && entry.latitude !== undefined ? { latitude: entry.latitude, longitude: entry.longitude } : null;
+    d.photos = photos;
+    return d;
+  }
+
+  // Resolves with the draft for this address, or null when the worker was
+  // sent elsewhere (the entry is gone or has uploaded).
+  function loadDraft(mode, entryId) {
+    var key = draftKeyOf(mode, entryId);
+    if (wiz && wiz.key === key && wiz.ownerId === state.user.id) return Promise.resolve(wiz);
+    wiz = null;
+    draftUi.photoIndex = 0;
+    return db.get('drafts', key).then(function (stored) {
+      // Someone else's draft is never opened (and is overwritten by the
+      // next save under this key). sync.js removes it when the phone changes
+      // hands, so this is the second guard.
+      var mine = stored && stored.ownerId === state.user.id ? stored : null;
+      if (mode === 'new') {
+        wiz = mine || blankDraft('new');
+        return normalize(wiz);
+      }
+      return db.get('entries', entryId).then(function (entry) {
+        if (!entry) { if (mine) db.del('drafts', key); location.replace('#/entries'); return null; }
+        // An uploaded entry is locked: it can only be changed through a request.
+        if (entry.state === 'sent') { if (mine) db.del('drafts', key); location.replace('#/entry/' + entryId); return null; }
+        if (mine) { wiz = mine; return normalize(wiz); }
+        return Promise.all([db.byIndex('photos', 'entryId', entry.id), db.byIndex('thumbs', 'entryId', entry.id)]).then(function (r) {
+          var thumbs = {};
+          r[1].forEach(function (th) { thumbs[th.id] = th.blob; });
+          wiz = draftFromEntry(entry, r[0].map(function (p) { return { id: p.id, blob: p.blob, thumb: thumbs[p.id] || p.blob, people: p.people || [], none: Boolean(p.none) }; }));
+          return normalize(wiz);
+        });
+      });
+    });
+  }
+
+  // A draft written by this code always has every field; this also protects
+  // against a half-written one. A new entry never has an empty date.
+  function normalize(d) {
+    if (!Array.isArray(d.people)) d.people = [];
+    if (!Array.isArray(d.photos)) d.photos = [];
+    d.photos.forEach(function (p) { if (!Array.isArray(p.people)) p.people = []; p.none = Boolean(p.none); if (!p.thumb) p.thumb = p.blob; });
+    if (d.mode === 'new' && !d.entryDate) d.entryDate = localDate(new Date());
+    return d;
+  }
+
+  function writeDraft() {
+    var d = wiz;
+    if (!d) return Promise.resolve();
+    d.updatedAt = new Date().toISOString();
+    // The stored copy never holds an empty date for a new entry.
+    var copy = Object.assign({}, d);
+    if (d.mode === 'new' && !copy.entryDate) copy.entryDate = localDate(new Date());
+    // Saves run one after another so an older save can never land after a newer one.
+    draftUi.chain = draftUi.chain.then(function () { return db.put('drafts', copy); }).then(
+      function () { paintDraftHint(true); },
+      function () { paintDraftHint(false); }
+    );
+    return draftUi.chain;
+  }
+
+  function paintDraftHint(ok) {
+    var hint = slot(screen, 'draftHint');
+    if (hint) hint.textContent = t(ok ? 'draft.saved' : 'draft.failed');
+  }
+
+  // Typing is saved about 400 ms after the last key; everything else at once.
+  function touchDraft(immediate) {
+    if (!wiz) return Promise.resolve();
+    wiz.touched = true;
+    clearTimeout(draftUi.timer);
+    if (immediate) return writeDraft();
+    draftUi.timer = setTimeout(writeDraft, 400);
+    return Promise.resolve();
+  }
+
+  // Saves a waiting (typed but not yet written) change at once. Called
+  // before the worker leaves a step.
+  function flushDraft() {
+    if (draftUi.timer) { clearTimeout(draftUi.timer); draftUi.timer = null; return writeDraft(); }
+    return Promise.resolve();
+  }
+
+  // Forgets the draft: in memory and on the phone.
+  function dropDraft() {
+    clearTimeout(draftUi.timer);
+    draftUi.timer = null;
+    var key = wiz ? wiz.key : null;
+    wiz = null;
+    return key ? draftUi.chain.then(function () { return db.del('drafts', key); }) : Promise.resolve();
+  }
+
+  // ---------------------------------------------------------------- the steps
+  var STEP_COUNT = 4;
+
+  function wizBase(d) { return d.mode === 'new' ? '#/new/' : '#/edit/' + d.entryId + '/'; }
+
+  // The step before/after this one. Step 3 is skipped when there are no photos.
+  function stepAfter(d, step) { return step === 2 && !d.photos.length ? 4 : step + 1; }
+  function stepBefore(d, step) { return step === 4 && !d.photos.length ? 2 : step - 1; }
+
+  function goStep(step) {
+    flushDraft().then(function () { location.hash = wizBase(wiz) + step; });
+  }
+
+  // "New entry for this project" (#/start/<id>): puts the project on the new
+  // entry and opens step 1. It starts a fresh entry only when there is none
+  // under way. An entry the worker has already started is kept and opened as
+  // it is, even for another project: nothing they typed is replaced.
+  function startEntry(id) {
+    return loadDraft('new').then(function (d) {
+      if (!d.touched) {
+        var p = projectById(Number(id));
+        if (p) d.projectId = p.id;
+        d.step = 1;
+      }
+      location.replace('#/new/' + (d.touched ? d.step : 1));
+    });
+  }
+
+  function showWizard(mode, id, stepText) {
+    return loadDraft(mode, id).then(function (d) {
+      if (!d) return null;
+      var step = /^[1-4]$/.test(stepText || '') ? Number(stepText) : 0;
+      // "#/new" alone goes to the step the draft was left on; "#/edit/<id>"
+      // alone opens on Review.
+      if (!step) { location.replace(wizBase(d) + (mode === 'edit' ? 4 : d.step || 1)); return null; }
+      if (step === 3 && !d.photos.length) { location.replace(wizBase(d) + 4); return null; }
+      d.step = step;
+      if (d.touched) touchDraft(false);
+      renderStep(d, step);
+      return null;
+    });
+  }
+
+  function renderStep(d, step) {
+    var root = clone('tpl-wizard');
+    var mode = d.mode;
+    var errors = errorUi(root, true);
+    var body = slot(root, 'body');
+    slot(root, 'title').textContent = t(mode === 'edit' ? 'form.editTitle' : 'form.newTitle');
+    slot(root, 'stepText').textContent = t('step.indicator', { n: step, name: t('step.' + step) });
+    root.querySelectorAll('.step-bar li').forEach(function (li, i) { if (i < step) li.className = 'done'; });
+    if (d.updatedAt && d.touched) slot(root, 'draftHint').textContent = t('draft.saved');
+
+    // Cancel is on every step.
+    slot(root, 'cancel').addEventListener('click', function () {
+      if (!window.confirm(t(mode === 'edit' ? 'form.discardEditConfirm' : 'form.discardConfirm'))) return;
+      stopGps();
+      dropDraft().then(function () { location.hash = mode === 'edit' ? '#/entry/' + d.entryId : '#/home'; });
+    });
+
+    var prev = slot(root, 'prev');
+    var next = slot(root, 'next');
+    var saveButton = slot(root, 'save');
+    prev.hidden = step === 1;
+    slot(root, 'nav').classList.toggle('step-nav-single', step === 1);
+    slot(root, 'nav').classList.toggle('step-nav-stack', step === STEP_COUNT);
+    prev.addEventListener('click', function () { goStep(stepBefore(d, step)); });
+    if (step === STEP_COUNT) {
+      next.hidden = true;
+      saveButton.hidden = false;
+      slot(root, 'saveText').textContent = t('form.save');
+    }
+
+    var after = function () {};
+    var check = function () { return []; };
+    if (step === 1) {
+      var details = clone('tpl-details');
+      body.appendChild(details);
+      var bound = bindDetails(details, d, { isChange: false, onChange: function () { touchDraft(false); } });
+      var photoUi = wirePhotos(details, d);
+      var gpsUi = wireGps(details, d);
+      check = function () { return validateDetails(d, false, details).problems; };
+      after = function () { bound.afterShow(); gpsUi.start(); photoUi.render(); };
+    } else if (step === 2) {
+      var people = buildPeopleStep(root, body, d);
+      check = function () { return validatePeople(d); };
+      after = people.afterShow;
+    } else if (step === 3) {
+      var who = buildPhotoStep(root, body, d, errors);
+      check = who.check;
+      after = who.afterShow;
+    } else {
+      // Built after the screen is on the page: showing a screen revokes the
+      // photo addresses made before it, which would leave the thumbnails blank.
+      after = function () { buildReview(body, d); };
+    }
+    // The location is read on every step, not only the one that shows it.
+    if (step !== 1) {
+      var firstAfter = after;
+      after = function () { firstAfter(); ensureGps(d, null); };
+    }
+
+    slot(root, 'form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (step === STEP_COUNT) { doSave(d, root, saveButton, errors); return; }
+      var problems = check();
+      if (problems.length) { errors.show(problems); return; }
+      goStep(stepAfter(d, step));
+    });
+
+    show(root, 'form');
+    after();
+    // Arrived from Save with something wrong on this step: show it.
+    if (draftUi.revalidate) {
+      draftUi.revalidate = false;
+      errors.show(check());
+    }
+  }
+
+  // ---------------------------------------------------------------- step 1: location and photos
+  function wireGps(box, d) {
+    var gpsBox = slot(box, 'gps');
+    function paint() {
+      if (!gpsBox.isConnected) return;
+      var position = gps.best || d.gps || d.savedPosition;
       var stateName = position ? 'saved' : gps.denied ? 'denied' : gps.watchId !== null ? 'finding' : 'none';
       gpsBox.setAttribute('data-state', stateName);
       slot(gpsBox, 'gpsTitle').textContent = t('gps.' + stateName);
@@ -793,114 +1208,56 @@
         });
       }
     }
-    if (!isChange) {
-      gpsBox.hidden = false;
-      startGps(paintGps);
-      paintGps();
-    }
+    gpsBox.hidden = false;
+    return { start: function () { ensureGps(d, paint); paint(); } };
+  }
 
-    // --- People and consent.
-    var peopleBox = slot(root, 'people');
-    function renderPeople() {
-      peopleBox.replaceChildren();
-      form.people.forEach(function (person, index) {
-        var card = clone('tpl-person');
+  // The location is read from the moment the worker is on any step of the
+  // form, not only on step 1, and the best fix so far is part of the draft.
+  function ensureGps(d, paint) {
+    var onUpdate = function () {
+      if (gps.best && (!d.gps || gps.best.accuracy <= d.gps.accuracy)) { d.gps = gps.best; if (d.touched) touchDraft(false); }
+      if (paint) paint();
+    };
+    if (gps.watchId !== null) { gps.onUpdate = onUpdate; return; }
+    // After the two minutes are up, moving between steps must not start another watch.
+    if (!gps.expired) startGps(onUpdate, d.gps);
+  }
+
+  function wirePhotos(box, d) {
+    var list = slot(box, 'photos');
+    function render() {
+      if (!list.isConnected) return;
+      list.replaceChildren();
+      d.photos.forEach(function (photo, index) {
         var n = index + 1;
-        slot(card, 'title').textContent = t('form.personTitle', { n: n });
-        var name = slot(card, 'name');
-        var guardian = slot(card, 'guardian');
-        var child = slot(card, 'child');
-        var consent = slot(card, 'consent');
-        name.id = 'p-name-' + person.id;
-        slot(card, 'nameLabel').htmlFor = name.id;
-        guardian.id = 'p-guardian-' + person.id;
-        slot(card, 'guardianLabel').htmlFor = guardian.id;
-        consent.id = 'p-consent-' + person.id;
-        name.value = person.name || '';
-        guardian.value = person.guardianName || '';
-        child.checked = Boolean(person.isChild);
-        consent.checked = Boolean(person.consentAt);
-        slot(card, 'remove').setAttribute('aria-label', t('form.removePerson', { n: n }));
-
-        function paint() {
-          slot(card, 'guardianField').hidden = !person.isChild;
-          slot(card, 'statement').textContent = t(person.isChild ? 'form.consentStatementGuardian' : 'form.consentStatement');
-          slot(card, 'consentLabel').textContent = t(person.isChild ? 'form.consentCheckGuardian' : 'form.consentCheck');
-        }
-        name.addEventListener('input', function () { person.name = name.value; });
-        name.addEventListener('change', renderPhotos); // names label the "who is in this photo" boxes
-        guardian.addEventListener('input', function () { person.guardianName = guardian.value; });
-        child.addEventListener('change', function () { person.isChild = child.checked; paint(); });
-        // The phone records the time the box was checked.
-        consent.addEventListener('change', function () { person.consentAt = consent.checked ? new Date().toISOString() : null; });
-        slot(card, 'remove').addEventListener('click', function () {
-          form.people.splice(index, 1);
-          form.photos.forEach(function (p) { p.people = p.people.filter(function (pid) { return pid !== person.id; }); });
-          renderPeople();
-          renderPhotos();
-          slot(root, 'addPerson').focus();
-        });
-        paint();
-        peopleBox.appendChild(card);
-      });
-      // The server takes at most MAX_PEOPLE people with one entry.
-      slot(root, 'addPerson').disabled = form.people.length >= MAX_PEOPLE;
-    }
-    slot(root, 'addPerson').addEventListener('click', function () {
-      if (form.people.length >= MAX_PEOPLE) return;
-      var person = { id: SRCA.uuid(), name: '', isChild: false, guardianName: '', consentAt: null };
-      form.people.push(person);
-      renderPeople();
-      renderPhotos();
-      root.querySelector('#p-name-' + person.id).focus();
-    });
-
-    // --- Photos: the worker says who is in each one.
-    var photoBox = slot(root, 'photos');
-    function renderPhotos() {
-      photoBox.replaceChildren();
-      form.photos.forEach(function (photo, index) {
-        var card = clone('tpl-photo');
-        var n = index + 1;
-        var image = slot(card, 'image');
+        var li = el('li', 'thumb-tile');
+        var image = el('img');
         image.src = objectUrl(photo.thumb);
         image.alt = t('form.photoAlt', { n: n });
-        slot(card, 'who').textContent = t('form.photoWho', { n: n });
-        var none = slot(card, 'none');
-        none.id = 'ph-none-' + photo.id;
-        none.checked = photo.none;
-        var boxes = [];
-        form.people.forEach(function (person, pIndex) {
-          var label = el('label', 'check');
-          var box = document.createElement('input');
-          box.type = 'checkbox';
-          box.checked = photo.people.indexOf(person.id) !== -1;
-          box.addEventListener('change', function () {
-            photo.people = photo.people.filter(function (pid) { return pid !== person.id; });
-            if (box.checked) { photo.people.push(person.id); photo.none = false; none.checked = false; }
-          });
-          boxes.push(box);
-          label.appendChild(box);
-          label.appendChild(el('span', '', person.name || t('form.personTitle', { n: pIndex + 1 })));
-          slot(card, 'people').appendChild(label);
+        image.width = 88;
+        image.height = 88;
+        li.appendChild(image);
+        var remove = button('icon-btn thumb-remove', '', function () {
+          d.photos.splice(index, 1);
+          touchDraft(true);
+          render();
+          // The keyboard focus would be lost with the tile: put it on the add buttons.
+          box.querySelector('label[for="f-photos"]').focus();
         });
-        none.addEventListener('change', function () {
-          photo.none = none.checked;
-          if (none.checked) { photo.people = []; boxes.forEach(function (b) { b.checked = false; }); }
-        });
-        var remove = slot(card, 'remove');
-        remove.textContent = t('form.removePhoto', { n: n });
-        remove.addEventListener('click', function () { form.photos.splice(index, 1); renderPhotos(); });
-        photoBox.appendChild(card);
+        remove.setAttribute('aria-label', t('form.removePhoto', { n: n }));
+        remove.innerHTML = '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        li.appendChild(remove);
+        list.appendChild(li);
       });
       // At most MAX_PHOTOS photos per entry, the same limit as the server
-      // (SEC-02). At the limit the button goes away and a line says why.
-      var full = form.photos.length >= MAX_PHOTOS;
-      slot(root, 'photoAdd').hidden = full;
-      $('f-photos').disabled = full;
-      $('f-photo-take').disabled = full;
-      slot(root, 'photoFull').hidden = !full;
-      slot(root, 'photoFull').textContent = t('form.photoMax', { max: MAX_PHOTOS });
+      // (SEC-02). At the limit the buttons go away and a line says why.
+      var full = d.photos.length >= MAX_PHOTOS;
+      slot(box, 'photoAdd').hidden = full;
+      box.querySelector('#f-photos').disabled = full;
+      box.querySelector('#f-photo-take').disabled = full;
+      slot(box, 'photoFull').hidden = !full;
+      slot(box, 'photoFull').textContent = t('form.photoMax', { max: MAX_PHOTOS });
     }
     // "Take Photo" (camera) and "Choose Photos" (gallery, several at once)
     // are two inputs feeding the same list, so the same limits apply to both:
@@ -908,7 +1265,7 @@
     function addPhotos(event) {
       var files = Array.prototype.slice.call(event.target.files || []);
       event.target.value = '';
-      var room = MAX_PHOTOS - form.photos.length;
+      var room = MAX_PHOTOS - d.photos.length;
       if (files.length > room) {
         // Take the first ones that fit and say plainly that the rest were left out.
         toast(t('form.photoMax', { max: MAX_PHOTOS }), true);
@@ -917,157 +1274,469 @@
       files.reduce(function (chain, file) {
         return chain.then(function () {
           return compressPhoto(file).then(function (photo) {
-            if (form.photos.length < MAX_PHOTOS) form.photos.push(photo);
-            renderPhotos();
+            if (d.photos.length < MAX_PHOTOS) d.photos.push(photo);
+            touchDraft(true);
+            render();
           }, function () { toast(t('err.photo'), true); });
         });
       }, Promise.resolve());
     }
-    $('f-photos').addEventListener('change', addPhotos);
-    $('f-photo-take').addEventListener('change', addPhotos);
-    renderPeople();
-    renderPhotos();
-
-    // --- Save.
-    var box = slot(root, 'errors');
-    box.addEventListener('click', function (event) {
-      // A link in the summary moves focus to its field. The href is only a
-      // fallback: following it would change the address, which is how this
-      // app moves between screens.
-      var link = event.target.closest('a[data-field]');
-      if (!link) return;
-      event.preventDefault();
-      var field = root.querySelector('#' + link.getAttribute('data-field'));
-      if (field) field.focus();
-    });
-
-    slot(root, 'form').addEventListener('submit', function (event) {
-      event.preventDefault();
-      var values = {
-        projectId: Number(select.value) || null,
-        entryType: form.entryType,
-        entryDate: dateInput.value,
-        note: $('f-note').value.trim(),
-        reason: $('f-reason').value.trim(),
-      };
-      // The shared error pattern (A11Y-07): each field with a problem is
-      // marked aria-invalid, and a summary at the top takes focus and links
-      // to each one.
-      var errors = [];
-      root.querySelectorAll('[aria-invalid="true"]').forEach(function (node) { node.removeAttribute('aria-invalid'); node.classList.remove('invalid'); });
-      function fail(message, node) {
-        errors.push({ message: message, node: node || null });
-        if (node) { node.setAttribute('aria-invalid', 'true'); node.classList.add('invalid'); }
-      }
-
-      // The same rules the server applies (see src/services/entries.js).
-      if (!values.projectId) fail(t('err.project'), select);
-      if (!values.entryType) fail(t('err.type'), root.querySelector('input[name="f-type"]'));
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(values.entryDate) || values.entryDate > localDate(new Date())) fail(t('err.date'), dateInput);
-      else if (values.entryDate < MIN_DATE) fail(t('srv.date_early'), dateInput);
-      var rules = TYPE_RULES[values.entryType] || { show: [], required: [] };
-      NUMBER_FIELDS.forEach(function (f) {
-        var input = $('f-' + f);
-        var raw = input.value.trim();
-        var label = t(FIELD_LABEL[f]);
-        values[f] = null;
-        if (rules.show.indexOf(f) === -1) return;
-        if (raw === '') {
-          // A number box holding something that is not a number reports an empty value.
-          if (input.validity && input.validity.badInput) fail(t(DECIMALS[f] ? 'err.number' : 'err.whole', { field: label }), input);
-          else if (rules.required.indexOf(f) !== -1) fail(f === 'peopleServed' ? t('err.peopleServed') : t('err.required', { field: label }), input);
-          return;
-        }
-        // Plain digits only, like the server: no "1e3", no minus sign.
-        var pattern = DECIMALS[f] ? new RegExp('^[0-9]{1,15}(\\.[0-9]{1,' + DECIMALS[f] + '})?$') : /^[0-9]{1,15}$/;
-        if (!pattern.test(raw)) fail(t(DECIMALS[f] === 0 ? 'srv.number_whole' : DECIMALS[f] === 1 ? 'srv.number_tenths' : 'srv.number_cents', { field: label }), input);
-        else if (Number(raw) > LIMITS[f]) fail(t('srv.number_max', { field: label, max: niceNumber(LIMITS[f]) }), input);
-        else values[f] = Number(raw);
-      });
-      if (values.entryType === 'visit' && !values.note) fail(t('err.visitNote'), $('f-note'));
-      if (values.entryType === 'story' && !values.note) fail(t('err.story'), $('f-note'));
-      if (Array.from(values.note).length > 5000) fail(t('srv.note_long'), $('f-note'));
-
-      if (isChange) {
-        if (!values.reason) fail(t('err.reason'), $('f-reason'));
-        else if (Array.from(values.reason).length > 2000) fail(t('srv.reason_long'), $('f-reason'));
-      } else {
-        form.people.forEach(function (person, index) {
-          var n = index + 1;
-          person.name = (person.name || '').trim();
-          person.guardianName = (person.guardianName || '').trim();
-          if (!person.name) fail(t('err.personName', { n: n }), root.querySelector('#p-name-' + person.id));
-          if (person.isChild && !person.guardianName) fail(t('err.guardian', { n: n }), root.querySelector('#p-guardian-' + person.id));
-          if (values.entryType === 'story' && !person.consentAt) fail(t('err.storyConsent', { n: n }), root.querySelector('#p-consent-' + person.id));
-        });
-        form.photos.forEach(function (photo, index) {
-          if (!photo.none && photo.people.length === 0) fail(t('err.photoWho', { n: index + 1 }), root.querySelector('#ph-none-' + photo.id));
-        });
-        if (form.photos.length > MAX_PHOTOS) fail(t('form.photoMax', { max: MAX_PHOTOS }));
-      }
-
-      if (errors.length) {
-        showErrors(errors.length === 1 ? t('err.summary.one') : t('err.summary', { n: errors.length }), errors);
-        return;
-      }
-      box.hidden = true;
-      setTitle(root, false);
-
-      var saving = isChange
-        ? sync.queueRequest(existing, values, values.reason, form.request ? form.request.id : null).then(function () { return true; })
-        : saveEntry(mode, form, existing, values, savedPosition);
-      var saveButton = slot(root, 'save');
-      saveButton.disabled = true; // no accidental second save
-      saving.then(
-        function (saved) {
-          if (saved === false) { saveButton.disabled = false; return; }
-          if (saved && saved.uploaded) {
-            // APP-01: the entry uploaded while this form was open. What
-            // happened to the edit is said by the "converted" message (see
-            // onSyncMessage); it is never called "saved".
-            stopGps();
-            location.hash = '#/entry/' + form.id;
-            requestSync();
-            return;
-          }
-          toast(t(isChange ? 'form.changeSaved' : 'form.saved'));
-          location.hash = isChange ? '#/entry/' + existing.id : '#/home';
-          requestSync();
-        },
-        function () {
-          saveButton.disabled = false;
-          showErrors(t('err.storage'), []);
-        }
-      );
-    });
-
-    function showErrors(title, errors) {
-      box.replaceChildren(el('h2', '', title));
-      if (errors.length) {
-        var list = el('ul');
-        errors.forEach(function (error) {
-          var item = el('li');
-          if (error.node && error.node.id) {
-            var link = el('a', '', error.message);
-            link.href = '#' + error.node.id;
-            link.setAttribute('data-field', error.node.id);
-            item.appendChild(link);
-          } else item.textContent = error.message;
-          list.appendChild(item);
-        });
-        box.appendChild(list);
-      }
-      box.hidden = false;
-      setTitle(root, true);
-      box.focus();
-      // scroll-margin in app.css keeps it clear of the app header.
-      box.scrollIntoView({ block: 'start' });
-    }
-
-    show(root, 'form');
+    box.querySelector('#f-photos').addEventListener('change', addPhotos);
+    box.querySelector('#f-photo-take').addEventListener('change', addPhotos);
+    return { render: render };
   }
 
-  function saveEntry(mode, form, existing, values, savedPosition) {
+  // ---------------------------------------------------------------- step 2: people and consent
+  function personRowLabel(person, index) { return person.name || t('form.personTitle', { n: index + 1 }); }
+
+  function buildPeopleStep(root, body, d) {
+    var box = clone('tpl-step2');
+    body.appendChild(box);
+    var statement = slot(box, 'statement');
+    var reading = slot(box, 'reading');
+    var list = slot(box, 'people');
+    var addButton = slot(box, 'addPerson');
+
+    // Adult statement, or the child's version when reading to a guardian.
+    function paintStatement() {
+      reading.checked = Boolean(d.reading);
+      statement.textContent = t(d.reading ? 'form.consentStatementGuardian' : 'form.consentStatement');
+    }
+    reading.addEventListener('change', function () { d.reading = reading.checked; paintStatement(); touchDraft(true); });
+    paintStatement();
+
+    function renderList() {
+      list.replaceChildren();
+      d.people.forEach(function (person, index) {
+        var li = el('li', 'person-row');
+        li.setAttribute('data-error-holder', '');
+        var nameButton = button('person-name', '', function () { openDialog(person); });
+        nameButton.appendChild(el('span', 'person-text', personRowLabel(person, index)));
+        if (person.isChild) nameButton.appendChild(el('span', 'tag', t('form.childTag')));
+        li.appendChild(nameButton);
+        // A large check (agreed) or X (said no). The shapes differ, so it is
+        // never color alone. Tapping it changes the answer and records the
+        // time of agreement, as the old check box did.
+        // Only this button is redrawn when it is tapped, so the other rows
+        // keep their red marks (if any) and the focus stays where it is.
+        var toggle = button('consent-toggle', '', function () {
+          person.consentAt = person.consentAt ? null : new Date().toISOString();
+          touchDraft(true);
+          paintToggle();
+          // Tells the error code this field changed (it clears its red state).
+          toggle.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        function paintToggle() {
+          var agreed = Boolean(person.consentAt);
+          toggle.className = 'consent-toggle ' + (agreed ? 'is-agreed' : 'is-no');
+          toggle.setAttribute('aria-label', t(agreed ? 'form.agreedState' : 'form.saidNoState', { name: personRowLabel(person, index) }));
+          toggle.innerHTML = agreed
+            ? '<svg class="icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+            : '<svg class="icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        }
+        toggle.id = 'pr-' + person.id;
+        paintToggle();
+        li.appendChild(toggle);
+        list.appendChild(li);
+      });
+      slot(box, 'peopleEmpty').hidden = d.people.length > 0;
+      // The server takes at most MAX_PEOPLE people with one entry.
+      addButton.disabled = d.people.length >= MAX_PEOPLE;
+    }
+
+    // The Add Person / Edit Person pop-up. Saving puts the person in the list.
+    function openDialog(existing) {
+      var dialog = clone('tpl-person-dialog');
+      root.appendChild(dialog);
+      var form = slot(dialog, 'form');
+      var errors = errorUi(dialog, false);
+      var nameInput = dialog.querySelector('#pd-name');
+      var childInput = dialog.querySelector('#pd-child');
+      var guardianInput = dialog.querySelector('#pd-guardian');
+      var agreedInput = dialog.querySelector('#pd-agreed');
+      var index = existing ? d.people.indexOf(existing) : d.people.length;
+      slot(dialog, 'title').textContent = t(existing ? 'form.personEdit' : 'form.personAdd');
+      // "Agreed" starts OFF for a new person: the worker turns it on after
+      // reading the statement and hearing yes. A person who said no is one
+      // whose switch is off (consentAt empty).
+      nameInput.value = existing ? existing.name || '' : '';
+      childInput.checked = existing ? Boolean(existing.isChild) : false;
+      guardianInput.value = existing ? existing.guardianName || '' : '';
+      agreedInput.checked = existing ? Boolean(existing.consentAt) : false;
+      function paintGuardian() { slot(dialog, 'guardianField').hidden = !childInput.checked; }
+      childInput.addEventListener('change', paintGuardian);
+      paintGuardian();
+      if (existing) slot(dialog, 'remove').hidden = false;
+
+      function close() {
+        if (dialog.close) dialog.close(); else dialog.removeAttribute('open');
+        dialog.remove();
+        // The browser puts focus back on the button that opened the pop-up,
+        // but not when the list was redrawn in the meantime.
+        addButton.focus();
+      }
+      slot(dialog, 'close').addEventListener('click', close);
+      dialog.addEventListener('cancel', function (event) { event.preventDefault(); close(); }); // Escape
+      slot(dialog, 'remove').addEventListener('click', function () {
+        if (!existing) return;
+        d.people.splice(d.people.indexOf(existing), 1);
+        d.photos.forEach(function (p) { p.people = p.people.filter(function (pid) { return pid !== existing.id; }); });
+        touchDraft(true);
+        renderList();
+        close();
+      });
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var n = index + 1;
+        var name = nameInput.value.trim();
+        var guardianName = guardianInput.value.trim();
+        var problems = [];
+        if (!name) problems.push(problem('pd-name', t('err.personName', { n: n }), t('err.short.required'), true));
+        if (childInput.checked && !guardianName) problems.push(problem('pd-guardian', t('err.guardian', { n: n }), t('err.short.required'), true));
+        if (problems.length) { errors.show(problems); return; }
+        var person = existing || { id: SRCA.uuid() };
+        person.name = name;
+        person.isChild = childInput.checked;
+        person.guardianName = childInput.checked ? guardianName : '';
+        // Turning Agreed on records the time; turning it off clears it. An
+        // answer that did not change keeps its original time.
+        if (agreedInput.checked) person.consentAt = person.consentAt || new Date().toISOString();
+        else person.consentAt = null;
+        if (!existing) d.people.push(person);
+        touchDraft(true);
+        renderList();
+        close();
+      });
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+      nameInput.focus();
+    }
+    addButton.addEventListener('click', function () {
+      if (d.people.length >= MAX_PEOPLE) return;
+      openDialog(null);
+    });
+
+    return {
+      afterShow: function () { renderList(); },
+    };
+  }
+
+  // ---------------------------------------------------------------- step 3: who is in each photo
+  function buildPhotoStep(root, body, d, errors) {
+    var box = clone('tpl-step3');
+    body.appendChild(box);
+    var search = box.querySelector('#ph-search');
+    var none = box.querySelector('#ph-none');
+    var chips = slot(box, 'chips');
+    var suggest = slot(box, 'suggest');
+    slot(box, 'addInStep2').href = wizBase(d) + '2';
+
+    function current() {
+      if (draftUi.photoIndex >= d.photos.length) draftUi.photoIndex = d.photos.length - 1;
+      if (draftUi.photoIndex < 0) draftUi.photoIndex = 0;
+      return d.photos[draftUi.photoIndex];
+    }
+    function personName(person) { return personRowLabel(person, d.people.indexOf(person)); }
+
+    function paint(keepSearch) {
+      var photo = current();
+      var n = draftUi.photoIndex + 1;
+      slot(box, 'count').textContent = t('form.photoOf', { n: n, total: d.photos.length });
+      var image = slot(box, 'image');
+      image.src = objectUrl(photo.blob);
+      image.alt = t('form.photoAlt', { n: n });
+      slot(box, 'prevPhoto').disabled = draftUi.photoIndex === 0;
+      slot(box, 'nextPhoto').disabled = draftUi.photoIndex >= d.photos.length - 1;
+      none.checked = photo.none;
+      if (!keepSearch) search.value = '';
+
+      // Chips: the people in this photo, each with its check or X and a button to take it off.
+      chips.replaceChildren();
+      var someoneSaidNo = false;
+      photo.people.forEach(function (pid) {
+        var person = d.people.filter(function (p) { return p.id === pid; })[0];
+        if (!person) return;
+        if (!person.consentAt) someoneSaidNo = true;
+        var chip = el('li', 'chip');
+        chip.appendChild(el('span', 'chip-mark ' + (person.consentAt ? 'is-agreed' : 'is-no'), person.consentAt ? '✓' : '✗'));
+        chip.lastChild.setAttribute('aria-hidden', 'true');
+        chip.appendChild(el('span', 'chip-name', personName(person)));
+        chip.appendChild(el('span', 'visually-hidden', ', ' + t(person.consentAt ? 'form.chipAgreed' : 'form.chipSaidNo')));
+        var remove = button('chip-remove', '', function () {
+          photo.people = photo.people.filter(function (x) { return x !== pid; });
+          touchDraft(true);
+          paint(true);
+          search.focus();
+        });
+        remove.setAttribute('aria-label', t('form.removeFromPhoto', { name: personName(person) }));
+        remove.innerHTML = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        chip.appendChild(remove);
+        chips.appendChild(chip);
+      });
+      // A photo of someone who said no is never published; saving is not blocked.
+      slot(box, 'noConsent').hidden = !someoneSaidNo;
+      paintSuggestions();
+    }
+
+    // Suggestions: people from step 2 who are not yet in this photo and
+    // match what is typed. Only people on the step 2 list can be added.
+    function paintSuggestions() {
+      var photo = current();
+      var q = search.value.trim().toLowerCase();
+      var open = d.people.filter(function (p) { return photo.people.indexOf(p.id) === -1; });
+      var matches = open.filter(function (p) { return !q || (p.name || '').toLowerCase().indexOf(q) !== -1; });
+      suggest.replaceChildren();
+      matches.forEach(function (person) {
+        var item = el('li');
+        var pick = button('btn btn-outline suggest-item', personName(person), function () { addPerson(person); });
+        item.appendChild(pick);
+        suggest.appendChild(item);
+      });
+      var note = slot(box, 'suggestNote');
+      if (!d.people.length) note.textContent = t('form.photoNoPeople');
+      else if (!open.length) note.textContent = t('form.photoAllAdded');
+      else if (!matches.length) note.textContent = t('form.photoNoMatch');
+      else note.textContent = '';
+    }
+
+    // Buttons do not fire input events, so tell the error code the answer changed.
+    function answered() { search.dispatchEvent(new Event('input', { bubbles: true })); }
+
+    function addPerson(person) {
+      var photo = current();
+      if (photo.people.indexOf(person.id) === -1) photo.people.push(person.id);
+      photo.none = false;
+      touchDraft(true);
+      search.value = '';
+      paint();
+      answered();
+      search.focus();
+    }
+
+    search.addEventListener('input', paintSuggestions);
+    // Enter picks the first match instead of submitting the form (that would be Next).
+    search.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      var first = suggest.querySelector('button');
+      if (first) first.click();
+    });
+    none.addEventListener('change', function () {
+      var photo = current();
+      photo.none = none.checked;
+      if (none.checked) photo.people = [];
+      touchDraft(true);
+      paint(true);
+      answered();
+    });
+    slot(box, 'prevPhoto').addEventListener('click', function () { draftUi.photoIndex -= 1; paint(); });
+    slot(box, 'nextPhoto').addEventListener('click', function () { draftUi.photoIndex += 1; paint(); });
+
+    return {
+      afterShow: function () { paint(); },
+      // Next: every photo needs someone, or "No people". Shows the first one that does not.
+      check: function () {
+        var found = validatePhotos(d);
+        if (!found) return [];
+        draftUi.photoIndex = found.index;
+        paint();
+        return found.problems;
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- step 4: review
+  function markIcon(agreed) {
+    var mark = el('span', 'chip-mark ' + (agreed ? 'is-agreed' : 'is-no'), agreed ? '✓' : '✗');
+    mark.setAttribute('aria-hidden', 'true');
+    return mark;
+  }
+
+  function buildReview(body, d) {
+    var box = clone('tpl-step4');
+    body.appendChild(box);
+    var base = wizBase(d);
+    slot(box, 'editDetails').href = base + '1';
+    slot(box, 'editPhotos').href = base + (d.photos.length ? 3 : 1);
+    slot(box, 'editPeople').href = base + '2';
+    ['editDetails', 'editPhotos', 'editPeople'].forEach(function (name, i) {
+      var label = t(['review.details', 'review.photos', 'review.people'][i]);
+      slot(box, name).setAttribute('aria-label', t('review.editSection', { section: label }));
+    });
+
+    var facts = slot(box, 'facts');
+    function fact(label, value) {
+      if (value === null || value === undefined || value === '') return;
+      var row = el('div');
+      row.appendChild(el('dt', '', label));
+      row.appendChild(el('dd', '', String(value)));
+      facts.appendChild(row);
+    }
+    var project = projectById(d.projectId);
+    var values = validateDetails(d, false, null).values;
+    var number = function (value) { return value === null || value === undefined ? null : niceNumber(value); };
+    fact(t('form.project'), project ? project.name : d.projectName || '');
+    fact(t('form.type'), d.entryType ? t('type.' + d.entryType) : '');
+    fact(t('form.date'), niceDate(d.entryDate));
+    fact(t('form.peopleServed'), number(values.peopleServed));
+    fact(t('form.employees'), number(values.employees));
+    fact(t('form.hours'), number(values.hours));
+    fact(t('form.revenue'), number(values.monthlyRevenue));
+    fact(t(d.entryType === 'story' ? 'form.story' : 'form.note'), values.note);
+    var position = gps.best || d.gps || d.savedPosition;
+    fact(t('detail.location'), position ? Number(position.latitude).toFixed(4) + ', ' + Number(position.longitude).toFixed(4) : t('detail.noGps'));
+
+    function nameLine(person) {
+      var line = el('span', 'review-person');
+      line.appendChild(markIcon(Boolean(person.consentAt)));
+      line.appendChild(el('span', '', personRowLabel(person, d.people.indexOf(person))));
+      line.appendChild(el('span', 'visually-hidden', ', ' + t(person.consentAt ? 'form.chipAgreed' : 'form.chipSaidNo')));
+      return line;
+    }
+
+    var inPhoto = {};
+    var photoList = slot(box, 'photos');
+    d.photos.forEach(function (photo, index) {
+      var li = el('li', 'review-photo');
+      var image = el('img');
+      image.src = objectUrl(photo.thumb);
+      image.alt = t('form.photoAlt', { n: index + 1 });
+      image.width = 64;
+      image.height = 64;
+      li.appendChild(image);
+      var text = el('div', 'review-photo-text');
+      text.appendChild(el('strong', '', t('form.photoAlt', { n: index + 1 })));
+      var names = el('div', 'review-names');
+      photo.people.forEach(function (pid) {
+        var person = d.people.filter(function (p) { return p.id === pid; })[0];
+        if (!person) return;
+        inPhoto[pid] = true;
+        names.appendChild(nameLine(person));
+      });
+      if (photo.none) names.appendChild(el('span', 'hint', t('form.noPeople')));
+      text.appendChild(names);
+      li.appendChild(text);
+      photoList.appendChild(li);
+    });
+    slot(box, 'photosEmpty').hidden = d.photos.length > 0;
+
+    // People from step 2 who are in no photo (for example the people in a story).
+    var others = d.people.filter(function (p) { return !inPhoto[p.id]; });
+    var othersList = slot(box, 'others');
+    others.forEach(function (person) { var li = el('li'); li.appendChild(nameLine(person)); othersList.appendChild(li); });
+    slot(box, 'othersEmpty').hidden = others.length > 0 ? true : false;
+    slot(box, 'othersEmpty').textContent = t(d.people.length ? 'review.allInPhoto' : 'review.noPeopleAdded');
+  }
+
+  // ---------------------------------------------------------------- save
+  function doSave(d, root, saveButton, errors) {
+    // Check every step, not only the one on screen: the address of any step
+    // can be opened directly. Go to the first step with a problem and show it.
+    var bad = firstProblem(d);
+    if (bad) {
+      draftUi.revalidate = true;
+      if (bad.photoIndex !== undefined) draftUi.photoIndex = bad.photoIndex;
+      goStep(bad.step);
+      return;
+    }
+    var values = validateDetails(d, false, null).values;
+    var form = { id: d.entryId, people: d.people, photos: d.photos };
+    saveButton.disabled = true; // no accidental second save
+    clearTimeout(draftUi.timer);
+    draftUi.timer = null;
+    // A draft write still on its way must land before the draft is deleted.
+    var existing = draftUi.chain.then(function () { return d.mode === 'edit' ? db.get('entries', d.entryId) : null; });
+    existing.then(function (entry) {
+      return saveEntry(d.mode, form, entry, values, d.gps || d.savedPosition, d.key);
+    }).then(
+      function (saved) {
+        if (saved === false) { saveButton.disabled = false; return null; }
+        // The entry is saved: its draft goes (inside the same transaction when
+        // it could, see saveEntry), and so does the copy in memory.
+        wiz = null;
+        if (saved && saved.uploaded) {
+          // APP-01: the entry uploaded while this form was open. What
+          // happened to the edit is said by the "converted" message (see
+          // onSyncMessage); it is never called "saved".
+          stopGps();
+          location.hash = '#/entry/' + d.entryId;
+          requestSync();
+          return null;
+        }
+        toast(t('form.saved'));
+        location.hash = '#/home';
+        requestSync();
+        return null;
+      },
+      function () {
+        saveButton.disabled = false;
+        errors.message(t('err.storage'));
+      }
+    );
+  }
+
+  // ---------------------------------------------------------------- change request (one page)
+  // 'change': a change request for an uploaded entry; with requestId, a
+  // request the server refused, to edit and resend. It has no people and no
+  // photos, so it stays one page (it only uses the new error style).
+  function showChangeForm(id, requestId) {
+    return db.get('entries', id).then(function (existing) {
+      if (!existing) { location.hash = '#/entries'; return null; }
+      var load = requestId ? db.get('requests', requestId) : Promise.resolve(null);
+      return load.then(function (request) {
+        // Only a request that has not been accepted by the server can be edited.
+        if (!(request && request.entryId === existing.id && request.state !== 'sent')) request = null;
+        var start = request || existing;
+        var d = {
+          projectId: start.projectId,
+          projectName: existing.projectName || '',
+          entryType: existing.entryType,
+          entryDate: start.entryDate,
+          note: start.note || '',
+          reason: request ? request.reason || '' : '',
+        };
+        NUMBER_FIELDS.forEach(function (f) { d[f] = start[f] === null || start[f] === undefined ? '' : String(start[f]); });
+
+        var root = clone('tpl-form');
+        var errors = errorUi(root, true);
+        slot(root, 'title').textContent = t('form.changeTitle');
+        slot(root, 'saveText').textContent = t('form.sendChange');
+        slot(root, 'back').href = '#/entry/' + existing.id;
+        slot(root, 'intro').hidden = false;
+        slot(root, 'intro').textContent = t('form.changeIntro');
+        var details = clone('tpl-details');
+        slot(root, 'body').appendChild(details);
+        slot(details, 'reasonField').hidden = false;
+        slot(details, 'photoSection').hidden = true;
+        slot(details, 'typeField').hidden = true;
+        slot(details, 'typeLine').hidden = false;
+        slot(details, 'typeText').textContent = t('type.' + existing.entryType);
+        var bound = bindDetails(details, d, { isChange: true });
+
+        slot(root, 'form').addEventListener('submit', function (event) {
+          event.preventDefault();
+          var result = validateDetails(d, true, details);
+          if (result.problems.length) { errors.show(result.problems); return; }
+          var saveButton = slot(root, 'save');
+          saveButton.disabled = true; // no accidental second save
+          sync.queueRequest(existing, result.values, result.values.reason, request ? request.id : null).then(
+            function () {
+              toast(t('form.changeSaved'));
+              location.hash = '#/entry/' + existing.id;
+              requestSync();
+            },
+            function () { saveButton.disabled = false; errors.message(t('err.storage')); }
+          );
+        });
+        show(root, 'form');
+        bound.afterShow();
+        return null;
+      });
+    });
+  }
+
+  // draftKey: the draft of this entry, deleted in the same transaction that saves
+  // the entry, so there is never a saved entry whose draft would reopen it.
+  function saveEntry(mode, form, existing, values, savedPosition, draftKey) {
     return Promise.all([db.all('entries'), mode === 'edit' ? db.byIndex('photos', 'entryId', form.id) : []]).then(function (loaded) {
       // Duplicate warning (works offline): same project, date and type on this phone.
       var twin = loaded[0].some(function (e) { return e.id !== form.id && e.projectId === values.projectId && e.entryDate === values.entryDate && e.entryType === values.entryType; });
@@ -1118,7 +1787,7 @@
       // One transaction for everything: the photos, the entry and the queue
       // items are all saved, or (if the phone runs out of space part-way)
       // none of them are. Nothing half-saved is left behind (APP-07).
-      return db.transact(['entries', 'photos', 'thumbs', 'outbox'], function (store) {
+      return db.transact(['entries', 'photos', 'thumbs', 'outbox', 'drafts'], function (store) {
         var entries = store('entries');
         var check = entries.get(form.id);
         check.onsuccess = function () {
@@ -1144,6 +1813,7 @@
           });
           entries.put(entry);
           store('outbox').put({ id: entry.id, kind: 'entry', createdAt: now });
+          if (draftKey) store('drafts').delete(draftKey);
         };
       }).then(
         function () {
@@ -1154,7 +1824,9 @@
         },
         function (err) {
           if (!uploaded) throw err;
-          return saveAfterUpload(form, uploaded, entry);
+          return saveAfterUpload(form, uploaded, entry).then(function (result) {
+            return (draftKey ? db.del('drafts', draftKey) : Promise.resolve()).then(function () { return result; });
+          });
         }
       );
     });
@@ -1595,7 +2267,7 @@
     refreshTimer = setTimeout(function () {
       // The worker may have opened the entry form in the meantime. Drawing
       // it again now would wipe what they have started to fill in.
-      if (state.view === 'form' || /^#\/(new|edit|change)(\/|$)/.test(location.hash)) return;
+      if (state.view === 'form' || /^#\/(new|start|edit|change)(\/|$)/.test(location.hash)) return;
       loadState().then(route);
     }, 150);
   }
@@ -1620,17 +2292,24 @@
 
   // ---------------------------------------------------------------- routing
   function route() {
+    // Nobody is signed in here (or the phone is locked): no draft is open.
+    if (state.locked || !state.user) wiz = null;
     if (state.locked) { showLocked(); return; }
     if (!state.user) { showSetup(); return; }
     var parts = location.hash.replace(/^#\/?/, '').split('/');
     var name = parts[0] || 'home';
     var id = parts[1] || '';
-    if (name !== 'new' && name !== 'edit' && state.view === 'form' && !gps.pendingEntryId) stopGps();
+    var inWizard = name === 'new' || name === 'edit' || name === 'start';
+    // Leaving the form: save a change still waiting to be written, and let a
+    // later visit read the location again.
+    if (!inWizard && wiz) flushDraft();
+    if (!inWizard && state.view === 'form' && !gps.pendingEntryId) { stopGps(); gps.expired = false; }
     // "Ready to work offline" stays on Home until the worker goes elsewhere.
     if (name !== 'home' && state.view === 'home') state.readyNote = false;
-    if (name === 'new') showForm('new', id);
-    else if (name === 'edit') showForm('edit', id);
-    else if (name === 'change') showForm('change', id, parts[2] || '');
+    if (name === 'start') startEntry(id);
+    else if (name === 'new') showWizard('new', '', id);
+    else if (name === 'edit') showWizard('edit', id, parts[2] || '');
+    else if (name === 'change') showChangeForm(id, parts[2] || '');
     else if (name === 'entries') showEntries();
     else if (name === 'entry') showDetail(id);
     else if (name === 'project') showProject(id);
@@ -1701,7 +2380,10 @@
     });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') requestSync();
+      // Closing the app or switching away: write a change still waiting.
+      else if (wiz) flushDraft();
     });
+    window.addEventListener('pagehide', function () { if (wiz) flushDraft(); });
 
     loadState()
       .then(function () {

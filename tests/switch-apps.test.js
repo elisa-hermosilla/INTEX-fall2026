@@ -11,6 +11,7 @@
 // Usage: node tests/switch-apps.test.js   (npm run test:switch)
 
 const { startApp, launch, signIn, knex } = require('./helpers');
+const phoneSteps = require('./regressions/phone');
 
 const PASSWORD = 'SrcaDemo-2026';
 const ADMIN = 'admin.demo@example.org';
@@ -55,7 +56,7 @@ async function main() {
     await page.selectOption('#f-project', String(projectId));
     await page.check('input[name="f-type"][value="visit"]');
     await page.fill('#f-note', `${MARK} waiting entry`);
-    await page.click('[data-slot="save"]');
+    await phoneSteps.finish(page); // v0.6: Next, Next, Save Entry
     await page.waitForSelector('h1:has-text("Hello")', { timeout: 10000 });
     const waitingBefore = await outbox(page);
     check('An entry is waiting on the phone', waitingBefore >= 1, `${waitingBefore} in the outbox`);

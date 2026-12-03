@@ -22,7 +22,7 @@
 </head>
 <body class="field">
   <header class="app-header">
-    <img src="/brand/icon-white.png" srcset="/brand/icon-white@2x.png 2x" alt="" width="36" height="36">
+    <img src="/brand/icon-color-bordered.png" srcset="/brand/icon-color-bordered@2x.png 2x" alt="" width="36" height="36">
     <span class="app-title">SR&amp;C</span>
     <span class="net-pill" id="net-pill" role="status"></span>
   </header>
@@ -220,137 +220,211 @@
     </div>
   </template>
 
-  <%# ---------------------------------------------------------------- entry form %>
+  <%# ---------------------------------------------------------------- entry form (v0.6) %>
+  <%#
+    A new entry or an edit is four short steps (details and photos, people,
+    who is in each photo, review), each at its own address (#/new/1 ...).
+    tpl-wizard is the frame around a step: Cancel, the step line, the draft
+    hint, the error line and the Back / Next buttons. tpl-step1 ... tpl-step4
+    are the bodies. tpl-details (project, type, date, numbers, note, photos)
+    is also used by the one-page change request (tpl-form).
+  %>
+  <template id="tpl-wizard">
+    <section class="screen wizard">
+      <button type="button" class="back wiz-cancel" data-slot="cancel"><%- icon('x') %> <span data-t="form.cancel"></span></button>
+      <h1 tabindex="-1"><span data-slot="title"></span> <span class="step-line" data-slot="stepText"></span></h1>
+      <%# Decoration only: the step line above says the same in words. %>
+      <ol class="step-bar" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
+      <%# A polite live region: "Draft saved" is read out without stealing focus. %>
+      <p class="draft-hint" data-slot="draftHint" aria-live="polite"></p>
+      <p class="form-error" data-slot="formError" role="alert" hidden><%- icon('alert', { size: 20 }) %> <span data-slot="formErrorText"></span></p>
+      <form novalidate data-slot="form">
+        <div data-slot="body"></div>
+        <div class="step-nav" data-slot="nav">
+          <button type="button" class="btn btn-outline btn-big" data-slot="prev" data-t="step.back"></button>
+          <button type="submit" class="btn btn-primary btn-big" data-slot="next" data-t="step.next"></button>
+          <button type="submit" class="btn btn-cta btn-big" data-slot="save" hidden><%- icon('check', { size: 24 }) %> <span data-slot="saveText"></span></button>
+        </div>
+      </form>
+    </section>
+  </template>
+
+  <%# Project, type, date, numbers, note, location line and photos (step 1). %>
+  <template id="tpl-details">
+    <div>
+      <div class="field">
+        <label for="f-project" data-t="form.project"></label>
+        <select id="f-project" aria-required="true"></select>
+      </div>
+      <p class="pillar-line" data-slot="pillarLine" hidden><span data-t="form.pillar"></span>: <strong data-slot="pillar"></strong> <span class="hint">(<span data-t="form.pillarHint"></span>)</span></p>
+
+      <fieldset class="field" data-slot="typeField">
+        <legend data-t="form.type"></legend>
+        <div class="radio-grid">
+          <label class="radio-card" data-type="visit"><input type="radio" name="f-type" value="visit" id="f-type-visit"> <span data-t="type.visit"></span></label>
+          <label class="radio-card" data-type="people_served"><input type="radio" name="f-type" value="people_served"> <span data-t="type.people_served"></span></label>
+          <label class="radio-card" data-type="business_metrics"><input type="radio" name="f-type" value="business_metrics"> <span data-t="type.business_metrics"></span></label>
+          <label class="radio-card" data-type="story"><input type="radio" name="f-type" value="story"> <span data-t="type.story"></span></label>
+        </div>
+      </fieldset>
+      <p class="pillar-line" data-slot="typeLine" hidden><span data-t="form.type"></span>: <strong data-slot="typeText"></strong></p>
+
+      <div class="field">
+        <label for="f-date" data-t="form.date"></label>
+        <input id="f-date" type="date" aria-required="true">
+      </div>
+
+      <div class="field" data-number="peopleServed">
+        <label for="f-peopleServed"><span data-t="form.peopleServed"></span> <span class="hint" data-slot="peopleServedNote"></span></label>
+        <input id="f-peopleServed" type="number" inputmode="numeric" min="0" step="1">
+      </div>
+      <div class="two">
+        <div class="field" data-number="employees">
+          <label for="f-employees" data-t="form.employees"></label>
+          <input id="f-employees" type="number" inputmode="numeric" min="0" step="1">
+        </div>
+        <div class="field" data-number="hours">
+          <label for="f-hours" data-t="form.hours"></label>
+          <input id="f-hours" type="number" inputmode="decimal" min="0" step="0.5">
+        </div>
+      </div>
+      <div class="field" data-number="monthlyRevenue">
+        <label for="f-monthlyRevenue" data-t="form.revenue"></label>
+        <input id="f-monthlyRevenue" type="number" inputmode="decimal" min="0" step="0.01">
+      </div>
+
+      <div class="field">
+        <label for="f-note"><span data-slot="noteLabel"></span> <span class="hint" data-slot="noteNote"></span></label>
+        <textarea id="f-note" rows="4" maxlength="5000"></textarea>
+      </div>
+
+      <div class="field" data-slot="reasonField" hidden>
+        <label for="f-reason" data-t="form.reason"></label>
+        <textarea id="f-reason" rows="3" maxlength="2000" aria-required="true"></textarea>
+      </div>
+
+      <div class="gps" data-slot="gps" role="status" hidden>
+        <%- icon('map-pin', { size: 22 }) %>
+        <div><strong data-slot="gpsTitle"></strong><span data-slot="gpsText"></span></div>
+      </div>
+
+      <section data-slot="photoSection">
+        <h2 data-t="form.photosTitle"></h2>
+        <ul class="thumb-grid" data-slot="photos"></ul>
+        <%#
+          Two labels styled as buttons feed one list. "Take Photo" opens the
+          camera (capture); "Choose Photos" opens the gallery or files and
+          allows several at once. Each hidden file input comes first so that,
+          when the keyboard reaches it, the label after it shows the focus
+          outline. Both are real labelled controls.
+        %>
+        <div class="photo-buttons" data-slot="photoAdd">
+          <input class="visually-hidden" id="f-photo-take" type="file" accept="image/*" capture="environment">
+          <label class="btn btn-outline" for="f-photo-take"><%- icon('camera') %> <span data-t="form.takePhoto"></span></label>
+          <input class="visually-hidden" id="f-photos" type="file" accept="image/*" multiple>
+          <label class="btn btn-outline" for="f-photos"><%- icon('image') %> <span data-t="form.choosePhotos"></span></label>
+        </div>
+        <p class="hint" data-slot="photoFull" role="status" hidden></p>
+        <p class="hint" data-t="form.photoHint"></p>
+      </section>
+    </div>
+  </template>
+
+  <%# The change request for an uploaded entry stays one page (no people, no photos). %>
   <template id="tpl-form">
     <section class="screen">
       <a class="back" data-slot="back" href="#/home"><%- icon('chevron-left') %> <span data-t="form.cancel"></span></a>
       <h1 tabindex="-1" data-slot="title"></h1>
       <p data-slot="intro" hidden></p>
-      <%# The error summary: app.js fills it with a heading and a link to each field with a problem. %>
-      <div class="errors" data-slot="errors" role="alert" tabindex="-1" hidden></div>
+      <p class="form-error" data-slot="formError" role="alert" hidden><%- icon('alert', { size: 20 }) %> <span data-slot="formErrorText"></span></p>
       <form novalidate data-slot="form">
-        <div class="field">
-          <label for="f-project" data-t="form.project"></label>
-          <select id="f-project" aria-required="true"></select>
-        </div>
-        <p class="pillar-line" data-slot="pillarLine" hidden><span data-t="form.pillar"></span>: <strong data-slot="pillar"></strong> <span class="hint">(<span data-t="form.pillarHint"></span>)</span></p>
-
-        <fieldset class="field" data-slot="typeField">
-          <legend data-t="form.type"></legend>
-          <div class="radio-grid">
-            <label class="radio-card" data-type="visit"><input type="radio" name="f-type" value="visit" id="f-type-visit"> <span data-t="type.visit"></span></label>
-            <label class="radio-card" data-type="people_served"><input type="radio" name="f-type" value="people_served"> <span data-t="type.people_served"></span></label>
-            <label class="radio-card" data-type="business_metrics"><input type="radio" name="f-type" value="business_metrics"> <span data-t="type.business_metrics"></span></label>
-            <label class="radio-card" data-type="story"><input type="radio" name="f-type" value="story"> <span data-t="type.story"></span></label>
-          </div>
-        </fieldset>
-        <p class="pillar-line" data-slot="typeLine" hidden><span data-t="form.type"></span>: <strong data-slot="typeText"></strong></p>
-
-        <div class="field">
-          <label for="f-date" data-t="form.date"></label>
-          <input id="f-date" type="date" aria-required="true">
-        </div>
-
-        <div class="field" data-number="peopleServed">
-          <label for="f-peopleServed"><span data-t="form.peopleServed"></span> <span class="hint" data-slot="peopleServedNote"></span></label>
-          <input id="f-peopleServed" type="number" inputmode="numeric" min="0" step="1">
-        </div>
-        <div class="two">
-          <div class="field" data-number="employees">
-            <label for="f-employees" data-t="form.employees"></label>
-            <input id="f-employees" type="number" inputmode="numeric" min="0" step="1">
-          </div>
-          <div class="field" data-number="hours">
-            <label for="f-hours" data-t="form.hours"></label>
-            <input id="f-hours" type="number" inputmode="decimal" min="0" step="0.5">
-          </div>
-        </div>
-        <div class="field" data-number="monthlyRevenue">
-          <label for="f-monthlyRevenue" data-t="form.revenue"></label>
-          <input id="f-monthlyRevenue" type="number" inputmode="decimal" min="0" step="0.01">
-        </div>
-
-        <div class="field">
-          <label for="f-note"><span data-slot="noteLabel"></span> <span class="hint" data-slot="noteNote"></span></label>
-          <textarea id="f-note" rows="4" maxlength="5000"></textarea>
-        </div>
-
-        <div class="field" data-slot="reasonField" hidden>
-          <label for="f-reason" data-t="form.reason"></label>
-          <textarea id="f-reason" rows="3" maxlength="2000" aria-required="true"></textarea>
-        </div>
-
-        <div class="gps" data-slot="gps" role="status" hidden>
-          <%- icon('map-pin', { size: 22 }) %>
-          <div><strong data-slot="gpsTitle"></strong><span data-slot="gpsText"></span></div>
-        </div>
-
-        <%# Photos come before the people in them (v0.5): take the photo first, then say who is in it. %>
-        <section data-slot="photoSection">
-          <h2 data-t="form.photosTitle"></h2>
-          <div data-slot="photos"></div>
-          <%#
-            Two labels styled as buttons feed one list. "Take Photo" opens the
-            camera (capture); "Choose Photos" opens the gallery or files and
-            allows several at once. Each hidden file input comes first so that,
-            when the keyboard reaches it, the label after it shows the focus
-            outline. Both are real labelled controls.
-          %>
-          <div class="photo-buttons" data-slot="photoAdd">
-            <input class="visually-hidden" id="f-photo-take" type="file" accept="image/*" capture="environment">
-            <label class="btn btn-outline" for="f-photo-take"><%- icon('camera') %> <span data-t="form.takePhoto"></span></label>
-            <input class="visually-hidden" id="f-photos" type="file" accept="image/*" multiple>
-            <label class="btn btn-outline" for="f-photos"><%- icon('image') %> <span data-t="form.choosePhotos"></span></label>
-          </div>
-          <p class="hint" data-slot="photoFull" role="status" hidden></p>
-          <p class="hint" data-t="form.photoHint"></p>
-        </section>
-
-        <section data-slot="peopleSection">
-          <h2 data-t="form.peopleTitle"></h2>
-          <p class="hint" data-t="form.peopleHint"></p>
-          <div data-slot="people"></div>
-          <button type="button" class="btn btn-outline" data-slot="addPerson"><%- icon('plus') %> <span data-t="form.addPerson"></span></button>
-        </section>
-
+        <div data-slot="body"></div>
         <button type="submit" class="btn btn-cta btn-big" data-slot="save"><%- icon('check', { size: 24 }) %> <span data-slot="saveText"></span></button>
-        <p class="hint center" data-slot="saveHint" data-t="form.saveHint"></p>
       </form>
     </section>
   </template>
 
-  <template id="tpl-person">
-    <div class="card person">
-      <div class="card-head">
-        <h3 data-slot="title"></h3>
-        <button type="button" class="icon-btn" data-slot="remove"><%- icon('x') %></button>
-      </div>
-      <div class="field">
-        <label data-slot="nameLabel" data-t="form.personName"></label>
-        <input type="text" data-slot="name" maxlength="100" autocomplete="off">
-      </div>
-      <label class="check"><input type="checkbox" data-slot="child"> <span data-t="form.isChild"></span></label>
-      <div class="field" data-slot="guardianField" hidden>
-        <label data-slot="guardianLabel" data-t="form.guardian"></label>
-        <input type="text" data-slot="guardian" maxlength="100" autocomplete="off">
-      </div>
-      <p class="hint" data-t="form.consentRead"></p>
-      <blockquote class="consent" data-slot="statement"></blockquote>
-      <label class="check check-strong"><input type="checkbox" data-slot="consent"> <span data-slot="consentLabel"></span></label>
+  <%# Step 2: the consent statement, the list of people and the Add Person pop-up. %>
+  <template id="tpl-step2">
+    <div>
+      <section class="consent-box">
+        <p class="hint" data-t="form.consentRead"></p>
+        <blockquote class="consent" data-slot="statement"></blockquote>
+        <label class="switch"><input type="checkbox" role="switch" data-slot="reading"> <span data-t="form.readingGuardian"></span></label>
+      </section>
+      <h2 data-t="form.peopleTitle"></h2>
+      <p class="hint" data-t="form.peopleHint"></p>
+      <ul class="people-list" data-slot="people"></ul>
+      <p class="hint" data-slot="peopleEmpty" data-t="form.noPeopleYet"></p>
+      <button type="button" class="btn btn-outline btn-big" data-slot="addPerson"><%- icon('plus') %> <span data-t="form.addPerson"></span></button>
     </div>
   </template>
 
-  <template id="tpl-photo">
-    <div class="card photo-card">
-      <div class="photo-row">
-        <img data-slot="image" alt="" width="88" height="88">
-        <fieldset>
-          <legend data-slot="who"></legend>
-          <div data-slot="people"></div>
-          <label class="check"><input type="checkbox" data-slot="none"> <span data-t="form.noPeople"></span></label>
-        </fieldset>
+  <template id="tpl-person-dialog">
+    <dialog class="sheet" aria-labelledby="pd-title">
+      <div class="sheet-body">
+        <form novalidate data-slot="form">
+          <h2 id="pd-title" data-slot="title"></h2>
+          <p class="form-error" data-slot="formError" role="alert" hidden><%- icon('alert', { size: 20 }) %> <span data-slot="formErrorText"></span></p>
+          <div class="field">
+            <label for="pd-name" data-t="form.personName"></label>
+            <input id="pd-name" type="text" maxlength="100" autocomplete="off" aria-required="true">
+          </div>
+          <label class="switch"><input id="pd-child" type="checkbox" role="switch"> <span data-t="form.childSwitch"></span></label>
+          <div class="field" data-slot="guardianField" hidden>
+            <label for="pd-guardian" data-t="form.guardianLabel"></label>
+            <input id="pd-guardian" type="text" maxlength="100" autocomplete="off" aria-required="true">
+          </div>
+          <label class="switch"><input id="pd-agreed" type="checkbox" role="switch"> <span data-t="form.agreedSwitch"></span></label>
+          <p class="hint" data-t="form.agreedHint"></p>
+          <button type="submit" class="btn btn-primary btn-big" data-t="form.personSave"></button>
+          <button type="button" class="btn btn-danger btn-big" data-slot="remove" hidden data-t="form.personRemove"></button>
+          <button type="button" class="btn btn-outline btn-big" data-slot="close" data-t="form.cancel"></button>
+        </form>
       </div>
-      <button type="button" class="btn btn-small btn-outline" data-slot="remove"></button>
+    </dialog>
+  </template>
+
+  <%# Step 3: one photo at a time, and who is in it. %>
+  <template id="tpl-step3">
+    <div>
+      <p class="photo-count" data-slot="count"></p>
+      <img class="photo-big" data-slot="image" alt="" width="320" height="240">
+      <div class="photo-nav">
+        <button type="button" class="btn btn-outline" data-slot="prevPhoto" data-t="form.prevPhoto"></button>
+        <button type="button" class="btn btn-outline" data-slot="nextPhoto" data-t="form.nextPhoto"></button>
+      </div>
+      <div class="field" data-error-holder>
+        <label for="ph-search" data-t="form.photoSearch"></label>
+        <input id="ph-search" type="search" autocomplete="off" enterkeyhint="done">
+        <ul class="suggest" data-slot="suggest"></ul>
+        <p class="hint" data-slot="suggestNote"></p>
+        <a class="hint-link" data-slot="addInStep2" data-t="form.photoAddInStep2"></a>
+      </div>
+      <ul class="chips" data-slot="chips"></ul>
+      <p class="banner banner-warn" data-slot="noConsent" role="status" hidden><%- icon('alert', { size: 20 }) %> <span data-t="form.photoNoConsent"></span></p>
+      <label class="check check-strong"><input type="checkbox" id="ph-none"> <span data-t="form.noPeople"></span></label>
+    </div>
+  </template>
+
+  <%# Step 4: what will be saved, with an Edit link on each part. %>
+  <template id="tpl-step4">
+    <div>
+      <section class="card review-card">
+        <div class="card-head"><h2 data-t="review.details"></h2><a data-slot="editDetails" data-t="review.edit"></a></div>
+        <dl class="facts" data-slot="facts"></dl>
+      </section>
+      <section class="card review-card" data-slot="photosCard">
+        <div class="card-head"><h2 data-t="review.photos"></h2><a data-slot="editPhotos" data-t="review.edit"></a></div>
+        <ul class="plain review-photos" data-slot="photos"></ul>
+        <p class="hint" data-slot="photosEmpty" data-t="review.noPhotos" hidden></p>
+      </section>
+      <section class="card review-card" data-slot="othersCard">
+        <div class="card-head"><h2 data-t="review.people"></h2><a data-slot="editPeople" data-t="review.edit"></a></div>
+        <ul class="plain" data-slot="others"></ul>
+        <p class="hint" data-slot="othersEmpty"></p>
+      </section>
+      <p class="hint center" data-t="form.saveHint"></p>
     </div>
   </template>
 

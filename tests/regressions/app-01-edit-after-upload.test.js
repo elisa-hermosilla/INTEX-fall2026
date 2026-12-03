@@ -34,9 +34,11 @@ t.run(async ({ base, launch, helpers, sql }) => {
   t.check('the entry uploads while its edit form is open', Boolean(uploaded) && uploaded.people_served === 20, JSON.stringify(uploaded));
   await phone.until(async () => (await phone.all(page, 'outbox')).length === 0);
 
+  // v0.6: an edit opens on Review; the numbers are on step 1.
+  await page.click('[data-slot="editDetails"]');
   await page.fill('#f-peopleServed', '25');
   await page.fill('#f-note', 'app-01 first, corrected');
-  await page.click('[data-slot="save"]');
+  await phone.finish(page);
   await page.waitForSelector('h1:not(:has-text("Edit entry"))', { timeout: 10000 });
   const toast = await phone.until(async () => {
     const text = (await page.textContent('#toast')).trim();
@@ -88,8 +90,9 @@ t.run(async ({ base, launch, helpers, sql }) => {
   await context.setOffline(false);
   await reached;
 
+  await page.click('[data-slot="editDetails"]');
   await page.fill('#f-peopleServed', '35');
-  await page.click('[data-slot="save"]');
+  await phone.finish(page);
   await page.waitForSelector('h1:has-text("Hello")', { timeout: 10000 });
   t.check('nothing has reached the server yet', !(await serverEntry(third)));
   release();
