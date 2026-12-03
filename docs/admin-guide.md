@@ -92,7 +92,19 @@ The first page after sign-in shows four numbers:
 
 Each inquiry number is the number of rows in the list its card opens. "Open" means a real inquiry (not spam) from a contact whose status is New, Contacted or In conversation. "Overdue" means no staff reply after 5 business days. Archived and erased contacts are never counted. Closing, archiving or erasing a contact changes every number at once, because they all come from the same rule. The two badges in the sidebar (your open inquiries and entries waiting for review) are remembered for up to 30 seconds, and are refreshed at once after any change you make, so another person's change can take up to 30 seconds to show on your badge. The list the badge opens is always up to date.
 
-Beside the cards it lists the first 10 open inquiries assigned to you and the first 10 unassigned ones, in the same order as the inbox (overdue first, the longest-waiting at the top), and a chart of people served by quarter. When a list is longer than the 10 shown, it says "Showing 10 of 17" and links to the full list.
+Under the four numbers are the widgets (since version 0.7):
+
+- **Assigned to me** and **Unassigned:** open inquiries in the same order as the inbox (overdue first, the longest-waiting at the top).
+- **Entries to review:** the field entries waiting for review, the oldest upload first. Its number is the same as the card above and the badge in the sidebar.
+- **Inquiries by status:** how many inquiries are at each status (New, Contacted, In conversation, Partner/Donor, Closed). Each line opens the inbox filtered to that status.
+- **People served by quarter:** the chart.
+- **University board to-do:** applications waiting for a decision and progress reports waiting to be accepted. Each row opens the application.
+- **Field staff last sync** (admins only): each active field worker, how many projects they have, and when their phone last synced. Someone who has never synced, or not for 7 days, is at the top and flagged. Each row opens the person in Users & Access.
+- **AI Triage Accuracy** (admins only): see "AI triage" in section 4.
+
+A list widget shows 5 rows. When there are more, scroll inside the widget to see the rest; the link at the bottom of the widget stays where it is and opens the full list. A widget loads up to 50 rows and then says, for example, "Showing 50 of 63".
+
+The widgets are packed into columns, so a short widget has the next one right under it. They read down the first column, then the next. On a phone they are in one column.
 
 ### The sidebar
 
@@ -183,7 +195,9 @@ For each new inquiry the AI suggests a type, a pillar, a likely value, whether i
 - **A person always decides.** You can accept or change every suggestion. Changes are recorded so SR&C can measure how accurate the AI is.
 - **Nothing is sent automatically.** A draft reply goes out only when you edit it and select Send.
 - If the AI is not available, the inquiry shows **Not triaged** with a **Retry** button. Everything else still works: the sender still gets the automatic reply, once. The app tries the AI again by itself, up to three times, ten minutes apart. If it still fails, a note on the contact says "AI triage was unavailable; assign by hand."
-- Admins see a red line at the top of the dashboard when the AI failed in the last 24 hours, with the latest error message and a link to the AI call log.
+- At the bottom of the **AI Triage Accuracy** widget on the dashboard, admins see how the AI did in the last day: "AI Triage was successful 18 out of 20 times in the past 24 hours (90%)", with a link to the AI call log, where each failed call has its error message. (Since version 0.7; version 0.6 showed a red notice at the top of the dashboard instead.)
+- The current owner comes first (since version 0.7). If the contact already has an owner, the triage shows that owner and never suggests someone else, and **Accept** never changes who owns the contact.
+- Admins also see an **AI Triage Accuracy** card on the dashboard (since version 0.7). It counts the inquiries the AI sorted that staff have reviewed in the last 90 days, and shows how often staff kept the AI's suggestion for the type, the pillar, the spam flag and the owner. "Owner" means staff picked the owner the AI suggested. With fewer than 5 reviewed inquiries it says "Not enough reviewed inquiries yet."
 - Once someone has accepted or changed the suggestion, **Accept** and **Retry** are refused, so a decision is never overwritten. Use **Change** to edit it.
 
 ### Archiving and erasing
@@ -312,6 +326,8 @@ If you try to leave with unsaved changes, the browser asks you first.
 **Only what you changed is published.** A draft remembers the published text it started from. Publishing applies only the fields the draft changed, so a correction made elsewhere in the meantime (for example a board member's title fixed under Manage Data) is not undone.
 
 **Two people at once.** If someone else saved the section you are editing after you opened it, your save is not written. A yellow box shows their text beside yours, and your text stays in the form. Look, adjust if needed, and select **Save Draft** again. Two people editing different sections of the same page do not get in each other's way.
+
+**Contact person.** The Contact page shows a named person above the office details (since version 0.7): name, role, email and an optional phone. Edit them under **Site Management**, **Contact**, **Contact person**, then publish like any other change. Leave the phone empty to hide it. Leave the name empty to show only the office details. A new site shows the placeholder "Name to come" until you enter the real person.
 
 **Contact details.** The email must be an address that can receive mail, and phone numbers must look like phone numbers (digits, spaces, hyphens and brackets, with an optional leading +). The footer and emails show a published change straight away.
 

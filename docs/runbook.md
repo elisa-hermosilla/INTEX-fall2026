@@ -58,12 +58,30 @@ Do not run `npm run db:setup` unless you mean to wipe the whole database. Both c
 
 ### Create the first admin
 
-The baseline script creates one admin account, `admin@example.org`, with a temporary password written in a comment near the end of `db/srandc_database.sql`.
+A new database has no accounts. Create the first admin from the command line, on a computer or server that has the app's settings (`.env` or the environment):
 
-1. Sign in with that account.
-2. Open **Users** and invite the real admin with their own email and the Admin role.
-3. Sign in as the new admin.
-4. Open the starter account and select **Deactivate account**.
+```
+npm run create-admin
+```
+
+It asks for a first name, last name, email and a password (typed twice, not shown). The password follows the same rules as everywhere else: at least 10 characters, not a common password, not the person's own name or email. The account has the Admin role and can sign in at once; an email that already has an account is refused. Everyone else is then invited from **Users & Access**.
+
+The password is never written to a file, the log or the command line.
+
+**Databases set up before version 0.7** have a starter account, `admin@example.org`, whose temporary password was published in the repository (it is still in the Git history). If that account still exists and is active:
+
+1. Sign in as a real admin (create one with the command above if there is none).
+2. Open **Users & Access**, open the starter account and select **Deactivate account**.
+
+### Someone still sees an old icon
+
+Browsers and phones store a site's icon for a long time. Since version 0.7 the icon addresses change whenever the artwork does, so this should only happen with icons stored before then.
+
+- Browser tab icon: open the site and press Ctrl+F5. If it stays, clear the browser's cached images for the site.
+- Installed field app on Android or a computer: it refreshes by itself within a few days of a change; to do it now, remove the app and install it again.
+- Installed field app on an iPhone: it never refreshes. Remove it from the home screen and add it again.
+
+After changing the artwork run `npm run brand:build`. It rebuilds the icon files and writes their new version into the field app's manifest.
 
 ### Reset a password
 
@@ -94,7 +112,7 @@ Regression tests make junk rows and break things on purpose, so they never run a
 
 The private server listens only on 127.0.0.1, port 54331, and its files are in the temporary folder `srandc-testdb`. It never reads `DATABASE_URL`. Useful commands: `npm run testdb -- start`, `build`, `clone <name>`, `migrate <name>`, `url <name>`, `stop` and `destroy` (stops it and deletes its files). `node tests/run-local.js <name> <script>` runs any other test script against a fresh local copy.
 
-The other test commands (`test:field-sync`, `test:conflict`, `test:handoff`, `test:reset`, `test:roles`, `test:switch`, `test:weight`) use the database in `.env` and need Google Chrome. Run them through `tests/run-local.js` to keep them off the shared database.
+The other test commands (`test:field-sync`, `test:conflict`, `test:handoff`, `test:reset`, `test:roles`, `test:switch`, `test:weight`, `test:slow3g`) use the database in `.env` and need Google Chrome. Run them through `tests/run-local.js` to keep them off the shared database.
 
 ### Clean up old records
 
@@ -257,7 +275,7 @@ Nothing is lost, and nobody gets a repeated email (fixed in version 0.6).
 - Draft replies are not created. Staff write the reply themselves.
 - A donor newsletter is created with its figures and an empty text area.
 
-**How you find out.** Admins see a red line at the top of the dashboard when any AI call failed in the last 24 hours: how many, the latest error message and when. The full list is the AI call log at `/admin/data/ai-calls`, or this query:
+**How you find out.** On the dashboard, the bottom line of the AI Triage Accuracy widget (admins only) says how many triage calls worked in the past 24 hours, for example "AI Triage was successful 0 out of 12 times in the past 24 hours (0%)". A low figure means the AI is failing. The line counts triage calls only; failed draft replies and newsletter drafts show in the AI call log. The error messages are in the AI call log at `/admin/data/ai-calls`, or from this query:
 
 ```sql
 SELECT created_at, feature, model, status, latency_ms, left(error_message, 300) AS error

@@ -51,6 +51,11 @@ const BLOCKS = {
   contact_phone_1: { label: 'Phone', type: 'text', max: 40, format: 'phone', hint: 'For example +677 715 0132.' },
   contact_phone_2: { label: 'Second phone', type: 'text', max: 40, format: 'phone' },
   contact_address: { label: 'Postal address', type: 'text', max: 200 },
+  // v0.7: the named person to contact, shown above the office details on the Contact page.
+  person_name: { label: 'Name', type: 'text', max: 100, hint: 'The person visitors can ask for. Leave empty to show only the office details.' },
+  person_role: { label: 'Role', type: 'text', max: 200, hint: 'For example Office Manager.' },
+  person_email: { label: 'Email', type: 'text', max: 254, format: 'email' },
+  person_phone: { label: 'Phone (optional)', type: 'text', max: 40, format: 'phone', hint: 'For example +677 715 0132.' },
   body: { label: 'Page text', type: 'markdown', max: 60000 },
 };
 
@@ -88,6 +93,7 @@ const PAGE_SECTIONS = {
   ],
   contact: [
     { key: 'intro', label: 'Page introduction', hint: 'The short text under the page title.', fields: ['intro'], view: 'intro' },
+    { key: 'person', label: 'Contact person', hint: 'The named person shown at the top of the Contact page: name, role, email and an optional phone.', fields: ['person_name', 'person_role', 'person_email', 'person_phone'], view: 'person' },
     { key: 'office', label: 'Contact details', hint: 'Name, email, phone numbers and address. Also shown in the footer of every page.', fields: ['contact_name', 'contact_role', 'contact_email', 'contact_phone_1', 'contact_phone_2', 'contact_address'], view: 'office' },
   ],
   privacy: [{ key: 'body', label: 'Privacy policy text', hint: 'The whole policy.', fields: ['body'], view: 'body' }],

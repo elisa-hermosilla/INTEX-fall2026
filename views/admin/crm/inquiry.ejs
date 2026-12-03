@@ -178,7 +178,12 @@
           <dt>Pillar</dt><dd><%= triage.suggested_pillar || 'None' %></dd>
           <dt>Likely value</dt><dd><%= triage.suggested_value || 'None' %></dd>
           <dt>Spam</dt><dd><%= triage.suggested_is_spam ? 'Likely' : 'Unlikely' %></dd>
-          <dt>Owner</dt><dd><%= triage.suggested_owner || 'Nobody suggested' %></dd>
+          <%# v0.7: the contact's real owner takes precedence over an older suggestion that named someone else. %>
+          <% if (contact.owner_user_id && triage.suggested_owner_user_id !== contact.owner_user_id) { %>
+            <dt>Owner</dt><dd data-triage-owner><%= fullName(contact.owner_first, contact.owner_last) %> <span class="small muted">(current owner<%= triage.suggested_owner ? `; the AI suggested ${triage.suggested_owner}` : '' %>)</span></dd>
+          <% } else { %>
+            <dt>Owner</dt><dd data-triage-owner><%= triage.suggested_owner || 'Nobody suggested' %></dd>
+          <% } %>
         </dl>
         <% if (triage.decision !== 'pending') { %>
           <p class="triage-decision">

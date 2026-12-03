@@ -88,7 +88,13 @@
         <div class="result"><dt>SR&amp;C businesses</dt><dd class="metric"><%= fmtNumber(results.active_businesses) %></dd></div>
         <div class="result"><dt>People employed</dt><dd class="metric"><%= fmtNumber(results.people_employed) %></dd></div>
       </dl>
-      <p><a class="pill-link pill-link-on-dark" href="/impact">See key results and the impact map</a></p>
+      <%# v0.7: one date for the four numbers, in the bottom-right corner of the band. It is the latest
+          approval date of the approved field entries behind them (the as-of date the pillar and
+          business pages use). Left out when nothing has been approved yet. %>
+      <div class="results-foot">
+        <p><a class="pill-link pill-link-on-dark" href="/impact">See key results and the impact map</a></p>
+        <% if (results.as_of) { %><p class="results-updated" data-results-updated>Stats last updated on <%= fmtDateNumeric(results.as_of) %></p><% } %>
+      </div>
     </div>
   </section>
 

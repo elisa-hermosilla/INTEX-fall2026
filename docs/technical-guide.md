@@ -261,6 +261,8 @@ No tables were added in version 0.3.
 | `20261204000800_v04_overdue_and_audit_protection` | Function `core.business_days_after(date, date)` and a faster `report.v_overdue_inquiry` (same columns and meaning); index `inquiry_unanswered_idx`; audit log triggers `audit_log_append_only` and `audit_log_no_truncate` |
 | `20261205000100_v05_text` (version 0.5) | Stored text only: `cms.document_type` label "Use of Funds" (code `where_money_goes` unchanged), document title, Documents intro, privacy retention sentence, placeholder board members and partners. No tables or columns. |
 | `20261206000100_v06_triage_attempts` (version 0.6) | `crm.inquiry.triage_attempts smallint NOT NULL DEFAULT 0` (CHECK `>= 0`) and `crm.inquiry.triage_last_attempt_at timestamptz`: failed AI triage calls are counted so the recovery job waits between tries and stops after three. |
+| `20261207000100_v07_contact_person` (version 0.7) | Rows only: four `cms.page_block` rows on the Contact page (`person_name`, `person_role`, `person_email`, `person_phone`) holding a placeholder contact person. No tables or columns. |
+| `20261207000200_v07_view_grant` (version 0.7) | Grants only: `srandc_app` and `srandc_readonly` get `SELECT` on every view in `report` again. The v0.4 migration re-created `report.v_business_monthly_revenue` and so dropped its grants. Skipped for a role that does not exist. |
 
 Check `src/db/migrations/` for the full list.
 
@@ -340,6 +342,10 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 
 `npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the team's corrected brand set in `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. The old folder with the misspelled horizontal logo is never read, and the build stops if a needed file is missing. On the teal bands (public top bar and footer, admin sidebar) the color horizontal logo sits on a small white chip (`.logo-chip`), because its dark lettering cannot be read on teal. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the same transparent artwork (`logo-email`), and the email layout draws the white box around it (version 0.6; the copy with its own white background looked pasted on in dark mode). The field app's top bar uses `icon-color-bordered`, the color icon with a thin white border built into the picture. `views/partials/logo.ejs` is the one place a page includes the logo.
 
+### Icon addresses (version 0.7)
+
+Icon links go through `brandAsset('/brand/favicon.ico')` (in `app.locals`, from `src/services/brand-version.js`), which adds `?v=` and a short hash of the icon files. The field app's manifest is a static file, so `scripts/build-brand.js` writes the same version into its icon addresses; the test `v07-icons` fails if the two differ. Print a project's place with `placeName(village, province)` from `src/view-helpers.js`, never by joining the two by hand: either can be empty.
+
 ### Add text to the field app
 
 1. Add the key and English text to `public/app/strings/en.js`.
@@ -361,6 +367,7 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 | `npm run test:roles` | Where each demo account lands after sign-in, and that only Field staff can use the field app and its API. Changes nothing. |
 | `npm run check:clone` | Proves the committed code runs from a fresh clone. |
 | `npm run test:weight` | First-load size of the field app and every public page against the 1 MB budget. |
+| `npm run test:slow3g` | Time until the heading and first paragraph are readable on an emulated slow 3G connection, against 5 seconds. See "Slow connections". |
 | `node tests/shots.js <dir> <email> <password> <paths>` | Screenshots pages at phone and desktop widths. |
 | `npm run ai:accuracy` | Runs AI triage on the sample inquiries and reports accuracy. |
 
@@ -369,6 +376,27 @@ In `EMAIL_MODE=dev` the sign-in code is printed to the server console and saved 
 ### One count for "waiting for review"
 
 `whereWaitingForReview` and `countWaitingForReview` in `src/services/entries.js` define what is waiting: an entry whose review status is pending or conflict, or an entry with an undecided change request. The Field Entries Pending tab, its count, the sidebar badge and the dashboard number all use it. Change the rule there and nowhere else.
+
+## Slow connections
+
+The brief asks that pages used in the Solomon Islands are usable on slow 3G, with the main content readable within 5 seconds. `npm run test:slow3g` (`tests/slow-3g.js`) measures it.
+
+**How it is measured.** Real Chrome at phone width (390 px) with an empty cache and Chrome's network limits switched on before the page is asked for: 400 kbit/s down and up, and 400 ms added to every request. "Readable" is the first moment the page's main heading and first paragraph are painted and visible, checked on every frame from inside the page. LCP is the browser's own Largest Contentful Paint. Bytes are everything transferred until the page finished loading. For the field app, sign-in is done at full speed and the limits go on for the first load of the app itself, with nothing cached.
+
+Measured on December 3, 2026 (version 0.7, local test database with the demo data):
+
+| Page | Readable | LCP | Bytes | Under 5 s |
+| --- | --- | --- | --- | --- |
+| Home `/` | 1.8 s | 1.7 s | 50 KB | Yes |
+| About `/about` | 1.9 s | 2.5 s | 47 KB | Yes |
+| Pillar page `/pillars/education` | 2.1 s | 2.6 s | 61 KB | Yes |
+| Impact `/impact` | 2.1 s | 2.7 s | 101 KB | Yes |
+| Stories `/stories` | 2.1 s | 2.5 s | 63 KB | Yes |
+| Get Involved `/get-involved` | 2.0 s | 2.6 s | 42 KB | Yes |
+| Contact `/contact` | 1.9 s | 2.4 s | 42 KB | Yes |
+| Field app, first screen `/app/` | 3.1 s | 3.1 s | 89 KB | Yes |
+
+What this does not show: it is Chrome's emulation on a fast computer talking to a server on the same machine. A real phone on a real network adds the time to reach the server (more for a visitor far from the AWS region), and a low-cost phone draws more slowly. The map tiles on Impact and photos lower on a page load after the text and are not part of "readable". The second visit to the field app is faster: its files then come from the phone.
 
 ## Known limits
 

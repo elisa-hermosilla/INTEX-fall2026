@@ -154,6 +154,13 @@
   // Dates use the phone's own clock and time zone.
   function localDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 
+  // "Village, Province" for a project. A project may have no village (v0.7:
+  // joining the two by hand printed "null, Guadalcanal"); only the parts
+  // that exist are shown.
+  function placeName(project) {
+    return [project.village, project.province].filter(function (part) { return part !== null && part !== undefined && String(part).trim() !== ''; }).join(', ');
+  }
+
   // Dates are day first ("1 Dec 2026"), the way they are written in the
   // Solomon Islands. Times use the 12-hour clock, like the rest of the site.
   function niceDate(isoDate) {
@@ -492,7 +499,7 @@
         record.href = '#/start/' + p.id;
         record.setAttribute('aria-label', t('home.recordFor', { project: p.name }));
         slot(row, 'title').textContent = p.name;
-        slot(row, 'meta').textContent = p.village + ', ' + p.province;
+        slot(row, 'meta').textContent = placeName(p);
         list.appendChild(row);
       });
       slot(root, 'projectsEmpty').hidden = mine.length > 0;
@@ -540,7 +547,7 @@
     return Promise.all([db.all('entries'), sync.waiting()]).then(function (r) {
       var root = clone('tpl-project');
       slot(root, 'name').textContent = project.name;
-      slot(root, 'place').textContent = project.village + ', ' + project.province;
+      slot(root, 'place').textContent = placeName(project);
       slot(root, 'record').href = '#/start/' + project.id;
       slot(root, 'kind').textContent = t('project.kind.' + (project.type === 'business' ? 'business' : 'project'));
       slot(root, 'pillar').textContent = pillarName(project);
@@ -1437,6 +1444,23 @@
     }
     function personName(person) { return personRowLabel(person, d.people.indexOf(person)); }
 
+    // Adding or taking off a person must not change whether the search box
+    // is active (v0.7). Before, both moved the cursor into the search box,
+    // which opens the on-screen keyboard on a phone after every tap.
+    //   - A tap does not move the focus at all (holdFocus), so the box stays
+    //     active if it was and stays inactive if it was not.
+    //   - Someone using the keyboard had the focus on the button that has now
+    //     gone; it moves to the button that took its place (focusNear), never
+    //     to the search box.
+    function holdFocus(control) {
+      control.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    }
+    function focusNear(list, index) {
+      var buttons = list.querySelectorAll('button');
+      var next = buttons[Math.min(index, buttons.length - 1)] || chips.querySelector('button') || suggest.querySelector('button');
+      if (next) next.focus();
+    }
+
     function paint(keepSearch) {
       var photo = current();
       var n = draftUi.photoIndex + 1;
@@ -1462,11 +1486,14 @@
         chip.appendChild(el('span', 'chip-name', personName(person)));
         chip.appendChild(el('span', 'visually-hidden', ', ' + t(person.consentAt ? 'form.chipAgreed' : 'form.chipSaidNo')));
         var remove = button('chip-remove', '', function () {
+          var hadFocus = document.activeElement === remove;
+          var index = Array.prototype.indexOf.call(chips.querySelectorAll('button'), remove);
           photo.people = photo.people.filter(function (x) { return x !== pid; });
           touchDraft(true);
           paint(true);
-          search.focus();
+          if (hadFocus) focusNear(chips, index);
         });
+        holdFocus(remove);
         remove.setAttribute('aria-label', t('form.removeFromPhoto', { name: personName(person) }));
         remove.innerHTML = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         chip.appendChild(remove);
@@ -1487,7 +1514,13 @@
       suggest.replaceChildren();
       matches.forEach(function (person) {
         var item = el('li');
-        var pick = button('btn btn-outline suggest-item', personName(person), function () { addPerson(person); });
+        var pick = button('btn btn-outline suggest-item', personName(person), function () {
+          var hadFocus = document.activeElement === pick;
+          var index = Array.prototype.indexOf.call(suggest.querySelectorAll('button'), pick);
+          addPerson(person);
+          if (hadFocus) focusNear(suggest, index);
+        });
+        holdFocus(pick);
         item.appendChild(pick);
         suggest.appendChild(item);
       });
@@ -1509,10 +1542,43 @@
       search.value = '';
       paint();
       answered();
-      search.focus();
     }
 
     search.addEventListener('input', paintSuggestions);
+
+    // On a phone the on-screen keyboard covers the lower half of the screen,
+    // and with it the names to pick from (v0.7). When the search box is
+    // tapped, the page scrolls so the box sits just under the app's top bar,
+    // which leaves the first names visible above the keyboard.
+    //   - Only on touch screens: on a computer nothing covers the page, and a
+    //     page that jumps when a box is clicked is a nuisance.
+    //   - The keyboard takes a moment to open, and it does not always change
+    //     the page's size, so the scroll is done at once, again when the
+    //     visible area changes (the keyboard arriving), and once more shortly
+    //     after for phones that report nothing.
+    //   - While the box is active the page gets extra room at the bottom
+    //     (the kbd-room class), or a short page could not scroll that far.
+    var touchScreen = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var searchField = search.closest('.field') || search;
+    function showSearch() {
+      if (document.activeElement !== search) return;
+      // The top bar is sticky; html's scroll-padding-top keeps the box clear of it.
+      searchField.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    function onViewportChange() {
+      // This screen has been replaced: stop listening.
+      if (!search.isConnected) { window.visualViewport.removeEventListener('resize', onViewportChange); return; }
+      showSearch();
+    }
+    if (touchScreen) {
+      search.addEventListener('focus', function () {
+        document.body.classList.add('kbd-room');
+        showSearch();
+        setTimeout(showSearch, 400);
+      });
+      search.addEventListener('blur', function () { document.body.classList.remove('kbd-room'); });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
+    }
     // Enter picks the first match instead of submitting the form (that would be Next).
     search.addEventListener('keydown', function (event) {
       if (event.key !== 'Enter') return;

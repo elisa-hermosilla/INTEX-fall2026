@@ -1,11 +1,69 @@
 <%- include('partials/top', { styles: ['/css/admin-crm.css'] }) %>
 <%
+  // One inquiry row, as in the inbox.
   const row = (i) => `
     <li>
       <a class="item" href="/admin/inquiries/${i.id}">
         <span class="item-title"><span>${escapeHtml(fullName(i.first_name, i.last_name))}</span><span class="small muted">${escapeHtml(fmtDate(i.submitted_at, { year: false }))}</span></span>
         <span class="small muted">${escapeHtml(i.type_label)}</span>
         ${i.business_days_waiting ? `<span class="overdue">${icon('flag', { size: 16 })} Overdue: ${i.business_days_waiting} business days, no reply</span>` : ''}
+      </a>
+    </li>`;
+
+  // v0.7: every list widget has the same three parts. The list sits in its
+  // own scroll area that is as tall as 5 rows (admin-dashboard.js measures
+  // them; the CSS has a fallback height), and the footer link is outside
+  // that area, so it is always in view however long the list is.
+  //   key     short name, used for the heading id and data attributes
+  //   title   heading text;  count  number beside it (optional)
+  //   label   what the scroll area is called for a screen reader
+  //   rows    array of <li> HTML;  empty  text when there are none
+  //   shown / total   for "Showing 50 of N." when the list was cut off
+  //   link    { href, text } for the footer
+  const listWidget = (w) => `
+    <section class="card dash-card" data-widget="${w.key}" aria-labelledby="widget-${w.key}">
+      <h2 id="widget-${w.key}">${escapeHtml(w.title)}${w.count === undefined ? '' : ` <span class="tab-count" data-metric="${w.key}">${fmtNumber(w.count)}</span>`}</h2>
+      ${w.rows.length === 0 ? `<p class="muted dash-empty">${escapeHtml(w.empty)}</p>` : `
+      <div class="dash-scroll" data-dash-scroll role="region" aria-label="${escapeHtml(w.label)}">
+        <ul class="item-list">${w.rows.join('')}</ul>
+      </div>`}
+      <p class="dash-more">
+        ${w.total > w.rows.length ? `<span class="small muted">Showing ${fmtNumber(w.rows.length)} of ${fmtNumber(w.total)}.</span> ` : ''}
+        <a href="${w.link.href}">${escapeHtml(w.link.text)}</a>
+      </p>
+    </section>`;
+
+  const entryRow = (e) => `
+    <li>
+      <a class="item" href="/admin/entries/${e.id}">
+        <span class="item-title"><span>${escapeHtml(e.project)}</span><span class="small muted">${escapeHtml(fmtDate(e.entry_date, { year: false }))}</span></span>
+        <span class="small muted">${escapeHtml(e.type_label)} &middot; ${escapeHtml(fullName(e.first_name, e.last_name))}</span>
+      </a>
+    </li>`;
+
+  const applicationRow = (a) => `
+    <li>
+      <a class="item" href="/admin/university/applications/${a.id}">
+        <span class="item-title"><span>${escapeHtml(a.team_name)}</span><span class="small muted">${escapeHtml(fmtDate(a.submitted_at, { year: false }))}</span></span>
+        <span class="small muted">Application to review &middot; ${escapeHtml(a.problem)} &middot; ${a.reviewers === 0 ? 'not scored yet' : `scored by ${a.reviewers}`}</span>
+      </a>
+    </li>`;
+  const reportRow = (r) => `
+    <li>
+      <a class="item" href="/admin/university/applications/${r.application_id}">
+        <span class="item-title"><span>${escapeHtml(r.team_name)}</span><span class="small muted">${escapeHtml(fmtDate(r.submitted_at, { year: false }))}</span></span>
+        <span class="small muted">Progress report to accept &middot; ${escapeHtml(r.milestone)}</span>
+      </a>
+    </li>`;
+
+  // A phone that has not synced lately is flagged with an icon and words, never by color alone.
+  const staffRow = (u) => `
+    <li>
+      <a class="item" href="/admin/users/${u.id}">
+        <span class="item-title"><span>${escapeHtml(fullName(u.first_name, u.last_name))}</span><span class="small muted">${u.projects} ${u.projects === 1 ? 'project' : 'projects'}</span></span>
+        ${u.stale
+          ? `<span class="overdue" data-stale-sync>${icon('flag', { size: 16 })} ${u.last_synced_at ? `No sync for ${staleSyncDays} days or more: last ${escapeHtml(fmtDateTime(u.last_synced_at))}` : 'Never synced'}</span>`
+          : `<span class="small muted">Synced ${escapeHtml(fmtDateTime(u.last_synced_at))}</span>`}
       </a>
     </li>`;
 %>
@@ -15,16 +73,6 @@
     <p>Hello, <%= user.first_name %>. Here is what needs attention today.</p>
   </div>
 </div>
-
-<% if (aiTrouble) { %>
-  <%# Admins only (v0.6). Not role="alert": it is there on every load while the trouble lasts, and must not interrupt a screen reader each time. %>
-  <p class="alert alert-error" data-ai-trouble>
-    <strong>The AI service failed <%= aiTrouble.count === 1 ? 'once' : `${fmtNumber(aiTrouble.count)} times` %> in the last 24 hours.</strong>
-    Latest, <%= fmtDateTime(aiTrouble.at) %>: <%= aiTrouble.message %>
-    New inquiries are still saved and answered; they arrive without a triage suggestion.
-    <a href="/admin/data/ai-calls">Open the AI call log</a>
-  </p>
-<% } %>
 
 <div class="stat-grid">
   <%# Each number is the number of rows of the list its card opens (one shared definition: src/db/queries/crm.js). %>
@@ -50,32 +98,65 @@
   </div>
 </div>
 
-<%# The three widgets sit side by side whenever there is room (v0.2), and stack on a phone. %>
-<div class="dash-grid">
-  <section class="card dash-card">
-    <h2>Assigned to me <span class="tab-count" data-metric="mine"><%= fmtNumber(assignedToMe.total) %></span></h2>
-    <% if (assignedToMe.rows.length === 0) { %>
-      <p class="muted dash-empty">No open inquiries are assigned to you.</p>
-    <% } %>
-    <ul class="item-list"><%- assignedToMe.rows.map(row).join('') %></ul>
-    <p class="dash-more">
-      <% if (assignedToMe.total > assignedToMe.rows.length) { %><span class="small muted">Showing <%= fmtNumber(assignedToMe.rows.length) %> of <%= fmtNumber(assignedToMe.total) %>.</span> <% } %>
-      <a href="/admin/inquiries?tab=mine">All inquiries assigned to me</a>
-    </p>
+<%# v0.7: the widgets are packed into columns, so a widget sits right under a short one
+    instead of level with the bottom of the tallest in the row above. They read down
+    the first column, then the next. On a phone it is one column. %>
+<div class="dash-grid" data-dash-grid>
+  <%- listWidget({ key: 'mine', title: 'Assigned to me', count: assignedToMe.total, label: 'Inquiries assigned to me', rows: assignedToMe.rows.map(row), empty: 'No open inquiries are assigned to you.', total: assignedToMe.total, link: { href: '/admin/inquiries?tab=mine', text: 'All inquiries assigned to me' } }) %>
+
+  <%- listWidget({ key: 'unassigned', title: 'Unassigned', count: unassigned.total, label: 'Unassigned inquiries', rows: unassigned.rows.map(row), empty: 'Every open inquiry has an owner.', total: unassigned.total, link: { href: '/admin/inquiries?tab=unassigned', text: 'All unassigned inquiries' } }) %>
+
+  <%# Oldest first. The count is the same number as the tile above, the sidebar badge and the Pending tab. %>
+  <%- listWidget({ key: 'review', title: 'Entries to review', count: metrics.waiting, label: 'Field entries waiting for review', rows: toReview.map(entryRow), empty: 'Nothing is waiting for review.', total: metrics.waiting, link: { href: '/admin/entries', text: 'All Pending Entries' } }) %>
+
+  <%# Each count is the number of rows of the inbox list its link opens. %>
+  <section class="card dash-card" data-widget="statuses" aria-labelledby="widget-statuses">
+    <h2 id="widget-statuses">Inquiries by status</h2>
+    <ul class="item-list">
+      <% statuses.forEach(function (s) { %>
+        <li><a class="item dash-count-row" href="/admin/inquiries?tab=all&amp;status=<%= s.id %>" data-status="<%= s.code %>"><span><%= s.label %></span><span class="tab-count"><%= fmtNumber(s.count) %></span></a></li>
+      <% }) %>
+    </ul>
+    <p class="dash-more"><a href="/admin/inquiries?tab=all">All inquiries</a></p>
   </section>
-  <section class="card dash-card">
-    <h2>Unassigned <span class="tab-count" data-metric="unassigned"><%= fmtNumber(unassigned.total) %></span></h2>
-    <% if (unassigned.rows.length === 0) { %>
-      <p class="muted dash-empty">Every open inquiry has an owner.</p>
-    <% } %>
-    <ul class="item-list"><%- unassigned.rows.map(row).join('') %></ul>
-    <p class="dash-more">
-      <% if (unassigned.total > unassigned.rows.length) { %><span class="small muted">Showing <%= fmtNumber(unassigned.rows.length) %> of <%= fmtNumber(unassigned.total) %>.</span> <% } %>
-      <a href="/admin/inquiries?tab=unassigned">All unassigned inquiries</a>
-    </p>
-  </section>
+
   <section class="card dash-chart">
     <%- chart %>
   </section>
+
+  <%- listWidget({ key: 'university', title: 'University board to-do', count: uniTodo.total, label: 'University applications and reports waiting', rows: uniTodo.applications.map(applicationRow).concat(uniTodo.reports.map(reportRow)), empty: 'No applications or reports are waiting.', total: uniTodo.total, link: { href: '/admin/university', text: 'University Board' } }) %>
+
+  <% if (fieldStaff) { %>
+    <%# Admins only: the rows open Users & Access. Longest without a sync first. %>
+    <%- listWidget({ key: 'sync', title: 'Field staff last sync', count: fieldStaff.total, label: 'Field staff and their last sync', rows: fieldStaff.rows.map(staffRow), empty: 'No field staff yet.', total: fieldStaff.total, link: { href: '/admin/users', text: 'Users & Access' } }) %>
+  <% } %>
+
+  <% if (accuracy) { %>
+    <%# Admins only (v0.7). Kept very simple on purpose: one count, four percentages, two lines. %>
+    <section class="card dash-card dash-accuracy" data-ai-accuracy aria-labelledby="accuracy-title">
+      <h2 id="accuracy-title">AI Triage Accuracy</h2>
+      <% if (accuracy.enough) { %>
+        <p class="dash-accuracy-lead">Staff reviewed <strong data-accuracy="reviewed"><%= fmtNumber(accuracy.reviewed) %></strong> AI-triaged inquiries in the last 90 days. How often they kept the AI's suggestion:</p>
+        <dl class="accuracy-figures">
+          <div><dt>Type</dt><dd data-accuracy="type"><%= accuracy.type %>%</dd></div>
+          <div><dt>Pillar</dt><dd data-accuracy="pillar"><%= accuracy.pillar %>%</dd></div>
+          <div><dt>Spam</dt><dd data-accuracy="spam"><%= accuracy.spam %>%</dd></div>
+          <div><dt>Owner</dt><dd data-accuracy="owner"><%= accuracy.owner %>%</dd></div>
+        </dl>
+        <p class="muted dash-accuracy-note">Based on <%= fmtNumber(accuracy.reviewed) %> reviewed inquiries since <%= fmtDateNumeric(accuracy.since) %>.</p>
+      <% } else { %>
+        <p class="dash-empty">Not enough reviewed inquiries yet.</p>
+      <% } %>
+      <%# This line replaces the red "the AI service failed" notice of v0.6: the same fact (is triage working?) as a plain figure. %>
+      <p class="dash-more" data-triage-calls>
+        <% if (triageCalls.total) { %>
+          AI Triage was successful <%= fmtNumber(triageCalls.ok) %> out of <%= fmtNumber(triageCalls.total) %> times in the past 24 hours (<%= triageCalls.percent %>%).
+        <% } else { %>
+          No AI Triage calls in the past 24 hours.
+        <% } %>
+        <a href="/admin/data/ai-calls">AI call log</a>
+      </p>
+    </section>
+  <% } %>
 </div>
-<%- include('partials/bottom') %>
+<%- include('partials/bottom', { scripts: ['/js/admin-dashboard.js'] }) %>

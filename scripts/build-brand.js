@@ -161,7 +161,21 @@ async function main() {
   // here (it turns black): the square icon, 180 px, with no transparent pixels.
   await write('apple-touch-icon.png', await png(sharp(file(SQUARE_512)).flatten({ background: WHITE }).resize(180, 180)));
 
+  await stampManifest();
   console.log(`Done. Files are in ${OUT}`);
+}
+
+// v0.7: the field app's manifest names its icons with the icon version
+// (?v=<hash of the icon files>). An installed app only refreshes its icon
+// when the manifest changes, so new artwork must change the manifest too.
+// The manifest is a static file, so the version is written into it here.
+async function stampManifest() {
+  const { brandVersion } = require('../src/services/brand-version');
+  const manifestFile = path.join(__dirname, '..', 'public', 'app', 'manifest.webmanifest');
+  const text = await fs.readFile(manifestFile, 'utf8');
+  const stamped = text.replace(/("src": "\/brand\/[^"?]+)(\?v=[0-9a-f]+)?"/g, `$1?v=${brandVersion()}"`);
+  if (stamped !== text) await fs.writeFile(manifestFile, stamped);
+  console.log(`Field app manifest: icons at version ${brandVersion()}`);
 }
 
 main().catch((err) => {

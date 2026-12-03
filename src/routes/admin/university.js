@@ -593,3 +593,7 @@ router.get('/university/reports/:id/file', async (req, res, next) => {
 });
 
 module.exports = router;
+// The dashboard's "University board to-do" widget lists the same two queues
+// (v0.7), so it uses these rules and can never disagree with the tabs here.
+module.exports.waitingApplications = waitingApplications;
+module.exports.waitingReports = waitingReports;

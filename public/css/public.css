@@ -468,6 +468,28 @@ main [tabindex] {
   flex-direction: column;
 }
 
+/* v0.7: the link on the left and the "Stats last updated" line in the
+   bottom-right corner. On a phone the line wraps under the link and stays on
+   the right. The muted color on the teal band is above 4.5:1. */
+.results-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+
+.results-foot p {
+  margin: 0;
+}
+
+.results-updated {
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: var(--on-accent-muted);
+  text-align: right;
+}
+
 /* ---------------------------------------------------------------- cards */
 .icon-tile {
   display: inline-flex;

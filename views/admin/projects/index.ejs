@@ -40,7 +40,7 @@
           <td><% if (p.photo_id) { %><img class="project-thumb" src="/media/<%= p.photo_id %>/400" alt="" width="56" height="42" loading="lazy"><% } %></td>
           <td><a href="/admin/projects/<%= p.id %>" data-open-dialog="project-<%= p.id %>"><%= p.name %></a></td>
           <td><%= p.pillar_name %></td>
-          <td><%= [p.village, p.province].filter(Boolean).join(', ') %></td>
+          <td><%= placeName(p.village, p.province) %></td>
           <td class="nowrap"><%= p.start_date ? fmtDate(p.start_date) : '' %></td>
           <td><%= p.staff.length ? p.staff.map(function (s) { return s.name; }).join(', ') : 'None' %></td>
           <td><span class="pill <%= p.is_active ? 'pill-success' : 'pill-closed' %>"><%= p.is_active ? 'Active' : 'Deactivated' %></span></td>

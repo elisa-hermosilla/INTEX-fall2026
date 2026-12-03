@@ -99,6 +99,18 @@ function fmtDate(value, { year = true } = {}) {
   return d.toLocaleDateString('en-US', isLocalMidnight(d) ? options : { ...options, timeZone: TZ });
 }
 
+/**
+ * A date as MM/DD/YYYY (v0.7), for the short "last updated" lines the team
+ * asked for in that form. Same rule as fmtDate: a moment in time is shown as
+ * its calendar day in the display time zone.
+ */
+function fmtDateNumeric(value) {
+  const day = value ? localDay(value) : '';
+  if (!day) return '';
+  const [y, m, d] = day.split('-');
+  return `${m}/${d}/${y}`;
+}
+
 function fmtDateTime(value) {
   if (!value) return '';
   return asDate(value).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: TZ });
@@ -169,6 +181,15 @@ const PILL = {
   admin: 'pill-admin',
 };
 const pillClass = (code) => PILL[code] || 'pill-closed';
+
+/**
+ * "Village, Province" for a project or business (v0.7). A project may have no
+ * village: joining the two by hand printed "null, Guadalcanal" in some places
+ * and ", Guadalcanal" in others. Only the parts that exist are joined.
+ */
+function placeName(village, province) {
+  return [village, province].map((part) => String(part === null || part === undefined ? '' : part).trim()).filter(Boolean).join(', ');
+}
 
 /** Builds a query string from an object, skipping empty values. */
 function qs(params) {
@@ -267,4 +288,4 @@ function versionField(row) {
   return `<input type="hidden" name="_version" value="${escapeHtml(stale.versionOf(row))}">`;
 }
 
-module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, errorLine, shortError, passwordToggle, onceField, versionField };
+module.exports = { icon, escapeHtml, fmtDate, fmtDateNumeric, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, placeName, qs, fieldError, fieldAria, errorTitle, errorLine, shortError, passwordToggle, onceField, versionField };

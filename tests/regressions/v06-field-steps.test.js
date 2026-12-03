@@ -149,15 +149,27 @@ t.run(async ({ base, launch, helpers, sql }) => {
   await page.fill('#ph-search', 'zzz');
   t.check('with no match, a link back to step 2 is offered', (await page.textContent('[data-slot="suggestNote"]')).includes('No one') && (await page.getAttribute('[data-slot="addInStep2"]', 'href')) === '#/new/2');
   await page.fill('#ph-search', '');
+  // v0.7: adding or taking off a person does not change whether the search
+  // box is active (it used to take the cursor every time, which opens the
+  // on-screen keyboard on a phone).
+  const inSearch = () => page.evaluate(() => document.activeElement && document.activeElement.id === 'ph-search');
+  t.check('the search box is active after typing in it', await inSearch());
   await page.click('[data-slot="suggest"] button:has-text("Mary")');
   t.check('tapping a name adds a chip with its X (she said no)', (await page.locator('.chip').count()) === 1 && /said no/.test(await page.textContent('.chip')));
+  t.check('...and the search box, which was active, stays active', await inSearch());
   t.check('a photo with someone who said no shows a warning', await page.isVisible('[data-slot="noConsent"]'));
+  await page.evaluate(() => document.getElementById('ph-search').blur());
   await page.click('.chip-remove');
   t.check('the chip\'s x takes the person off the photo', (await page.locator('.chip').count()) === 0 && !(await page.isVisible('[data-slot="noConsent"]')));
+  t.check('...and the search box, which was not active, stays inactive', !(await inSearch()));
   await page.click('[data-slot="suggest"] button:has-text("Tom")');
   t.check('adding a person who agreed shows no warning', !(await page.isVisible('[data-slot="noConsent"]')));
-  await page.click('[data-slot="suggest"] button:has-text("Mary")');
+  t.check('...and adding a name does not activate the search box either', !(await inSearch()));
+  // With the keyboard: the focus was on the name's button, which is now gone; it goes to a button nearby, not to the search box.
+  await page.focus('[data-slot="suggest"] button:has-text("Mary")');
+  await page.keyboard.press('Enter');
   t.check('a photo can hold several people', (await page.locator('.chip').count()) === 2);
+  t.check('with the keyboard, the focus moves to a nearby button, not into the search box', await page.evaluate(() => document.activeElement && document.activeElement.tagName === 'BUTTON' && Boolean(document.activeElement.closest('[data-slot="suggest"], [data-slot="chips"], .chips, ul'))));
 
   // ---------------------------------------------------------------- 4. leave and return, reload
   await page.click('.field-nav a[data-tab="home"]');

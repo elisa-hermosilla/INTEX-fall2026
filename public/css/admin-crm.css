@@ -106,23 +106,84 @@ td .overdue {
 }
 
 /* ---------------------------------------------------------------- dashboard
-   The widgets sit side by side whenever there is room for at least two
-   (v0.2), and stack on a phone. auto-fit does this without a breakpoint, so
-   it also works when the browser window is narrow or zoomed in. */
+   v0.7: the widgets are packed into columns. A grid lines every row up with
+   the tallest widget in it, which left a gap under each short one; with
+   columns the next widget sits directly under the one above. The browser
+   makes as many columns as fit (each at least 19rem, as before) and one on
+   a phone, with no breakpoint, so it also works zoomed in. Widgets read
+   down the first column, then the next. */
 .dash-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: var(--space-5);
-  align-items: start;
+  columns: 19rem;
+  column-gap: var(--space-5);
+}
+
+.dash-grid > * {
+  /* A widget is never split between two columns. */
+  break-inside: avoid;
+  margin: 0 0 var(--space-5);
 }
 
 .dash-card {
   padding: 0;
+  /* The rounded corners clip the scroll area inside. */
+  overflow: hidden;
+}
+
+/* The list part of a widget: 5 rows tall, the rest by scrolling inside the
+   widget. admin-dashboard.js sets the exact height of the first 5 rows;
+   this is the height of 5 ordinary rows for when it has not run. The footer
+   link is outside this area, so it is always in view. */
+.dash-scroll {
+  max-height: 21.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.dash-scroll:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+/* A label on the left and its count on the right (Inquiries by status). */
+.item-list a.dash-count-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .dash-card h2 {
   margin: 0;
   padding: var(--space-4) var(--space-4) var(--space-2);
+}
+
+/* v0.7: the AI Triage Accuracy card: four figures in a 2 by 2 grid
+   (Type and Pillar above Spam and Owner), whatever the card's width. */
+.dash-accuracy-lead,
+.dash-accuracy-note {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.accuracy-figures {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.accuracy-figures dt {
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+.accuracy-figures dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-empty {

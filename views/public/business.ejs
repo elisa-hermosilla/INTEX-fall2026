@@ -13,7 +13,7 @@
         <div>
           <p class="eyebrow">SR&amp;C business</p>
           <h1 class="page-title"><%= business.name %></h1>
-          <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= business.village %>, <%= business.province %></p>
+          <p class="meta"><%- icon('map-pin', { size: 16 }) %> <%= placeName(business.village, business.province) %></p>
           <div class="prose lead"><%- md(business.description) %></div>
         </div>
         <%- include('partials/photo', { photo: business.photo, placeholder: 'Business photo', eager: true, sizes: '(min-width: 860px) 50vw, 100vw' }) %>

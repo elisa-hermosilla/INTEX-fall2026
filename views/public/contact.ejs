@@ -1,5 +1,11 @@
-<%# Contact: the office contact details (editable site content) and a quick message form that creates an "Ask a question" inquiry. %>
+<%# Contact: a named contact person (v0.7), the office contact details (both editable site content) and a quick message form that creates an "Ask a question" inquiry. %>
 <%
+  // v0.7: the client asked for a named person. The block is left out when
+  // no name is saved, so the page never shows an empty heading.
+  const personName = page.person_name.text.trim();
+  const personEmail = page.person_email.text.trim();
+  const personPhone = page.person_phone.text.trim();
+  const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
   // The shared error pattern: "Error:" in the title; the form itself is partials/contact-form.
   const contactEmail = page.contact_email.text;
   const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail);
@@ -17,8 +23,27 @@
   <section class="band band-flush">
     <%# The two cards appear one after the other, like the cards on every other page. %>
     <div class="container split split-contact" data-reveal-group>
-      <%# No named contact person yet (v0.2), so the card shows the office. All of it is editable in Site Management. %>
+      <%# The named person comes first, then the office. All of it is editable in Site Management. %>
       <div class="card card-static">
+        <% if (personName) { %>
+          <div class="contact-person" data-contact-person>
+            <p class="eyebrow">Contact person</p>
+            <h2 class="h2-small"><%= personName %></h2>
+            <% if (page.person_role.text) { %><p><%= page.person_role.text %></p><% } %>
+            <address class="contact-details">
+              <% if (personEmail) { %>
+                <p class="meta">
+                  <%- icon('mail', { size: 18 }) %>
+                  <% if (isEmail(personEmail)) { %><a href="mailto:<%= personEmail %>"><%= personEmail %></a><% } else { %><span><%= personEmail %></span><% } %>
+                </p>
+              <% } %>
+              <% if (personPhone) { %>
+                <p class="meta"><%- icon('phone', { size: 18 }) %> <a href="tel:<%= personPhone.replace(/[^0-9+]/g, '') %>"><%= personPhone %></a></p>
+              <% } %>
+            </address>
+          </div>
+          <hr>
+        <% } %>
         <h2 class="h2-small"><%= page.contact_name.text %></h2>
         <% if (page.contact_role.text) { %><p><%= page.contact_role.text %></p><% } %>
         <address class="contact-details">

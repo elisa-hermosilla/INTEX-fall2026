@@ -75,7 +75,7 @@ Sign-in asks for a 6-digit code sent by email. With `EMAIL_MODE=dev` nothing is 
 
 Anyone with an Admin, Editor or Viewer role lands on the admin site after signing in. Only people who hold the Field staff role can open the field app. "Forgot your password?" on the sign-in page emails a reset link (in development, look for it in the terminal). Tick "Trust this device for 30 days" to skip the code next time.
 
-The baseline SQL script also creates `admin@example.org` with the temporary password `ChangeMe-SRandC-2026`. Change or deactivate it before any real use.
+The baseline SQL script creates no account (since version 0.7; it used to create a starter admin with a published temporary password). On a database without the test accounts, create the first admin with `npm run create-admin`, which asks for the name, email and password.
 
 ## Commands
 
@@ -99,8 +99,10 @@ The baseline SQL script also creates `admin@example.org` with the temporary pass
 | `npm run test:roles` | Check: where each role lands after sign-in, and that only Field staff can use the field app |
 | `npm run test:switch` | Acceptance test: a person with both an admin role and Field staff goes from the field app to the admin site and back with no redirect loop, and an entry waiting on the phone survives (needs Chrome) |
 | `npm run test:weight` | Measures first-load size of the field app and public pages against the 1 MB budget |
+| `npm run test:slow3g` | Loads the key pages on an emulated slow 3G connection (400 kbit/s, 400 ms delay) and checks the heading and first paragraph are readable within 5 seconds |
 | `node tests/run-local.js <name> <script>` | Runs any test script against a fresh copy of the private local database instead of the shared one, for example `node tests/run-local.js acc tests/handoff.test.js` |
 | `npm run ai:accuracy` | Runs AI triage on the seeded inquiries and writes `docs/ai-accuracy-results.md` |
+| `npm run create-admin` | Creates an admin account from the command line: asks for the name, email and password. For the first admin of a new database |
 | `npm run check:clone` | Clones the current branch into a temporary folder, runs `npm ci` and loads the app, to prove a fresh clone works |
 | `npm run brand:build` | Rebuilds the logo, favicon and app icons in `public/brand/` from the artwork in `project-instructions/Logos/` (only needed when the artwork changes) |
 
