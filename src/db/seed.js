@@ -513,8 +513,13 @@ async function seedSiteContent(look, users, projects) {
     'focus-education': { intro: 'Tuition fees, uniforms, books and mentoring for children and youth from nursery to Form 7.' },
     'focus-basic-needs': { intro: 'Housing repair, clean water and sanitation, and humanitarian aid for vulnerable families.' },
     'focus-job-creation': { intro: 'Small business classes, and small businesses that hire community members so they learn to hold a job before running their own.' },
-    // TODO(team): no named contact person yet. The page shows the office details.
+    // TODO(team): no named contact person yet. The person_* values are a marked
+    // placeholder (v0.7); replace them in Site Management > Contact > Contact person.
     contact: {
+      person_name: 'Name to come',
+      person_role: 'Office Manager',
+      person_email: 'solomonriseandcare@gmail.com',
+      person_phone: '',
       intro: 'Email is the best way to reach us. Someone from the SR&C office reads every message.',
       contact_name: 'SR&C Office',
       contact_role: 'Solomon Rise & Care Association',

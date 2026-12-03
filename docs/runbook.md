@@ -58,12 +58,20 @@ Do not run `npm run db:setup` unless you mean to wipe the whole database. Both c
 
 ### Create the first admin
 
-The baseline script creates one admin account, `admin@example.org`, with a temporary password written in a comment near the end of `db/srandc_database.sql`.
+A new database has no accounts. Create the first admin from the command line, on a computer or server that has the app's settings (`.env` or the environment):
 
-1. Sign in with that account.
-2. Open **Users** and invite the real admin with their own email and the Admin role.
-3. Sign in as the new admin.
-4. Open the starter account and select **Deactivate account**.
+```
+npm run create-admin
+```
+
+It asks for a first name, last name, email and a password (typed twice, not shown). The password follows the same rules as everywhere else: at least 10 characters, not a common password, not the person's own name or email. The account has the Admin role and can sign in at once; an email that already has an account is refused. Everyone else is then invited from **Users & Access**.
+
+The password is never written to a file, the log or the command line.
+
+**Databases set up before version 0.7** have a starter account, `admin@example.org`, whose temporary password was published in the repository (it is still in the Git history). If that account still exists and is active:
+
+1. Sign in as a real admin (create one with the command above if there is none).
+2. Open **Users & Access**, open the starter account and select **Deactivate account**.
 
 ### Reset a password
 

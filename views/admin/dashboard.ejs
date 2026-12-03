@@ -77,5 +77,23 @@
   <section class="card dash-chart">
     <%- chart %>
   </section>
+  <% if (accuracy) { %>
+    <%# Admins only (v0.7). Kept very simple on purpose: one count, four percentages, one line. %>
+    <section class="card dash-card dash-accuracy" data-ai-accuracy aria-labelledby="accuracy-title">
+      <h2 id="accuracy-title">AI Triage Accuracy</h2>
+      <% if (accuracy.enough) { %>
+        <p class="dash-accuracy-lead">Staff reviewed <strong data-accuracy="reviewed"><%= fmtNumber(accuracy.reviewed) %></strong> AI-triaged inquiries in the last 90 days. How often they kept the AI's suggestion:</p>
+        <dl class="accuracy-figures">
+          <div><dt>Type</dt><dd data-accuracy="type"><%= accuracy.type %>%</dd></div>
+          <div><dt>Pillar</dt><dd data-accuracy="pillar"><%= accuracy.pillar %>%</dd></div>
+          <div><dt>Spam</dt><dd data-accuracy="spam"><%= accuracy.spam %>%</dd></div>
+          <div><dt>Owner</dt><dd data-accuracy="owner"><%= accuracy.owner %>%</dd></div>
+        </dl>
+        <p class="muted dash-accuracy-note">Based on <%= fmtNumber(accuracy.reviewed) %> reviewed inquiries since <%= fmtDateNumeric(accuracy.since) %>.</p>
+      <% } else { %>
+        <p class="dash-empty">Not enough reviewed inquiries yet.</p>
+      <% } %>
+    </section>
+  <% } %>
 </div>
 <%- include('partials/bottom') %>

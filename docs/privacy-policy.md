@@ -58,10 +58,9 @@ SR&C staff sign in to our internal tools with an email address and password, and
 
 This website does not use advertising or analytics cookies. We do not track you across other sites. For that reason there is no cookie banner.
 
-Visitors who only read the site and send a form get no cookies from us.
+We use three cookies. All three are essential: the site sets them only to keep a form or a sign-in secure, and none of them holds your name, your email address or anything you typed.
 
-Staff who sign in get two essential cookies:
-
+- `srca.at` protects the forms people use without signing in: the sign-in page, the "forgot your password" page and the page for choosing a new password. It holds a random value that lets us check a form was sent from our own page and not from another website. It lasts 4 hours. Visitors who only read the site, or who send the inquiry or contact form, do not get it.
 - `srca.sid` keeps a member of staff signed in. It ends after 8 hours without activity on the admin site, or after about 30 days in the field app.
 - `srca.td` remembers a device a member of staff chose to trust, for 30 days, so they are not asked for a code each time.
 

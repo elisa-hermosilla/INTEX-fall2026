@@ -75,7 +75,7 @@ Sign-in asks for a 6-digit code sent by email. With `EMAIL_MODE=dev` nothing is 
 
 Anyone with an Admin, Editor or Viewer role lands on the admin site after signing in. Only people who hold the Field staff role can open the field app. "Forgot your password?" on the sign-in page emails a reset link (in development, look for it in the terminal). Tick "Trust this device for 30 days" to skip the code next time.
 
-The baseline SQL script also creates `admin@example.org` with the temporary password `ChangeMe-SRandC-2026`. Change or deactivate it before any real use.
+The baseline SQL script creates no account (since version 0.7; it used to create a starter admin with a published temporary password). On a database without the test accounts, create the first admin with `npm run create-admin`, which asks for the name, email and password.
 
 ## Commands
 

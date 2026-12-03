@@ -27,6 +27,7 @@
     "test:regressions": "node tests/regressions/run.js",
     "testdb": "node scripts/testdb.js",
     "cleanup": "node scripts/cleanup.js",
+    "create-admin": "node scripts/create-admin.js",
     "photos:import": "node scripts/import-photos.js",
     "check:clone": "node scripts/check-clone.js"
   },

@@ -20,7 +20,7 @@ router.get('/', async (req, res) => {
   // Every inquiry number on this page comes from one query module
   // (src/db/queries/crm.js), so a card's number is the number of rows of the
   // list it opens (CRM-01). Each widget shows the first rows of its inbox tab.
-  const [inquiryData, waiting, served, quarters, requests, aiTrouble] = await Promise.all([
+  const [inquiryData, waiting, served, quarters, requests, aiTrouble, accuracy] = await Promise.all([
     crm.dashboardData(req.user, WIDGET_ROWS),
     // The same count as the Field Entries Pending tab and the sidebar badge (one shared rule).
     entries.countWaitingForReview().then((n) => ({ n })),
@@ -30,6 +30,8 @@ router.get('/', async (req, res) => {
     // v0.6: admins see here when the AI has been failing, so nobody needs the
     // server log or SQL to learn it is down (on AWS it failed for hours unseen).
     req.user.isAdmin ? aiFailures() : null,
+    // v0.7: admins also see how often staff kept the AI's triage suggestions.
+    req.user.isAdmin ? aiAccuracy() : null,
   ]);
 
   const chart = charts.barChart({
@@ -57,8 +59,36 @@ router.get('/', async (req, res) => {
     assignedToMe: inquiryData.mine,
     unassigned: inquiryData.unassigned,
     aiTrouble,
+    accuracy,
   });
 });
+
+// v0.7: the "AI Triage Accuracy" card. The client asked for staff overrides
+// of the AI to be logged to measure accuracy; they were logged but shown
+// nowhere. An earlier full page was removed in v0.2 as too complex, so this
+// is one count and four percentages, nothing else.
+const ACCURACY_DAYS = 90;
+const ACCURACY_MINIMUM = 5; // below this a percentage would mislead
+
+/**
+ * How often staff kept the AI's suggestion, over inquiries a person has
+ * reviewed in the last 90 days. A triage row exists only when the AI
+ * answered (a failed call leaves none, v0.6), and "decision" leaves
+ * 'pending' only when staff made the final choice, so both rules are in the
+ * WHERE clause. IS NOT DISTINCT FROM treats "no pillar" = "no pillar" as kept.
+ * Owner: staff assign by hand since v0.6, so this is "staff picked the owner
+ * the AI suggested".
+ */
+async function aiAccuracy() {
+  const kept = (field) => `ROUND(AVG((suggested_${field} IS NOT DISTINCT FROM final_${field})::int) * 100)::int`;
+  const row = await knex('ai_triage')
+    .whereNot({ decision: 'pending' })
+    .whereRaw(`decided_at >= now() - make_interval(days => ?)`, [ACCURACY_DAYS])
+    .select(knex.raw(`COUNT(*)::int AS reviewed, ${kept('inquiry_type_id')} AS type, ${kept('pillar_id')} AS pillar, ${kept('is_spam')} AS spam, ${kept('owner_user_id')} AS owner`))
+    .first();
+  const since = new Date(Date.now() - ACCURACY_DAYS * 24 * 60 * 60 * 1000);
+  return { ...row, since, enough: row.reviewed >= ACCURACY_MINIMUM };
+}
 
 /** Failed AI calls in the last 24 hours: how many, and the latest one. Null when there were none. */
 async function aiFailures() {

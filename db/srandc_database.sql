@@ -1368,12 +1368,10 @@ INSERT INTO cms.page_block (page_id, block_key, text_value, sort_order) VALUES
   ((SELECT id FROM cms.page WHERE slug = 'contact'), 'contact_email', '[name]@[sr&c-domain]', 4),
   ((SELECT id FROM cms.page WHERE slug = 'privacy'), 'body', '[Privacy policy text]', 1);
 
--- First admin account so someone can sign in and invite everyone else.
--- Temporary password: ChangeMe-SRandC-2026  (bcrypt hash below) -- change the email and password immediately.
-INSERT INTO core.staff_user (first_name, last_name, email, password_hash)
-VALUES ('SR&C', 'Admin', 'admin@example.org', '$2b$10$T7FqaQc3KQqJY1PBnuFJleNVFaOioEn44ztYtNSdG2i50f40Wfc4i');
-INSERT INTO core.user_role (user_id, role_id)
-SELECT u.id, r.id FROM core.staff_user u, core.role r WHERE u.email = 'admin@example.org' AND r.code = 'admin';
+-- No staff account is created here (v0.7). This script used to add a starter
+-- admin with its temporary password in a comment, readable by anyone with the
+-- repository. Create the first admin with "npm run create-admin", which asks
+-- for the email and password (see docs/runbook.md, "Create the first admin").
 
 
 -- ---------------------------------------------------------------- database roles (least privilege)

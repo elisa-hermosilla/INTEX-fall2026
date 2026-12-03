@@ -97,6 +97,26 @@
     </div>
   </section>
 
+<% } else if (part.view === 'person') { %>
+  <%# v0.7: the named contact person, as the Contact page shows it. %>
+  <section class="band">
+    <div class="container">
+      <div class="card preview-narrow">
+        <% if (text(d.person_name)) { %>
+          <p class="eyebrow">Contact person</p>
+          <h2 class="h2-small"><%= d.person_name %></h2>
+          <% if (text(d.person_role)) { %><p class="muted"><%= d.person_role %></p><% } %>
+          <ul class="preview-contact">
+            <% if (text(d.person_email)) { %><li><%- icon('mail', { size: 18 }) %> <a href="#"><%= d.person_email %></a></li><% } %>
+            <% if (text(d.person_phone)) { %><li><%- icon('phone', { size: 18 }) %> <%= d.person_phone %></li><% } %>
+          </ul>
+        <% } else { %>
+          <p class="muted">No contact person is shown. The Contact page shows only the office details.</p>
+        <% } %>
+      </div>
+    </div>
+  </section>
+
 <% } else if (part.view === 'office') { %>
   <section class="band">
     <div class="container">
