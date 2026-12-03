@@ -93,10 +93,11 @@ t.run(async ({ base, launch, helpers, sql }) => {
   // Edit and resend: pick an active project.
   await page.click('#screen a:has-text("Edit and resend")');
   await page.waitForSelector('h1:has-text("Edit entry")');
+  await page.click('[data-slot="editDetails"]'); // v0.6: an edit opens on Review; the project is on step 1
   t.check('the form shows the deactivated project by name, not an empty box', (await page.locator('#f-project option:checked').textContent()).includes(`${doomed.name} (deactivated)`), await page.locator('#f-project option:checked').textContent());
   const active = projects.find((p) => p.assigned && p.type === 'project') || projects.find((p) => p.assigned);
   await page.selectOption('#f-project', String(active.id));
-  await page.click('[data-slot="save"]');
+  await phone.finish(page);
   await page.waitForSelector('h1:has-text("Hello")', { timeout: 10000 });
   const resent = await phone.until(async () => (await sql('select project_id from field.field_entry where id = ?', [refusedEntry]))[0]);
   t.check('after Edit and resend the entry uploads', Boolean(resent) && resent.project_id === active.id, JSON.stringify(resent));

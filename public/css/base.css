@@ -303,6 +303,22 @@ textarea {
   resize: vertical;
 }
 
+/* Chrome on Android gives type="date" its own minimum width and padding, so
+   the box ran past the right margin on a phone. Make it behave like the other
+   inputs; the calendar picker still works. */
+input[type='date'] {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 input[type='checkbox'],
 input[type='radio'] {
   /* 24 px, the WCAG 2.5.8 minimum (A11Y-09): the Roles and Permissions

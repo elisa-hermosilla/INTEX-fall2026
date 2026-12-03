@@ -67,11 +67,13 @@ Entries waiting on your phone are safe while you do this.
 
 ## Record an entry
 
-1. Tap **Record an Entry** on Home, or **Record** at the bottom of the screen. You can also open a project and tap the orange **Record Entry** button, which chooses the project for you.
-2. Choose the project. Your own projects are listed first. Other projects are under **Show all projects**.
-3. Choose the entry type and fill in the fields.
-4. Add photos first, then the people in them, if you have any.
-5. Tap the orange **Save Entry** button.
+A new entry is four short steps. The top of each step says where you are ("Step 2 of 4: People") and a bar fills as you go. **Next** and **Back** are at the bottom. The phone's own back button also goes back one step.
+
+1. Tap **Record an Entry** on Home, or **Record** at the bottom of the screen. You can also open a project and tap the orange **Record Entry** button, or tap the **+** beside a project on Home. Those choose the project for you.
+2. **Step 1: Details and photos.** Choose the project (your own projects are listed first; the others are under **Show all projects**), the entry type, the date (it starts on today), the numbers for that type and a note. Add photos here with **Take Photo** or **Choose Photos**. Tap **Next**.
+3. **Step 2: People.** Add the people who are shown or named. See "Photos and consent" below. If there are no photos and this is not a story, leave it empty and tap **Next**.
+4. **Step 3: Who is in each photo.** Only when you added photos. See below.
+5. **Step 4: Review.** Check the details, each photo with the names of the people in it, and anyone who is in no photo. Each part has an **Edit** link that goes back to its step. Tap the orange **Save Entry** button.
 
 The entry is saved on the phone. It uploads by itself when signal returns.
 
@@ -82,26 +84,40 @@ The entry is saved on the phone. It uploads by itself when signal returns.
 | Business metrics | Employees, hours worked and monthly revenue in Solomon dollars (all required). Only offered for a business. |
 | Story | The story (required). Everyone named or shown must agree first. |
 
-Every entry also has a date. It cannot be in the future or before 2020. The phone adds your location automatically if it can. If it cannot, you can still save.
+Every entry also has a date. It cannot be in the future or before 2020. The phone adds your location automatically if it can, on every step. If it cannot, you can still save.
 
-If something is missing or wrong when you tap **Save Entry**, a box at the top lists each problem. Tap a problem to go to its field.
+**If something is missing or wrong.** Each step checks its own fields when you tap **Next**. A short red line at the top says what is wrong ("Please fill out all required fields.", the one problem, or "Please fix the fields marked in red."). Each field with a problem gets a red border and a very short red message, and the cursor moves to the first one. The red goes away as soon as you change that field. **Save Entry** checks every step and takes you to the first step with a problem.
 
 If you already recorded the same type for the same project on the same date, the app asks whether to save another.
 
+### Your unfinished entry is kept
+
+You do not lose an entry by leaving it. Go to another tab, press the phone's back button, or close the app, and the entry is kept on the phone as a draft, with its photos. When you open **Record** again it opens on the step where you stopped. A small "Draft saved" note near the step line shows that it was saved. Editing an entry that has not uploaded has its own draft too.
+
+Tap **Cancel** (top left, on every step) and confirm "Discard this entry?" to throw the draft away. Saving the entry deletes its draft.
+
+A draft belongs to the worker who started it. It is never shown to another worker. A draft is not an unsent entry: it does not stop you signing out and it does not lock the phone for the next worker. If another worker signs in on the phone, your draft is deleted.
+
 ## Photos and consent
 
-Photos are optional, and they come before the people in the form: take or choose the photos first, then add the people who are in them. An entry can have up to 10 photos. Tap **Take Photo** to open the camera, or **Choose Photos** to pick one or more from the phone's gallery or files. Both add to the same list. The phone makes each photo smaller before saving, to use less data.
+Photos are optional. An entry can have up to 10. On step 1, tap **Take Photo** to open the camera, or **Choose Photos** to pick one or more from the phone's gallery or files. Both add to the same list of thumbnails; tap the x on a thumbnail to remove it. The phone makes each photo smaller before saving, to use less data.
 
 If you add a photo to an entry that was already approved, the entry screen says the photo is waiting for a reviewer. It is not shown publicly until a reviewer accepts it.
 
-For each person shown in a photo or named in a story:
+**Step 2: People and consent.** The statement for the people is shown at the top. **Read it aloud to them.** It says where the photo or story will be used and that they can change their mind. Turn on **Reading to a guardian** to show the version for a guardian.
 
-1. Tap **Add a person** and enter their name.
-2. **Read the statement on the screen aloud to them.** It says where the photo or story will be used and that they can change their mind.
-3. If they agree, check **I read this statement and they agreed.**
-4. For a child, turn on **This is a child**, enter the guardian's name, and read the statement to the guardian.
+1. Tap **Add Person**. In the pop-up enter their name.
+2. For a child, turn on **Child (under 18)** and enter the guardian's name.
+3. If they agreed, turn on **Agreed**. It starts off, so leave it off if they said no.
+4. Tap **Save**.
 
-For each photo, tap who is in it, or choose **No identifiable people**.
+Each person is one row in the list: their name, a small **Child** tag, and a large check (agreed) or X (said no). Tap the check or X to change it. Tap the name to edit the person or remove them.
+
+In a story, everyone named must have agreed before you can leave step 2.
+
+**Step 3: Who is in each photo.** One photo at a time is shown large ("Photo 2 of 5"), with **Previous Photo** and **Next Photo**. Type in the search box to find a person you added in step 2 and tap their name to put them in the photo. Tap the x on a name to take them out. If nobody is in the photo, tick **No people in this photo**. Every photo needs one or the other before you can go on. Someone who is not on the step 2 list cannot be added here; the link under the box goes back to step 2.
+
+If someone who said no is in a photo, a warning says the photo will not be published. You can still save.
 
 A photo of someone who did not agree is never shown publicly.
 
@@ -165,7 +181,7 @@ To hand a phone to someone else, sync first, then tap **Sign out** in Settings.
 
 ## Change an entry
 
-- **Before it uploads:** open it in My entries and tap **Edit entry** or **Delete entry**.
+- **Before it uploads:** open it in My entries and tap **Edit entry** or **Delete entry**. Editing uses the same four steps and opens on step 4 (Review); tap **Edit** beside the part you want to change.
 - **If it uploads while you are editing it:** the app sends your changes as a change request and tells you: "This entry already uploaded, so your changes were sent as a change request." A change request cannot change the entry type or the people; the app passes those on to the reviewer in a note. A new photo of a person who was not on the uploaded entry is kept on the phone and marked **Needs attention**: record a new entry for it.
 - **After it uploads:** it is locked. Open it and tap **Request a change**. Enter the correct values and the reason. A reviewer accepts or rejects it. You see the result after your next sync.
 
@@ -188,7 +204,7 @@ This is the acceptance test from the client brief. Use a test account.
 1. With signal on, open the app and sign in. Wait for **Ready to work offline ✓**.
 2. Turn on airplane mode.
 3. Close the app and open it again. It should open and show **Offline**.
-4. Record 10 entries. Add at least one photo to each. Add a person with consent to at least two.
+4. Record 10 entries. Add at least one photo to each (step 1). Add a person who agreed (step 2) to at least two, and put them in the photo (step 3). For the others, tick **No people in this photo**. Save each from step 4.
 5. Open **My entries**. Check that 10 entries are listed under **Waiting to upload**.
 6. Turn airplane mode off.
 7. Wait until **Waiting to upload** shows 0.
@@ -222,3 +238,19 @@ The v0.4 fixes have their own tests, run with `npm run test:regressions -- app- 
 6. In the admin site, open **Field Entries**. The entry is in the **Pending** tab with a **Conflict** badge. Open it.
 
 Pass: the request is marked **Conflict**. The reviewer sees the original, the current and the requested values, and picks a value for each field. No value is lost.
+
+## Manual test: the four steps and drafts
+
+Use a test account on a phone, or Chrome at 360 px wide.
+
+1. Open **Record**. Check that the address ends in `/1`, the date is today, and the date box is as wide as the other boxes.
+2. Tap **Next** with nothing filled in. Check the red line at the top, the red fields and the cursor on the first one. Fill them in and check the red goes away.
+3. Add two photos and tap **Next**. Add one person who agreed and one who said no (leave **Agreed** off). Tap **Next**.
+4. In step 3, tap **Next** with a photo that has nobody: it is refused. Tick **No people in this photo** for the first photo. Add the person who said no to the second photo and check the warning.
+5. Tap **Home**, then **Record**. Check you are on the same step, with the same photos and people.
+6. Close the app, open it again, and tap **Record**. Check the draft is still there.
+7. On step 4 check the details, the photos and the names, then tap **Save Entry**. Check **Record** now starts empty.
+8. Start another entry, change something, tap **Cancel** and confirm. Check **Record** starts empty.
+9. Set the type to **Story** with someone who said no. Check you cannot leave step 2, and that **Save Entry** from step 4 sends you back to step 2.
+
+The automated version is `node tests/regressions/v06-field-steps.test.js`.
