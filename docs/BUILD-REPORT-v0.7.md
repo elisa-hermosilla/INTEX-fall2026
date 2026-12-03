@@ -179,6 +179,18 @@ On step 3 of the entry form, a phone's on-screen keyboard covered the search box
 - New test `v07-photo-search` (7 checks). The test browser has no on-screen keyboard, so it checks where the box ends up, not that a keyboard misses it. **Needs one try on a real phone.**
 - **If a change to the field app does not show up when testing:** the app keeps its files on the device and only switches to a new version after every tab or window of the app has been closed and opened again. A plain reload keeps the old version.
 
+### Added after this report: the current owner comes first in AI triage (Dec 3)
+
+**What was wrong.** The AI picked an owner for every inquiry, also when the contact already had one. Nothing changed who owned the contact, but the triage card on the inquiry page then named a different person from the Owner card beside it, and pressing Accept recorded the AI's pick as the final owner although the real owner was someone else.
+
+**Now the current owner takes precedence:**
+- When triage runs for a contact that already has an owner (a returning contact, or staff assigned one before the AI answered), the triage puts that owner forward. The AI's own pick is used only for a contact nobody owns.
+- An older suggestion that names someone else is shown as "(current owner; the AI suggested ...)", with the real owner first.
+- Accept records the contact's real owner. Where that differs from the suggestion it is logged as "Changed by staff". Accept still assigns nobody.
+- New test `v07-triage-owner` (12 checks); the CRM and AI regression files pass with it (450 checks in 12 files). The full suite was not run again.
+
+**Side effect to know:** in the AI Triage Accuracy widget, the Owner figure now counts an inquiry from an already-owned contact as "kept", because the suggestion is the owner it already had. The figure will read a little higher than the AI's own picks deserve.
+
 ## A fault found on the way
 
 The v0.4 migration `20261204000700_v04_public` dropped and re-created `report.v_business_monthly_revenue`. Dropping a view drops its grants, and the migration did not give them back. So the roles `srandc_app` and `srandc_readonly` could read every report view except that one.

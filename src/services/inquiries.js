@@ -320,7 +320,12 @@ async function runTriage(inquiryId, triggeredBy = null) {
     suggested_pillar_id: byCode(pillars, d.pillar),
     suggested_likely_value_id: byCode(values, d.likely_value),
     suggested_is_spam: Boolean(d.is_spam),
-    suggested_owner_user_id: d.owner_id || null,
+    // v0.7: the current owner takes precedence. When the contact already has
+    // an owner (a returning contact, or staff assigned one before the AI
+    // answered), the triage does not put a different name forward: staff
+    // would see two owners on the page, and "Accept" would record the wrong
+    // one. The AI's own pick is used only for a contact nobody owns yet.
+    suggested_owner_user_id: inquiry.owner_user_id || d.owner_id || null,
     decision: 'pending',
   };
   await knex('ai_triage').insert(row).onConflict('inquiry_id').merge();
@@ -478,8 +483,15 @@ async function acceptTriage(inquiryId, req) {
   if (!triage) return null;
   const final = {};
   for (const f of TRIAGE_FIELDS) final[`final_${f}`] = triage[`suggested_${f}`];
+  // v0.7: accepting never names a different owner than the one the contact
+  // has. Accept does not assign anyone (staff do that), so the record keeps
+  // the real owner; where that differs from an older suggestion, the
+  // decision is logged as "changed", as it is when staff pick someone else.
+  const contact = await knex('inquiry as i').join('contact as c', 'c.id', 'i.contact_id').where('i.id', inquiryId).first('c.owner_user_id');
+  if (contact && contact.owner_user_id) final.final_owner_user_id = contact.owner_user_id;
+  const decision = decisionFor({ ...triage, ...final });
   await knex.transaction(async (trx) => {
-    await trx('ai_triage').where({ id: triage.id }).update({ ...final, decision: 'accepted', decided_by: req.user.id, decided_at: trx.fn.now() });
+    await trx('ai_triage').where({ id: triage.id }).update({ ...final, decision, decided_by: req.user.id, decided_at: trx.fn.now() });
     const update = { is_spam: Boolean(triage.suggested_is_spam), likely_value_id: triage.suggested_likely_value_id };
     if (triage.suggested_inquiry_type_id) update.inquiry_type_id = triage.suggested_inquiry_type_id;
     await trx('inquiry').where({ id: inquiryId }).update(update);
