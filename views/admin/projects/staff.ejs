@@ -1,0 +1,47 @@
+<%#
+  Manage Staff: tick the field staff assigned to one project. Opened in a
+  pop-up from the project page and its details pop-up (data-modal); also the
+  page a browser without JavaScript gets.
+  Locals: project, people (each with id, name, shown), ticked (user ids),
+  back, errors.
+  The checkboxes are the real fields; public/js/admin-picker.js only adds the
+  search box and chips (same picker as the project list on a user's page).
+%>
+<%- include('../partials/top', { title: errorTitle('Manage Staff', errors) }) %>
+<a class="back-link" href="<%= back %>"><%- icon('arrow-left') %> Back</a>
+<div class="page-head">
+  <h1>Manage Staff</h1>
+</div>
+<div data-modal-form data-modal-title="Manage Staff: <%= project.name %>">
+  <%- include('../../partials/form-errors', { errors: errors }) %>
+  <form class="card" method="post" action="/admin/projects/<%= project.id %>/staff" novalidate data-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <%# One save per form, however often it is sent. %>
+    <%- onceField() %>
+    <input type="hidden" name="back" value="<%= back %>">
+    <fieldset class="field picker <%= errors.users ? 'has-error' : '' %>" data-picker data-picker-noun="person" data-picker-noun-plural="people" aria-describedby="users-hint<%= errors.users ? ' users-error' : '' %>">
+      <legend>Staff assigned to <%= project.name %></legend>
+      <% if (people.length === 0) { %><p class="muted">Nobody has the Field staff role yet.</p><% } %>
+      <div class="picker-tools" data-picker-tools hidden>
+        <div class="picker-chosen" data-picker-chosen></div>
+        <p class="hint" data-picker-count aria-live="polite"></p>
+        <label for="staff-search">Search people</label>
+        <input id="staff-search" type="search" autocomplete="off" data-picker-search aria-describedby="staff-search-hint">
+        <span class="hint" id="staff-search-hint">Type part of a name, then check a person to assign them.</span>
+      </div>
+      <div class="chips picker-options" data-picker-options>
+        <% people.forEach(function (p, i) { %>
+          <label class="chip"><input type="checkbox" id="<%= i === 0 ? 'users' : 'users-' + p.id %>" name="users" value="<%= p.id %>" <%= ticked.includes(p.id) ? 'checked' : '' %>> <span data-picker-name><%= p.shown %></span></label>
+        <% }) %>
+      </div>
+      <p class="muted" data-picker-empty hidden>Nobody matches that search.</p>
+      <span class="hint" id="users-hint">Only people with the Field staff role are listed. Add the role on their user page. Removing someone takes this project out of their field app at the next sync. Entries they already recorded are kept.</span>
+      <%- fieldError(errors, 'users') %>
+    </fieldset>
+    <div class="button-row">
+      <button class="button" type="submit">Save</button>
+      <a class="button button-outline" href="<%= back %>" data-modal-cancel>Cancel</a>
+    </div>
+  </form>
+</div>
+<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js'] }) %>

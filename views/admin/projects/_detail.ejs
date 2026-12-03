@@ -37,13 +37,18 @@
 
   <<%= hTag %>>Assigned staff</<%= hTag %>>
   <% if (p.staff.length === 0) { %>
-    <p class="muted">No field staff are assigned. Assign people on their page under Users &amp; Access.</p>
+    <p class="muted">No field staff are assigned.</p>
   <% } else { %>
     <ul class="staff-list">
       <% p.staff.forEach(function (s) { %>
         <li><% if (user.isAdmin) { %><a href="/admin/users/<%= s.id %>"><%= s.name %></a><% } else { %><%= s.name %><% } %><% if (!s.active) { %> <span class="small muted">(deactivated)</span><% } %></li>
       <% }) %>
     </ul>
+  <% } %>
+
+  <% if (user.isAdmin) { %>
+    <%# Opens the staff checklist in a pop-up (on top of the details pop-up when this is it). After saving, the admin returns to this same page. %>
+    <p><a class="button button-outline" href="/admin/projects/<%= p.id %>/staff?back=<%= encodeURIComponent(currentPath + qs(query)) %>" data-modal><%- icon('users') %> Manage Staff<span class="visually-hidden"> for <%= p.name %></span></a></p>
   <% } %>
 
   <div class="button-row project-actions">

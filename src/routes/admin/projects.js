@@ -6,6 +6,7 @@
 //                              details open in a pop-up; this page is what
 //                              the row link leads to without JavaScript.
 //   /admin/projects/:id/active Deactivate / Reactivate (admins)
+//   /admin/projects/:id/staff  Manage Staff: who is assigned (admins; v0.6)
 //
 // Everyone with an admin-site role can look. Adding, editing and
 // deactivating stay admin-only, as they were under Manage Data; the add and
@@ -18,6 +19,8 @@
 const express = require('express');
 const knex = require('../../db/knex');
 const audit = require('../../services/audit');
+const assignments = require('../../services/assignments');
+const submitOnce = require('../../services/submit-once');
 const markdown = require('../../services/markdown');
 const validation = require('../../validation');
 const { requireAdmin } = require('../../middleware/auth');
@@ -151,6 +154,110 @@ router.post('/projects/:id/active', requireAdmin, async (req, res, next) => {
   }
   req.flash('success', makeActive ? `"${project.name}" is active again.` : `"${project.name}" was deactivated. To find it again, open Filters and set Status to Deactivated.`);
   return res.redirect(`/admin/projects?tab=${project.type === 'business' ? 'businesses' : 'projects'}`);
+});
+
+// ---------------------------------------------------------------- Manage Staff (v0.6)
+// Assign field staff to a project from the project itself. The same rows
+// (core.user_assignment) can be changed from a user's page; both go through
+// services/assignments.js so the add/remove rule is written once.
+//
+//   GET  /projects/:id/staff   the checklist (a page; the pop-up through data-modal)
+//   POST /projects/:id/staff   save: adds what was ticked, removes what was unticked
+//
+// Admin only, like editing users. Only active people with the Field staff
+// role can be newly assigned; someone already assigned stays listed (and
+// ticked) even when deactivated, so saving never drops them by accident.
+
+// Where to return to after saving: the page the admin came from, when it is
+// a Projects page of this site; otherwise the project's own page.
+function backTo(value, fallback) {
+  return typeof value === 'string' && /^\/admin\/projects(\/|\?|$)/.test(value) && !value.includes('//') && !value.includes('\') ? value : fallback;
+}
+
+async function staffChoices(project) {
+  const assigned = (await knex('user_assignment').where({ project_id: project.id }).select('user_id')).map((r) => r.user_id);
+  const people = await knex('staff_user as u')
+    .where((w) => w
+      .whereExists(knex('user_role as ur').join('role as r', 'r.id', 'ur.role_id').whereRaw('ur.user_id = u.id').where('r.code', 'field_staff').andWhere('u.is_active', true).select(knex.raw('1')))
+      .orWhereIn('u.id', assigned.length ? assigned : [0]))
+    .orderBy(['u.first_name', 'u.last_name', 'u.id'])
+    .select('u.id', 'u.first_name', 'u.last_name', 'u.is_active');
+  return { assigned, people: people.map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`, shown: `${u.first_name} ${u.last_name}${u.is_active ? '' : ' (deactivated)'}`, active: u.is_active })) };
+}
+
+async function renderStaff(res, project, { back, ticked, errors = {} }, status = 200) {
+  const { assigned, people } = await staffChoices(project);
+  return res.status(status).render('admin/projects/staff', {
+    title: 'Manage Staff',
+    section: 'projects',
+    styles: STYLES,
+    project,
+    people,
+    ticked: ticked || assigned,
+    back,
+    errors,
+  });
+}
+
+router.get('/projects/:id/staff', requireAdmin, async (req, res, next) => {
+  const project = await loadProject(toId(req.params.id));
+  if (!project) return next();
+  return renderStaff(res, project, { back: backTo(req.query.back, `/admin/projects/${project.id}`) });
+});
+
+router.post('/projects/:id/staff', requireAdmin, async (req, res, next) => {
+  const project = await loadProject(toId(req.params.id));
+  if (!project) return next();
+  const back = backTo(req.body.back, `/admin/projects/${project.id}`);
+
+  // A double click or a repeated send saves once and gives the same answer.
+  const once = await submitOnce.claim(req.body._once);
+  if (once.repeat) return res.redirect(303, once.result || back);
+
+  const { assigned, people } = await staffChoices(project);
+  const picked = validation.idList(req.body.users, { label: 'people' });
+  // Offered = active field staff or already assigned. Anything else is refused,
+  // not ignored: the page never offers it, so it was made up or is out of date.
+  const offered = new Set(people.filter((p) => p.active || assigned.includes(p.id)).map((p) => p.id));
+  if (picked.error || picked.value.some((id) => !offered.has(id))) {
+    await submitOnce.release(req.body._once);
+    return renderStaff(res, project, { back, ticked: picked.value.filter((id) => offered.has(id)), errors: { users: 'Choose people from the list.' } }, 400);
+  }
+
+  let result;
+  try {
+    result = await knex.transaction(async (trx) => {
+      const changed = await assignments.setAssignments(trx, { projectId: project.id }, picked.value);
+      if (!changed.added.length && !changed.removed.length) return { ...changed, names: { added: [], removed: [] } };
+      // Names, not ids, so the audit log reads without a lookup.
+      const rows = await trx('staff_user').whereIn('id', [...changed.added, ...changed.removed]).select('id', 'first_name', 'last_name');
+      const nameOf = (id) => { const r = rows.find((x) => x.id === id); return r ? `${r.first_name} ${r.last_name}` : `#${id}`; };
+      const names = { added: changed.added.map(nameOf), removed: changed.removed.map(nameOf) };
+      await audit.log(req, {
+        action: 'update',
+        table: 'core.project',
+        recordId: project.id,
+        summary: 'Assigned staff changed',
+        changes: { added: names.added, removed: names.removed },
+        trx,
+      });
+      return { ...changed, names };
+    });
+  } catch (err) {
+    await submitOnce.release(req.body._once);
+    throw err;
+  }
+
+  const { added, removed } = result.names;
+  if (!added.length && !removed.length) req.flash('info', 'No changes.');
+  else {
+    const parts = [];
+    if (added.length) parts.push(`added ${added.join(', ')}`);
+    if (removed.length) parts.push(`removed ${removed.join(', ')}`);
+    req.flash('success', `Assigned staff updated: ${parts.join('; ')}.`);
+  }
+  await submitOnce.finish(req.body._once, back);
+  return res.redirect(back);
 });
 
 module.exports = router;

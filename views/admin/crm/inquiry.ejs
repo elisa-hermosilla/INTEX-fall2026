@@ -27,9 +27,13 @@
     <% } %>
   </div>
   <div class="button-row">
-    <% if (inquiry.is_spam) { %><span class="pill pill-danger">Spam</span><% } %>
-    <% if (contact.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
-    <% if (erased) { %><span class="pill pill-closed">Erased</span><% } %>
+    <% if (inquiry.is_spam || contact.archived_at || erased) { %>
+      <span class="pill-list">
+        <% if (inquiry.is_spam) { %><span class="pill pill-danger">Spam</span><% } %>
+        <% if (contact.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
+        <% if (erased) { %><span class="pill pill-closed">Erased</span><% } %>
+      </span>
+    <% } %>
     <%# The status is shown once, in the Status card just below (v0.3: the copy that sat here was removed). %>
     <a class="button button-outline" href="/admin/contacts/<%= contact.id %>"><%- icon('users') %> Contact page</a>
     <% if (canEdit && !erased) { %><a class="button button-outline" href="/admin/contacts/<%= contact.id %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit Contact</a><% } %>

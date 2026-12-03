@@ -18,8 +18,12 @@
 <a class="back-link" href="/admin/users"><%- icon('arrow-left') %> Back</a>
 <div class="page-head">
   <h1><%= person ? `${person.first_name} ${person.last_name}` : 'Invite User' %></h1>
-  <% if (person && !person.is_active) { %><span class="pill pill-closed">Deactivated</span><% } %>
-  <% if (person && locals.locked) { %><span class="pill pill-danger">Locked</span><% } %>
+  <% if (person && (!person.is_active || locals.locked)) { %>
+    <span class="pill-list">
+      <% if (!person.is_active) { %><span class="pill pill-closed">Deactivated</span><% } %>
+      <% if (locals.locked) { %><span class="pill pill-danger">Locked</span><% } %>
+    </span>
+  <% } %>
 </div>
 
 <div <% if (!person) { %>data-modal-form data-modal-title="Invite User"<% } %>>

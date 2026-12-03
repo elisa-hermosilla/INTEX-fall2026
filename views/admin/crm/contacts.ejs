@@ -49,8 +49,10 @@
           <td><a href="/admin/contacts/<%= c.id %>"><%= nm(c) %></a><br><span class="small muted"><%= c.erased_at ? '' : c.email %></span></td>
           <td><%= c.organization || 'Individual' %><% if (c.job_title) { %><br><span class="small muted"><%= c.job_title %></span><% } %></td>
           <td>
-            <span class="pill <%= pillClass(c.status_code) %>"><%= c.status_label %></span>
-            <% if (c.erased_at) { %> <span class="pill pill-closed">Erased</span><% } else if (c.archived_at) { %> <span class="pill pill-closed">Archived</span><% } %>
+            <span class="pill-list">
+              <span class="pill <%= pillClass(c.status_code) %>"><%= c.status_label %></span>
+              <% if (c.erased_at) { %><span class="pill pill-closed">Erased</span><% } else if (c.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
+            </span>
           </td>
           <td><%= c.owner_first ? `${c.owner_first} ${c.owner_last}` : 'Unassigned' %></td>
           <td class="num"><%= c.inquiry_count %></td>
