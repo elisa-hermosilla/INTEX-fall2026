@@ -56,13 +56,14 @@ t.run(async ({ client, signIn, sql }) => {
     t.check(`${label}: Assigned to me equals its tab`, mine === (await rowsOf('/admin/inquiries?tab=mine')), `${mine}`);
     t.check(`${label}: Unassigned equals its tab`, unassigned === (await rowsOf('/admin/inquiries?tab=unassigned')), `${unassigned}`);
     // The widgets list the first rows of those tabs and say how many there are in all.
-    const widgetRows = (title) => {
-      const part = dash.slice(dash.indexOf(`<h2>${title}`));
-      const list = part.slice(part.indexOf('<ul class="item-list">'), part.indexOf('</ul>'));
+    // v0.7: a widget loads up to 50 rows (it shows 5 at a time and scrolls inside itself).
+    const widgetRows = (key) => {
+      const part = dash.slice(dash.indexOf(`data-widget="${key}"`));
+      const list = part.slice(0, part.indexOf('</section>'));
       return (list.match(/href="\/admin\/inquiries\/\d+"/g) || []).length;
     };
-    t.check(`${label}: a widget shows min(10, total) rows`, widgetRows('Assigned to me') === Math.min(10, mine) && widgetRows('Unassigned') === Math.min(10, unassigned), `${widgetRows('Assigned to me')}/${mine}, ${widgetRows('Unassigned')}/${unassigned}`);
-    if (unassigned > 10) t.check(`${label}: a short list says "Showing 10 of N"`, dash.includes(`Showing 10 of ${unassigned}.`));
+    t.check(`${label}: a widget lists min(50, total) rows`, widgetRows('mine') === Math.min(50, mine) && widgetRows('unassigned') === Math.min(50, unassigned), `${widgetRows('mine')}/${mine}, ${widgetRows('unassigned')}/${unassigned}`);
+    if (unassigned > 50) t.check(`${label}: a cut-off list says "Showing 50 of N"`, dash.includes(`Showing 50 of ${unassigned}.`));
 
     // ---- the independent SQL definition of open and overdue
     const [{ n: sqlOpen }] = await sql(`select count(*)::int n from crm.inquiry i join crm.contact c on c.id = i.contact_id join crm.contact_status s on s.id = c.contact_status_id

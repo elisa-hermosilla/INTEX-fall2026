@@ -137,14 +137,21 @@ t.run(async ({ client, signIn, sql }) => {
   t.check('...a key-shaped value starts', start({ AI_MODE: 'claude', ANTHROPIC_API_KEY: key }).status === 0);
   t.check('AI_MODE=mock needs no key', start({ AI_MODE: 'mock', ANTHROPIC_API_KEY: '' }).status === 0);
 
-  // ---------- admins see AI failures on the dashboard
+  // ---------- admins see on the dashboard how many triage calls worked
+  // v0.7: the red "the AI service failed" notice of v0.6 became one line at
+  // the bottom of the AI Triage Accuracy widget.
   const admin = client();
   await signIn(admin, 'admin.demo@example.org');
   const adminHome = (await admin.get('/admin')).text;
-  t.check('the admin dashboard says the AI failed, with the latest message', adminHome.includes('data-ai-trouble') && adminHome.includes('Invalid bearer token'), adminHome.includes('data-ai-trouble') ? '' : 'no line');
+  const [calls] = await sql(`select count(*)::int total, (count(*) filter (where status = 'ok'))::int ok from core.ai_call_log where feature = 'triage' and created_at > now() - interval '24 hours'`);
+  const said = /AI Triage was successful (\d+) out of (\d+) times in the past 24 hours \((\d+)%\)\./.exec(adminHome.replace(/,/g, ''));
+  t.check('the test made failed triage calls', calls.total > calls.ok, JSON.stringify(calls));
+  t.check('the admin dashboard says how many triage calls worked in the past 24 hours', said && Number(said[1]) === calls.ok && Number(said[2]) === calls.total && Number(said[3]) === Math.round((calls.ok / calls.total) * 100), said ? said[0] : 'no line');
+  t.check('...inside the AI Triage Accuracy widget, with a link to the AI call log', (adminHome.split('data-ai-accuracy')[1] || '').split('</section>')[0].includes('data-triage-calls') && adminHome.includes('href="/admin/data/ai-calls"'));
+  t.check('the red notice of v0.6 is gone', !adminHome.includes('data-ai-trouble') && !adminHome.includes('The AI service failed'));
   const staff = client();
   await signIn(staff, 'editor.demo@example.org');
-  t.check('an editor does not see that line', !(await staff.get('/admin')).text.includes('data-ai-trouble'));
+  t.check('an editor does not see that line', !(await staff.get('/admin')).text.includes('data-triage-calls'));
   // ---------- who Assign preselects: the AI's suggestion, then the type's usual owner, then nobody
   const adminId = (await sql(`select id from core.staff_user where email = 'admin.demo@example.org'`))[0].id;
   const plain = await newInquiry(await newContact('preselect.once@example.org'), '3 days');
@@ -164,6 +171,6 @@ t.run(async ({ client, signIn, sql }) => {
   t.check('Assign All preselects the AI suggestion for that inquiry', rowOf(plain).includes(`<option value="${adminId}" selected>`));
   t.check('...and the usual owner for an inquiry the AI could not triage', rowOf(lost).includes('selected>') , rowOf(lost).slice(0, 80));
 
-  await sql(`update core.ai_call_log set created_at = created_at - interval '2 days' where status <> 'ok'`);
-  t.check('the line goes away when the last failure is more than a day old', !(await admin.get('/admin')).text.includes('data-ai-trouble'));
+  await sql(`update core.ai_call_log set created_at = created_at - interval '2 days'`);
+  t.check('with no triage calls in the past 24 hours the line says so', (await admin.get('/admin')).text.includes('No AI Triage calls in the past 24 hours.'));
 });

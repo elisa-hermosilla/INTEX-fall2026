@@ -125,6 +125,24 @@ No page failed, so nothing was changed. The method and its limits are in `docs/t
 
 **For the team to check:** the smallest sizes (140 px full, 96 px compact, 32 px icon) and the clear-space rule are my suggestions, based on the sizes the site uses. Nobody on the design side has confirmed them. The cultural fit text follows the wording in the instructions.
 
+### Added after this report: the dashboard (Dec 3)
+
+Changes Jared asked for after the build. No database change.
+
+- **Four new widgets**, chosen by Jared from a list of ideas:
+  - **Entries to review:** entries waiting for review, oldest upload first. Same rule and number as the tile, the sidebar badge and the Pending tab.
+  - **Inquiries by status:** a count for each of the five statuses, each a link to the inbox filtered to it. Each count is made with the inbox's own filter.
+  - **University board to-do:** applications waiting for a decision and progress reports waiting to be accepted, using the University Board's own two queries.
+  - **Field staff last sync** (admins only): active field workers, longest without a sync first. Never synced, or not for 7 days, is flagged with an icon and words.
+- **Lists show 5 rows and scroll inside the widget.** The link at the bottom is outside the scroll area, so it is always there. A list loads up to 50 rows (it was 10). The height of 5 rows is measured by a small script, because rows differ in height; without JavaScript the list is about 5 rows tall and still scrolls.
+- **Packed layout.** The widgets are in CSS columns, so a widget sits directly under a short one. They read down the first column, then the next, which is different from the old left-to-right rows.
+- **The red "The AI service failed" notice is gone** (it was added in v0.6). In its place the AI Triage Accuracy widget ends with "AI Triage was successful X out of Y times in the past 24 hours (Z%)", or "No AI Triage calls in the past 24 hours." It keeps a link to the AI call log.
+  - It counts triage calls only. The old notice also counted failed draft replies and newsletter drafts, and showed the latest error message; those are now only in the AI call log.
+  - It is plain text at the bottom of the last widget, so a failing AI is easier to miss than with the red notice.
+- **Something the demo data shows:** the seed gives no field worker a sync time, so on a fresh database all of them say "Never synced" until they open the field app.
+
+Tests: new `v07-dashboard` (32 checks). Two older tests were updated for the changes: `crm-01-numbers` (a widget lists up to 50 rows) and `v06-followup-once` (the new line in place of the red notice). @@DASH_TESTS@@
+
 ## A fault found on the way
 
 The v0.4 migration `20261204000700_v04_public` dropped and re-created `report.v_business_monthly_revenue`. Dropping a view drops its grants, and the migration did not give them back. So the roles `srandc_app` and `srandc_readonly` could read every report view except that one.

@@ -265,7 +265,7 @@ Nothing is lost, and nobody gets a repeated email (fixed in version 0.6).
 - Draft replies are not created. Staff write the reply themselves.
 - A donor newsletter is created with its figures and an empty text area.
 
-**How you find out.** Admins see a red line at the top of the dashboard when any AI call failed in the last 24 hours: how many, the latest error message and when. The full list is the AI call log at `/admin/data/ai-calls`, or this query:
+**How you find out.** On the dashboard, the bottom line of the AI Triage Accuracy widget (admins only) says how many triage calls worked in the past 24 hours, for example "AI Triage was successful 0 out of 12 times in the past 24 hours (0%)". A low figure means the AI is failing. The line counts triage calls only; failed draft replies and newsletter drafts show in the AI call log. The error messages are in the AI call log at `/admin/data/ai-calls`, or from this query:
 
 ```sql
 SELECT created_at, feature, model, status, latency_ms, left(error_message, 300) AS error
