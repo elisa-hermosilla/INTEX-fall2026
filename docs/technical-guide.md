@@ -388,9 +388,9 @@ Measured on December 3, 2026 (version 0.7, local test database with the demo dat
 | Pillar page `/pillars/education` | 2.1 s | 2.6 s | 61 KB | Yes |
 | Impact `/impact` | 2.1 s | 2.7 s | 101 KB | Yes |
 | Stories `/stories` | 2.1 s | 2.5 s | 63 KB | Yes |
-| Get Involved `/get-involved` | 1.8 s | 2.4 s | 42 KB | Yes |
-| Contact `/contact` | 1.8 s | 2.4 s | 42 KB | Yes |
-| Field app, first screen `/app/` | 3.0 s | 3.1 s | 89 KB | Yes |
+| Get Involved `/get-involved` | 2.0 s | 2.6 s | 42 KB | Yes |
+| Contact `/contact` | 1.9 s | 2.4 s | 42 KB | Yes |
+| Field app, first screen `/app/` | 3.1 s | 3.1 s | 89 KB | Yes |
 
 What this does not show: it is Chrome's emulation on a fast computer talking to a server on the same machine. A real phone on a real network adds the time to reach the server (more for a visitor far from the AWS region), and a low-cost phone draws more slowly. The map tiles on Impact and photos lower on a page load after the text and are not part of "readable". The second visit to the field app is faster: its files then come from the phone.
 
