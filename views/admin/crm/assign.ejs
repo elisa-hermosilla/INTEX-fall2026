@@ -43,7 +43,7 @@
         <option value="">Choose an owner</option>
         <% owners.forEach(function (o) { %><option value="<%= o.id %>" <%= selected === o.id ? 'selected' : '' %>><%= fullName(o.first_name, o.last_name) %> (<%= o.open_inquiries %> open)</option><% }) %>
       </select>
-      <span class="hint" id="owner-hint"><%= selected ? 'The AI suggested this person. ' : '' %>The new owner is emailed. The number is how many open inquiries each person already has.</span>
+      <span class="hint" id="owner-hint"><%= why === 'ai' ? 'The AI suggested this person. ' : why === 'usual' ? 'This is the usual owner for this type of inquiry. ' : '' %>The new owner is emailed. The number is how many open inquiries each person already has.</span>
       <%- fieldError(errors, 'owner') %>
     </div>
     <div class="button-row">

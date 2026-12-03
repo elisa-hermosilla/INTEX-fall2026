@@ -145,6 +145,25 @@ t.run(async ({ client, signIn, sql }) => {
   const staff = client();
   await signIn(staff, 'editor.demo@example.org');
   t.check('an editor does not see that line', !(await staff.get('/admin')).text.includes('data-ai-trouble'));
+  // ---------- who Assign preselects: the AI's suggestion, then the type's usual owner, then nobody
+  const adminId = (await sql(`select id from core.staff_user where email = 'admin.demo@example.org'`))[0].id;
+  const plain = await newInquiry(await newContact('preselect.once@example.org'), '3 days');
+  const assignPage = async () => (await admin.get(`/admin/inquiries/${plain}/assign`)).text;
+  const selected = (html) => (/<option value="(\d+)" selected>/.exec(html) || [])[1] || null;
+  await sql(`update crm.inquiry_type set default_owner_user_id = null where code = 'donor'`);
+  let html = await assignPage();
+  t.check('Assign with no AI suggestion and no usual owner preselects nobody', selected(html) === null && !html.includes('usual owner for this type'), String(selected(html)));
+  await sql(`update crm.inquiry_type set default_owner_user_id = ? where code = 'donor'`, [editor.id]);
+  html = await assignPage();
+  t.check('...with a usual owner for the type, that person is preselected, and the hint says why', selected(html) === String(editor.id) && html.includes('This is the usual owner for this type of inquiry.'), String(selected(html)));
+  await sql(`insert into crm.ai_triage (inquiry_id, suggested_owner_user_id, decision) values (?, ?, 'pending')`, [plain, adminId]);
+  html = await assignPage();
+  t.check('...and an AI suggestion wins over the usual owner', selected(html) === String(adminId) && html.includes('The AI suggested this person.'), String(selected(html)));
+  const allPage = (await admin.get('/admin/inquiries/assign-all?tab=unassigned')).text;
+  const rowOf = (id) => (new RegExp(`name="row_${id}"[\\s\\S]*?</select>`).exec(allPage) || [''])[0];
+  t.check('Assign All preselects the AI suggestion for that inquiry', rowOf(plain).includes(`<option value="${adminId}" selected>`));
+  t.check('...and the usual owner for an inquiry the AI could not triage', rowOf(lost).includes('selected>') , rowOf(lost).slice(0, 80));
+
   await sql(`update core.ai_call_log set created_at = created_at - interval '2 days' where status <> 'ok'`);
   t.check('the line goes away when the last failure is more than a day old', !(await admin.get('/admin')).text.includes('data-ai-trouble'));
 });

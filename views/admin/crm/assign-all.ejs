@@ -46,7 +46,7 @@
         <tbody>
           <% data.rows.forEach(function (r) { %>
             <% const nm = fullName(r.first_name, r.last_name); %>
-            <% const pick = chosen && Object.hasOwn(chosen, String(r.id)) ? chosen[String(r.id)] : (owners.some((o) => o.id === r.suggested) ? r.suggested : null); %>
+            <% const pick = chosen && Object.hasOwn(chosen, String(r.id)) ? chosen[String(r.id)] : (r.preselect || null); %>
             <tr>
               <th scope="row"><%= nm %><% if (r.more > 0) { %><br><span class="small muted">+ <%= r.more %> more unassigned <%= r.more === 1 ? 'inquiry' : 'inquiries' %></span><% } %></th>
               <td><%= r.type_label %></td>

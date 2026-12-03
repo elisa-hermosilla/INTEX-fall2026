@@ -266,7 +266,7 @@ module.exports = [
   lookupList('contact-statuses', 'crm.contact_status', 'Contact statuses', 'contact status', { canCreate: false }),
   lookupList('inquiry-types', 'crm.inquiry_type', 'Inquiry types', 'inquiry type', {
     use: 'The kinds of inquiry people can send, and the staff member who usually owns each kind.',
-    extra: [{ name: 'default_owner_user_id', label: 'Usual owner', type: 'select', lookup: CRM_STAFF, hint: 'Gets new inquiries of this type when AI triage suggests nobody. Leave empty for Unassigned.' }],
+    extra: [{ name: 'default_owner_user_id', label: 'Usual owner', type: 'select', lookup: CRM_STAFF, hint: 'Preselected in Assign and Assign All when AI triage suggests nobody. Nothing is assigned automatically.' }],
   }),
   lookupList('support-types', 'crm.support_type', 'Types of support', 'support type', { use: 'The “How would you like to help?” choices on the inquiry form.' }),
   lookupList('giving-ranges', 'crm.giving_range', 'Giving ranges', 'giving range', { use: 'The gift size choices donors pick from on the inquiry form.' }),

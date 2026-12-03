@@ -323,16 +323,30 @@ function messageStart(text) {
   return lines.length > 400 ? `${lines.slice(0, 400).trimEnd()}...` : lines;
 }
 
+// Who the Assign and Assign All pop-ups preselect (v0.6, now that nothing is
+// assigned automatically): the AI's suggested owner; if there is none, the
+// inquiry type's usual owner; if that is empty too, nobody. Either must still
+// be someone who can own inquiries. `why` feeds the hint under the select.
+function preselectOwner(row, owners) {
+  const can = (id) => Boolean(id) && owners.some((o) => o.id === id);
+  if (can(row.suggested)) return { id: row.suggested, why: 'ai' };
+  if (can(row.usual_owner)) return { id: row.usual_owner, why: 'usual' };
+  return { id: null, why: null };
+}
+
 async function renderAssign(res, preview, { back, errors = {}, selected = null }) {
   const owners = await crm.ownerChoices(res.req.user, null);
-  const suggested = owners.some((o) => o.id === preview.suggested) ? preview.suggested : null;
-  return show(res, 'admin/crm/assign', { title: errors.owner ? errorTitle('Assign inquiry', errors) : 'Assign inquiry', section: 'inquiries', preview: { ...preview, message: messageStart(preview.message) }, owners, selected: selected === null ? suggested : selected, back, errors });
+  const pre = preselectOwner(preview, owners);
+  // After an error the select shows what the person chose, and the hint no longer claims a suggestion.
+  const chosen = selected === null ? pre : { id: selected, why: null };
+  return show(res, 'admin/crm/assign', { title: errors.owner ? errorTitle('Assign inquiry', errors) : 'Assign inquiry', section: 'inquiries', preview: { ...preview, message: messageStart(preview.message) }, owners, selected: chosen.id, why: chosen.why, back, errors });
 }
 
 router.get('/inquiries/assign-all', canEdit, async (req, res) => {
   const filters = crm.parseFilters(req.query, req.user);
   const params = crm.filterParams(filters);
   const [data, owners] = await Promise.all([crm.assignAllRows(filters), crm.ownerChoices(req.user, null)]);
+  for (const r of data.rows) r.preselect = preselectOwner(r, owners).id;
   return show(res, 'admin/crm/assign-all', { title: 'Assign all', section: 'inquiries', data, owners, back: `/admin/inquiries${qs({ tab: 'unassigned', ...params })}`, chosen: null, errors: {} });
 });
 
