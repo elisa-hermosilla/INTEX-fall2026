@@ -160,7 +160,7 @@ Tests: new `v07-dashboard` (33 checks). Two older tests were updated for the cha
 - **This only helps once v0.7 is on AWS**, and an iPhone never updates the icon of an app already on the home screen: remove it and add it again. Until then, on the device that shows the old icon: press Ctrl+F5 on the site for the tab icon, and remove and reinstall the field app.
 - **Not changed:** the artwork. The installed-app icons `icon-192.png` and `icon-512.png` have transparent rounded corners on purpose (v0.5); the maskable icon (Android) and the Apple icon are on solid white. A desktop computer uses the first kind, so an app installed from desktop Chrome has transparent corners while the same app on a phone has a white background. If that is the difference Jared saw, the fix is to build those two from the white-background artwork; say so and I will change it.
 
-@@FINAL_TESTS@@
+**Tests after all the additions above.** The full regression suite ran on the final code: 2,015 checks passed in 78 test files, and two of my own test files were wrong. `v06-followup-once` did not start (a variable named twice when I rewrote its checks for the new line), and one check in `v07-pages` still expected no link in the accuracy widget. Both were corrected and pass when run by themselves (42 and 31 checks); the full suite was not run a third time after that. The six acceptance tests pass (field sync 22 of 22, edit conflict 14 of 14, switch apps 13 of 13, password reset 18 of 18, roles 13 of 13, handoff 6 of 6), the page weights are unchanged (field app 84 KB), and the fresh clone check passes.
 
 ## A fault found on the way
 

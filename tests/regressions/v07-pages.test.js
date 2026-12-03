@@ -168,7 +168,7 @@ t.run(async ({ client, signIn, sql, launch, base }) => {
   t.check('type 75%, pillar 50%, spam 100%, owner 25%', figure('type') === '75%' && figure('pillar') === '50%' && figure('spam') === '100%' && figure('owner') === '25%', ['type', 'pillar', 'spam', 'owner'].map(figure).join(' '));
   const since = fmtDateNumeric(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000));
   t.check('the note says "Based on 8 reviewed inquiries since MM/DD/YYYY."', card.includes(`Based on 8 reviewed inquiries since ${since}.`), since);
-  t.check('nothing else: no table, chart or link in the card', !/<table|<svg|<a /.test(card));
+  t.check('nothing else: no table or chart, and one link (the AI call log)', !/<table|<svg/.test(card) && (card.match(/<a /g) || []).length === 1 && card.includes('href="/admin/data/ai-calls"'));
 
   // Home with nothing approved: the line is left out (done last; it empties the public results).
   await sql(`update field.field_entry set review_status_id = (select id from field.review_status where code = 'pending') where review_status_id = (select id from field.review_status where code = 'approved')`);

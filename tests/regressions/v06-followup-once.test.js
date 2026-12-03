@@ -143,10 +143,10 @@ t.run(async ({ client, signIn, sql }) => {
   const admin = client();
   await signIn(admin, 'admin.demo@example.org');
   const adminHome = (await admin.get('/admin')).text;
-  const [calls] = await sql(`select count(*)::int total, (count(*) filter (where status = 'ok'))::int ok from core.ai_call_log where feature = 'triage' and created_at > now() - interval '24 hours'`);
+  const [dayCalls] = await sql(`select count(*)::int total, (count(*) filter (where status = 'ok'))::int ok from core.ai_call_log where feature = 'triage' and created_at > now() - interval '24 hours'`);
   const said = /AI Triage was successful (\d+) out of (\d+) times in the past 24 hours \((\d+)%\)\./.exec(adminHome.replace(/,/g, ''));
-  t.check('the test made failed triage calls', calls.total > calls.ok, JSON.stringify(calls));
-  t.check('the admin dashboard says how many triage calls worked in the past 24 hours', said && Number(said[1]) === calls.ok && Number(said[2]) === calls.total && Number(said[3]) === Math.round((calls.ok / calls.total) * 100), said ? said[0] : 'no line');
+  t.check('the test made failed triage calls', dayCalls.total > dayCalls.ok, JSON.stringify(dayCalls));
+  t.check('the admin dashboard says how many triage calls worked in the past 24 hours', said && Number(said[1]) === dayCalls.ok && Number(said[2]) === dayCalls.total && Number(said[3]) === Math.round((dayCalls.ok / dayCalls.total) * 100), said ? said[0] : 'no line');
   t.check('...inside the AI Triage Accuracy widget, with a link to the AI call log', (adminHome.split('data-ai-accuracy')[1] || '').split('</section>')[0].includes('data-triage-calls') && adminHome.includes('href="/admin/data/ai-calls"'));
   t.check('the red notice of v0.6 is gone', !adminHome.includes('data-ai-trouble') && !adminHome.includes('The AI service failed'));
   const staff = client();
