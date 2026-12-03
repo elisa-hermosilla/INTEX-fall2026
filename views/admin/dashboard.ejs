@@ -16,6 +16,16 @@
   </div>
 </div>
 
+<% if (aiTrouble) { %>
+  <%# Admins only (v0.6). Not role="alert": it is there on every load while the trouble lasts, and must not interrupt a screen reader each time. %>
+  <p class="alert alert-error" data-ai-trouble>
+    <strong>The AI service failed <%= aiTrouble.count === 1 ? 'once' : `${fmtNumber(aiTrouble.count)} times` %> in the last 24 hours.</strong>
+    Latest, <%= fmtDateTime(aiTrouble.at) %>: <%= aiTrouble.message %>
+    New inquiries are still saved and answered; they arrive without a triage suggestion.
+    <a href="/admin/data/ai-calls">Open the AI call log</a>
+  </p>
+<% } %>
+
 <div class="stat-grid">
   <%# Each number is the number of rows of the list its card opens (one shared definition: src/db/queries/crm.js). %>
   <a class="stat" href="/admin/inquiries?tab=all&amp;show=open">

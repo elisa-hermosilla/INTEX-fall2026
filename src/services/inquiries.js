@@ -5,15 +5,19 @@
 //   1. The submitter is matched to one contact by email (repeat submitters
 //      become one contact; a Closed contact reopens to New).
 //   2. The inquiry is saved. The submitter never waits for the steps below.
-//   3. In the background: AI triage, then the auto-reply, then an owner is
-//      chosen and emailed. If the AI is unavailable the inquiry simply shows
-//      "Not triaged" with a Retry button.
+//   3. In the background: AI triage, then the auto-reply. If the AI is
+//      unavailable the inquiry simply shows "Not triaged" with a Retry button.
 //
-// Owner rules (team decision):
-//   - a contact that already has an owner keeps them;
-//   - otherwise the AI's suggested owner;
-//   - otherwise the inquiry type's default owner;
-//   - otherwise Unassigned (shown on every editor's and admin's dashboard).
+// Owner rules (team decision, changed in v0.6):
+//   - a contact that already has an owner keeps them, and that owner is
+//     emailed about the new inquiry;
+//   - every other new inquiry stays Unassigned (shown on every editor's and
+//     admin's dashboard) until staff assign it. The AI's suggested owner, or
+//     else the inquiry type's usual owner, is only preselected in the Assign
+//     and Assign All pop-ups.
+//
+// Each follow-up email is sent at most once per inquiry (v0.6): see
+// claimEmail() below.
 
 const config = require('../config');
 const knex = require('../db/knex');
@@ -293,7 +297,19 @@ async function runTriage(inquiryId, triggeredBy = null) {
     },
     triggeredBy
   );
-  if (!result.ok) return null;
+  if (!result.ok) {
+    // v0.6: a failed call is counted on the inquiry, so recovery can wait
+    // between tries and stop after TRIAGE_ATTEMPTS. Before this nothing was
+    // recorded and recovery re-ran the whole follow-up every 10 minutes.
+    const [counted] = await knex('inquiry').where({ id: inquiryId })
+      .update({ triage_attempts: knex.raw('triage_attempts + 1'), triage_last_attempt_at: knex.fn.now() })
+      .returning('triage_attempts');
+    // Exactly at the limit, one note tells staff no suggestion is coming.
+    if (counted && counted.triage_attempts === TRIAGE_ATTEMPTS) {
+      await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: 'AI triage was unavailable; assign by hand.' });
+    }
+    return null;
+  }
 
   const d = result.data;
   const byCode = (list, code) => (list.find((x) => x.code === code) || {}).id || null;
@@ -314,8 +330,8 @@ async function runTriage(inquiryId, triggeredBy = null) {
   return { ...row, reason: d.reason };
 }
 
-/** Sets a contact's owner and emails them. Pass req for the audit log (null for automatic assignment). */
-async function assignOwner(contactId, ownerId, req, { inquiryId = null, automatic = false } = {}) {
+/** Sets a contact's owner and emails them. Pass req for the audit log. Only staff assign owners since v0.6. */
+async function assignOwner(contactId, ownerId, req, { inquiryId = null } = {}) {
   // The new owner's sidebar badge changes (LOAD-08).
   navCounts.clear();
   const contact = await knex('contact').where({ id: contactId }).first();
@@ -327,13 +343,14 @@ async function assignOwner(contactId, ownerId, req, { inquiryId = null, automati
     table: 'crm.contact',
     recordId: contactId,
     userId: req && req.user ? req.user.id : null,
-    summary: owner ? `${automatic ? 'Automatically assigned' : 'Assigned'} ${contact.first_name} ${contact.last_name} to ${owner.first_name} ${owner.last_name}` : `Removed the owner of ${contact.first_name} ${contact.last_name}`,
+    summary: owner ? `Assigned ${contact.first_name} ${contact.last_name} to ${owner.first_name} ${owner.last_name}` : `Removed the owner of ${contact.first_name} ${contact.last_name}`,
     changes: { owner_user_id: [contact.owner_user_id, owner ? owner.id : null] },
   });
-  if (owner) await notifyOwner(owner, contact, inquiryId, automatic ? 'A new inquiry was assigned to you' : 'An inquiry was assigned to you');
+  if (owner) await notifyOwner(owner, contact, inquiryId, 'An inquiry was assigned to you');
 }
 
-async function notifyOwner(owner, contact, inquiryId, subject) {
+// existingId: an email_message row already claimed for this email (see claimEmail).
+async function notifyOwner(owner, contact, inquiryId, subject, existingId = null) {
   const link = inquiryId ? `${config.appBaseUrl}/admin/inquiries/${inquiryId}` : `${config.appBaseUrl}/admin/contacts/${contact.id}`;
   // A contact staff added by hand never sent an inquiry, so the notice says who
   // added them instead (v0.4, CRM-11). A contact that did write in keeps the usual wording.
@@ -345,44 +362,79 @@ async function notifyOwner(owner, contact, inquiryId, subject) {
     addedBy: adder ? [adder.first_name, adder.last_name].filter(Boolean).join(' ') : null,
     link,
   });
-  await email.send({ to: owner.email, ...message, contactId: contact.id, inquiryId });
-  await knex('contact_note').insert({ contact_id: contact.id, author_user_id: null, body: `${owner.first_name} ${owner.last_name} was notified by email.` });
+  const sent = await email.send({ to: owner.email, ...message, contactId: contact.id, inquiryId, existingId });
+  // The note says what happened (v0.6): it used to claim "notified" even when the send failed.
+  const body = sent.ok ? `${owner.first_name} ${owner.last_name} was notified by email.` : `The email to notify ${owner.first_name} ${owner.last_name} failed. Tell them yourself.`;
+  await knex('contact_note').insert({ contact_id: contact.id, author_user_id: null, body });
+}
+
+// How many failed AI triage calls an inquiry may have before recovery stops asking.
+const TRIAGE_ATTEMPTS = 3;
+// Any fixed numbers: they only have to differ from other advisory locks the app takes.
+const RECOVERY_LOCK = 40413;
+const EMAIL_CLAIM_LOCK = 40414;
+
+/**
+ * Claims the one auto-reply or the one "new inquiry" owner notice of an
+ * inquiry (v0.6). Returns the id of a new "queued" email_message row to send
+ * with, or null when that email already went out or is being sent.
+ *
+ * Why a claim and not a plain "was it sent?" check: the follow-up can run for
+ * the same inquiry in several places at once (the first run, recovery, "This
+ * is not spam", a second copy of the app). The check and the insert happen
+ * under one short database lock per inquiry, so only one of them gets the row
+ * and the others send nothing. The lock is released before the email is sent,
+ * so no connection is held while the mail service answers.
+ *
+ * A row with status "failed" does not block: "This is not spam" may try again.
+ */
+async function claimEmail(inquiryId, type, to, contactId) {
+  return knex.transaction(async (trx) => {
+    await trx.raw('select pg_advisory_xact_lock(?, ?)', [EMAIL_CLAIM_LOCK, inquiryId]);
+    const before = await trx('email_message').where({ inquiry_id: inquiryId, email_type: type }).whereNot({ status: 'failed' }).first('id');
+    if (before) return null;
+    // Subject and body are filled in by email.send(); the columns cannot be empty.
+    const [row] = await trx('email_message')
+      .insert({ to_email: to, email_type: type, subject: '(being sent)', body: '(being sent)', contact_id: contactId, inquiry_id: inquiryId, status: 'queued' })
+      .returning('id');
+    return row.id;
+  });
 }
 
 // The background steps after an inquiry is saved.
 //
-// reuseTriage: true is for "This is not spam" (v0.4, CRM-09). The inquiry was
-// triaged when it arrived and its follow-up was skipped because it was
-// flagged as spam; now staff cleared the flag, so the skipped steps run
-// without asking the AI again (which could flag it as spam a second time).
-// Each step is skipped if its email already went out, so clearing the flag
-// twice never sends a second auto-reply or a second owner notice.
+// reuseTriage: true means "do not ask the AI". It is used by "This is not
+// spam" (v0.4, CRM-09: the inquiry was triaged when it arrived, and asking
+// again could flag it as spam a second time) and by recovery, which runs
+// triage as its own separate job (v0.6).
+//
+// Every email step claims its email first (claimEmail), whatever the caller,
+// so running this any number of times sends one auto-reply and at most one
+// owner notice. Before v0.6 that check was skipped unless reuseTriage was
+// set, and recovery re-sent both emails every 10 minutes while the AI was down.
 async function afterCreate(inquiryId, { reuseTriage = false } = {}) {
-  const triage = reuseTriage ? await knex('ai_triage').where({ inquiry_id: inquiryId }).first() : await runTriage(inquiryId);
+  if (!reuseTriage) await runTriage(inquiryId);
   const inquiry = await loadInquiry(inquiryId);
   if (!inquiry || inquiry.is_spam) return; // no auto-reply and no owner email for spam
-  const alreadySent = async (type) => reuseTriage && Boolean(await knex('email_message').where({ inquiry_id: inquiryId, email_type: type }).whereNot({ status: 'failed' }).first('id'));
 
   // The reply does not quote the message back (SEC-14): it says only that we
-  // received it. It is skipped when it already went out (CRM-09: the
-  // follow-up can run again after "This is not spam").
-  if (!(await alreadySent('auto_reply'))) {
+  // received it.
+  const replyId = await claimEmail(inquiryId, 'auto_reply', inquiry.email, inquiry.contact_id);
+  if (replyId) {
     const receipt = await renderEmail('auto_reply', { firstName: inquiry.first_name });
-    await email.send({ to: inquiry.email, ...receipt, contactId: inquiry.contact_id, inquiryId });
-    await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: 'Auto-reply sent to submitter.' });
+    const sent = await email.send({ to: inquiry.email, ...receipt, contactId: inquiry.contact_id, inquiryId, existingId: replyId });
+    await knex('contact_note').insert({ contact_id: inquiry.contact_id, author_user_id: null, body: sent.ok ? 'Auto-reply sent to submitter.' : 'Auto-reply failed. The submitter did not get a confirmation email.' });
   }
 
+  // v0.6: no owner is chosen here any more. A returning contact keeps their
+  // owner, who is told about the new inquiry; everyone else waits in
+  // Unassigned for staff (Assign, Assign All).
   const contact = await knex('contact').where({ id: inquiry.contact_id }).first();
-  if (contact.owner_user_id) {
-    const owner = await knex('staff_user').where({ id: contact.owner_user_id, is_active: true }).first();
-    if (owner && !(await alreadySent('owner_notification'))) await notifyOwner(owner, contact, inquiryId, 'New inquiry from one of your contacts');
-    return;
-  }
-  const candidates = (await ownerCandidates()).map((o) => o.id);
-  const suggested = triage && candidates.includes(triage.suggested_owner_user_id) ? triage.suggested_owner_user_id : null;
-  const fallback = candidates.includes(inquiry.default_owner_user_id) ? inquiry.default_owner_user_id : null;
-  const ownerId = suggested || fallback;
-  if (ownerId) await assignOwner(contact.id, ownerId, null, { inquiryId, automatic: true });
+  if (!contact.owner_user_id) return;
+  const owner = await knex('staff_user').where({ id: contact.owner_user_id, is_active: true }).first();
+  if (!owner) return;
+  const noticeId = await claimEmail(inquiryId, 'owner_notification', owner.email, contact.id);
+  if (noticeId) await notifyOwner(owner, contact, inquiryId, 'New inquiry from one of your contacts', noticeId);
 }
 
 /**
@@ -656,54 +708,70 @@ async function settle(limitMs = 20000) {
 }
 
 /**
- * Runs the follow-up for inquiries from the last 24 hours that never got
- * one: no triage at all, or (not spam) no auto-reply ever attempted.
+ * Picks up inquiries from the last 24 hours whose follow-up did not finish.
+ * Two separate jobs since v0.6, so a failing AI can never cause an email:
+ *
+ *   1. Needs triage: no crm.ai_triage row, fewer than TRIAGE_ATTEMPTS failed
+ *      calls, and at least 10 minutes since the last try. Asks the AI only.
+ *      It sends nothing.
+ *   2. Needs an auto-reply: not spam and no auto-reply row at all. Runs the
+ *      email steps only. It never asks the AI.
  *
  * - Inquiries younger than two minutes are left alone: their own follow-up
  *   is probably still running.
  * - An auto-reply that was tried and FAILED is not retried here; the note on
  *   the contact says "Auto-reply failed" and staff decide. Retrying every 10
  *   minutes would fill the email log while the mail service is down.
- * - With more than one copy of the app running, a database lock per inquiry
- *   makes sure only one copy picks each inquiry up, so nobody gets two replies.
+ * - With more than one copy of the app running: triage is claimed by an
+ *   atomic update of triage_last_attempt_at (only one copy's update matches),
+ *   and each email is claimed in claimEmail(). Nobody gets two replies.
+ *
+ * Returns how many inquiries it did something for.
  */
 async function recoverMissed() {
-  const missed = await knex('inquiry as i')
+  const recent = () => knex('inquiry as i')
     .join('contact as c', 'c.id', 'i.contact_id')
-    .leftJoin('ai_triage as t', 't.inquiry_id', 'i.id')
     .whereRaw("i.submitted_at > now() - interval '24 hours'")
     .whereRaw("i.submitted_at < now() - interval '2 minutes'")
     .whereNull('c.erased_at')
     .whereNull('c.archived_at')
-    .where((w) => {
-      w.whereNull('t.id').orWhere((x) => x.where('i.is_spam', false).whereNotExists(
-        knex('email_message as m').whereRaw('m.inquiry_id = i.id').where('m.email_type', 'auto_reply').select(knex.raw('1')),
-      ));
-    })
     .orderBy('i.id')
-    .limit(50)
-    .select('i.id', knex.raw('t.id is not null as triaged'));
-  let done = 0;
-  for (const row of missed) {
-    // The lock lasts as long as this transaction, which stays open while the follow-up runs.
-    await knex.transaction(async (trx) => {
-      const lock = await trx.raw('select pg_try_advisory_xact_lock(?, ?) as mine', [RECOVERY_LOCK, row.id]);
-      if (!lock.rows[0].mine) return;
-      // Looked at again under the lock: another copy may have just finished it.
-      const now = await trx.raw(`select (select count(*) from ai_triage t where t.inquiry_id = ?)::int as triaged,
-                                        (select count(*) from email_message m where m.inquiry_id = ? and m.email_type = 'auto_reply')::int as replied`, [row.id, row.id]);
-      const { triaged, replied } = now.rows[0];
-      if (triaged && replied) return;
-      // A triaged inquiry keeps its triage (the AI is not asked twice); each email step is skipped if it already went out.
-      await afterCreate(row.id, { reuseTriage: Boolean(triaged) });
-      done += 1;
-    }).catch((err) => console.error(`Inquiry ${row.id} recovery failed: ${err.message}`));
+    .limit(50);
+  const touched = new Set();
+  const failed = (id) => (err) => console.error(`Inquiry ${id} recovery failed: ${err.message}`);
+
+  // Job 1 comes first: a spam verdict must be known before job 2 decides to reply.
+  const due = (q) => q
+    .whereNotExists(knex('ai_triage as t').whereRaw('t.inquiry_id = i.id').select(knex.raw('1')))
+    .where('i.triage_attempts', '<', TRIAGE_ATTEMPTS)
+    .where((w) => w.whereNull('i.triage_last_attempt_at').orWhereRaw("i.triage_last_attempt_at < now() - interval '10 minutes'"));
+  for (const id of await due(recent()).pluck('i.id')) {
+    // The claim: the same conditions again in one UPDATE. A second copy of the
+    // app (or a second run) matches no row and moves on.
+    const claimed = await due(knex('inquiry as i').where('i.id', id)).update({ triage_last_attempt_at: knex.fn.now() }).catch(failed(id));
+    if (!claimed) continue;
+    await runTriage(id).catch(failed(id));
+    touched.add(id);
   }
+
+  const unanswered = await recent()
+    .where('i.is_spam', false)
+    .whereNotExists(knex('email_message as m').whereRaw('m.inquiry_id = i.id').where('m.email_type', 'auto_reply').select(knex.raw('1')))
+    .pluck('i.id');
+  for (const id of unanswered) {
+    // One copy at a time per inquiry; the lock lasts as long as this transaction.
+    await knex.transaction(async (trx) => {
+      const lock = await trx.raw('select pg_try_advisory_xact_lock(?, ?) as mine', [RECOVERY_LOCK, id]);
+      if (!lock.rows[0].mine) return;
+      await afterCreate(id, { reuseTriage: true });
+      touched.add(id);
+    }).catch(failed(id));
+  }
+
+  const done = touched.size;
   if (done) console.log(`Ran the follow-up for ${done} inquir${done === 1 ? 'y' : 'ies'} that had been missed.`);
   return done;
 }
-// Any fixed number: it only has to differ from other advisory locks the app takes.
-const RECOVERY_LOCK = 40413;
 
 module.exports = {
   settle,
@@ -721,5 +789,6 @@ module.exports = {
   acceptTriage,
   changeTriage,
   recordTriageOverride,
+  TRIAGE_ATTEMPTS,
   OVERDUE_AFTER_DAYS: 5,
 };

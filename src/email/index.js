@@ -88,8 +88,23 @@ async function sendWithConsole({ to, subject, text, html, type, headers }) {
  * signing in. Returns { ok: true, id, devFile } on success.
  */
 async function send({ to, subject, text, html = null, headers = null, replyTo = null, type = 'other', contactId = null, inquiryId = null, sentByUserId = null, storedBody = null, existingId = null }) {
-  let rowId = null;
+  let rowId = existingId;
   try {
+    // v0.6: an email with nothing in it is never sent. A template or caller
+    // that produced an empty subject, text or HTML part is a bug, and a blank
+    // email from SR&C is worse than none. It is recorded as "failed" (so the
+    // email log shows it) and reported in the server log.
+    const blank = (value) => typeof value !== 'string' || value.trim() === '';
+    const missing = [blank(subject) && 'subject', blank(text) && 'text', html !== null && blank(html) && 'HTML'].filter(Boolean);
+    if (missing.length) {
+      const reason = `Refused to send an empty email (type ${type}): no ${missing.join(', no ')}.`;
+      const shown = { subject: blank(subject) ? '(empty)' : String(subject).slice(0, 200), body: blank(text) ? '(empty)' : text, status: 'failed' };
+      if (existingId) await knex('email_message').where({ id: existingId }).update(shown);
+      else [{ id: rowId }] = await knex('email_message').insert({ to_email: to, email_type: type, contact_id: contactId, inquiry_id: inquiryId, sent_by_user_id: sentByUserId, ...shown }).returning('id');
+      console.error(reason);
+      return { ok: false, id: rowId, error: reason };
+    }
+
     // existingId (v0.4): the Donor Newsletter writes one "queued" row per
     // subscriber before sending. That row is completed here instead of adding a second one.
     const [row] = existingId ? await knex('email_message').where({ id: existingId }).update({ to_email: to, subject: String(subject).slice(0, 200), body: text }).returning('id') : await knex('email_message')

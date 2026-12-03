@@ -394,7 +394,9 @@ router.get('/inquiries/:id', async (req, res, next) => {
 
 // Marking spam stops the inquiry counting as waiting. Clearing the flag
 // ("This is not spam") runs the follow-up that was skipped while it was
-// flagged: the auto-reply, the owner assignment and the owner email (CRM-09).
+// flagged: the auto-reply, and the email to the contact's owner if they have
+// one (CRM-09). Since v0.6 no owner is assigned here: the inquiry waits in
+// Unassigned like any other new inquiry.
 router.post('/inquiries/:id/spam', canEdit, async (req, res, next) => {
   const id = toId(req.params.id);
   const inquiry = id && (await knex('inquiry').where({ id }).first());
@@ -423,7 +425,7 @@ router.post('/inquiries/:id/spam', canEdit, async (req, res, next) => {
   }
   try {
     await inquiries.afterCreate(id, { reuseTriage: true });
-    req.flash('success', 'Marked as not spam. The follow-up that was skipped has now run: the auto-reply was sent and the owner was assigned and emailed.');
+    req.flash('success', 'Marked as not spam. The follow-up that was skipped has now run: the auto-reply was sent. If the contact has no owner yet, assign one.');
   } catch (err) {
     console.error(`Inquiry ${id}: the follow-up after "not spam" failed: ${err.message}`);
     req.flash('error', 'Marked as not spam, but the follow-up could not finish. Reply to the sender yourself, or try again later.');
