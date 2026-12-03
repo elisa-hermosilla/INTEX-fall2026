@@ -171,7 +171,7 @@ router.post('/projects/:id/active', requireAdmin, async (req, res, next) => {
 // Where to return to after saving: the page the admin came from, when it is
 // a Projects page of this site; otherwise the project's own page.
 function backTo(value, fallback) {
-  return typeof value === 'string' && /^\/admin\/projects(\/|\?|$)/.test(value) && !value.includes('//') && !value.includes('\') ? value : fallback;
+  return typeof value === 'string' && /^\/admin\/projects(\/|\?|$)/.test(value) && !value.includes('//') && !value.includes('\\') ? value : fallback;
 }
 
 async function staffChoices(project) {
