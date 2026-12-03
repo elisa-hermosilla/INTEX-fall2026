@@ -102,7 +102,7 @@ Regression tests make junk rows and break things on purpose, so they never run a
 
 The private server listens only on 127.0.0.1, port 54331, and its files are in the temporary folder `srandc-testdb`. It never reads `DATABASE_URL`. Useful commands: `npm run testdb -- start`, `build`, `clone <name>`, `migrate <name>`, `url <name>`, `stop` and `destroy` (stops it and deletes its files). `node tests/run-local.js <name> <script>` runs any other test script against a fresh local copy.
 
-The other test commands (`test:field-sync`, `test:conflict`, `test:handoff`, `test:reset`, `test:roles`, `test:switch`, `test:weight`) use the database in `.env` and need Google Chrome. Run them through `tests/run-local.js` to keep them off the shared database.
+The other test commands (`test:field-sync`, `test:conflict`, `test:handoff`, `test:reset`, `test:roles`, `test:switch`, `test:weight`, `test:slow3g`) use the database in `.env` and need Google Chrome. Run them through `tests/run-local.js` to keep them off the shared database.
 
 ### Clean up old records
 

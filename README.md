@@ -99,8 +99,10 @@ The baseline SQL script creates no account (since version 0.7; it used to create
 | `npm run test:roles` | Check: where each role lands after sign-in, and that only Field staff can use the field app |
 | `npm run test:switch` | Acceptance test: a person with both an admin role and Field staff goes from the field app to the admin site and back with no redirect loop, and an entry waiting on the phone survives (needs Chrome) |
 | `npm run test:weight` | Measures first-load size of the field app and public pages against the 1 MB budget |
+| `npm run test:slow3g` | Loads the key pages on an emulated slow 3G connection (400 kbit/s, 400 ms delay) and checks the heading and first paragraph are readable within 5 seconds |
 | `node tests/run-local.js <name> <script>` | Runs any test script against a fresh copy of the private local database instead of the shared one, for example `node tests/run-local.js acc tests/handoff.test.js` |
 | `npm run ai:accuracy` | Runs AI triage on the seeded inquiries and writes `docs/ai-accuracy-results.md` |
+| `npm run create-admin` | Creates an admin account from the command line: asks for the name, email and password. For the first admin of a new database |
 | `npm run check:clone` | Clones the current branch into a temporary folder, runs `npm ci` and loads the app, to prove a fresh clone works |
 | `npm run brand:build` | Rebuilds the logo, favicon and app icons in `public/brand/` from the artwork in `project-instructions/Logos/` (only needed when the artwork changes) |
 

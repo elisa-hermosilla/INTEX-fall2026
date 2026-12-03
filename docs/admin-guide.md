@@ -184,6 +184,7 @@ For each new inquiry the AI suggests a type, a pillar, a likely value, whether i
 - **Nothing is sent automatically.** A draft reply goes out only when you edit it and select Send.
 - If the AI is not available, the inquiry shows **Not triaged** with a **Retry** button. Everything else still works: the sender still gets the automatic reply, once. The app tries the AI again by itself, up to three times, ten minutes apart. If it still fails, a note on the contact says "AI triage was unavailable; assign by hand."
 - Admins see a red line at the top of the dashboard when the AI failed in the last 24 hours, with the latest error message and a link to the AI call log.
+- Admins also see an **AI Triage Accuracy** card on the dashboard (since version 0.7). It counts the inquiries the AI sorted that staff have reviewed in the last 90 days, and shows how often staff kept the AI's suggestion for the type, the pillar, the spam flag and the owner. "Owner" means staff picked the owner the AI suggested. With fewer than 5 reviewed inquiries it says "Not enough reviewed inquiries yet."
 - Once someone has accepted or changed the suggestion, **Accept** and **Retry** are refused, so a decision is never overwritten. Use **Change** to edit it.
 
 ### Archiving and erasing
@@ -312,6 +313,8 @@ If you try to leave with unsaved changes, the browser asks you first.
 **Only what you changed is published.** A draft remembers the published text it started from. Publishing applies only the fields the draft changed, so a correction made elsewhere in the meantime (for example a board member's title fixed under Manage Data) is not undone.
 
 **Two people at once.** If someone else saved the section you are editing after you opened it, your save is not written. A yellow box shows their text beside yours, and your text stays in the form. Look, adjust if needed, and select **Save Draft** again. Two people editing different sections of the same page do not get in each other's way.
+
+**Contact person.** The Contact page shows a named person above the office details (since version 0.7): name, role, email and an optional phone. Edit them under **Site Management**, **Contact**, **Contact person**, then publish like any other change. Leave the phone empty to hide it. Leave the name empty to show only the office details. A new site shows the placeholder "Name to come" until you enter the real person.
 
 **Contact details.** The email must be an address that can receive mail, and phone numbers must look like phone numbers (digits, spaces, hyphens and brackets, with an optional leading +). The footer and emails show a published change straight away.
 
