@@ -31,7 +31,7 @@ This guide is for Solomon Rise & Care Association (SR&C) staff who use the admin
 The admin site is at `[TBD: site address]/admin`. Field staff use the same account in the SR&C app.
 
 1. Go to the admin site. You are sent to the sign-in page.
-2. Enter your work email and password. Select **Continue**.
+2. Enter your work email and password. Select **Continue**. The eye button inside a password box shows what you typed; select it again to hide it.
 3. Check your email for a 6-digit code. It is valid for 10 minutes.
 4. Enter the code. Select **Verify and sign in**.
 
@@ -114,7 +114,7 @@ Short forms open in a pop-up over the page you are on, so you do not lose your p
 - **Save** saves and closes the pop-up. **Cancel** closes it without saving.
 - You can also close it with the **X** at the top right, the Escape key, or a click outside it.
 - If you typed something and try to close, it asks "Close without saving your changes?" first.
-- If something is wrong, for example a missing name, the message shows inside the pop-up and what you typed stays.
+- If something is wrong, for example a missing name, one short red line at the top says so, and each box with a problem turns red with a few words under it, such as "Required". The cursor goes to the first one. The red goes away as soon as you change the box. Every form on the site works this way (since version 0.6), and what you typed stays.
 
 Long forms still open as full pages: Site Management sections, stories, a Donor Newsletter draft and field entry review.
 
@@ -384,6 +384,7 @@ If someone else saved the same draft while you had it open, your save is not app
 **Projects & Businesses** lists every project and business, on two tabs.
 
 - Select a row to see its details in a pop-up: all its fields, its main photo and the field staff assigned to it.
+- **Manage Staff** (admins, version 0.6), under "Assigned staff" on the details pop-up and on the project's page, opens a list of everyone with the Field staff role. Tick the people who should work on this project, untick the ones who should not, and select **Save**. Only people with the Field staff role are listed; add the role on the person's page under Users & Access first. Someone who was deactivated but is still assigned is listed as "(deactivated)" and stays until you untick them. Removing someone takes the project out of their field app at the next sync; entries they already recorded are kept. The same assignments can still be changed on each person's page.
 - Admins can **Add**, **Edit**, and **Deactivate** or **Reactivate** a project or business. Add and Edit open in a pop-up. Deactivating keeps its history. To find a deactivated one again, open **Filters** and set Status to Deactivated.
 - The list shows 50 rows at a time (Previous and Next at the bottom) and the start of each description; the full text is on the project's own page.
 - A name with no Latin letters or digits still works: the web address name is made up automatically. If two projects would get the same web address, the form says so on the Name field.
@@ -413,7 +414,7 @@ To add a user:
 2. Enter the name and email. Check the roles. For field staff, check the app language and choose their assigned projects.
 3. Leave **Send an invite** chosen and save. They get an email link, valid for 72 hours, to set their own password.
 
-To set a temporary password yourself instead, choose **Set a password now** in the same form. The person must change that password at first sign-in.
+To set a temporary password yourself instead, choose **Set a password now** in the same form. The **Temporary password** box appears only then. The person must change that password at first sign-in. If you type a password and then go back to **Send an invite**, the password is thrown away.
 
 ### Choosing assigned projects
 
