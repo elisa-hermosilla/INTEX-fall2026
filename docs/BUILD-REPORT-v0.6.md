@@ -127,6 +127,15 @@ The logo sits in its own white box with rounded corners and padding, and the box
 - **Header icon:** the color icon with a thin white border built into the picture. The installed-app icons were already the color ones.
 - **New Pijin strings to check (51):** every key starting `step.`, `draft.`, `err.top.`, `err.short.`, `review.`, the new `form.` keys for people, switches and the photo step, and the reworded `form.noPeople`, `err.photoWho` and `err.storyConsent`.
 
+### Added after this report: scroll bars and the sidebar (Dec 3)
+
+Two changes Jared asked for after the build, CSS only:
+
+- **Scroll bars** follow the site's colors instead of the browser's white or black: a teal bar on the page background on the admin site, the sign-in pages and the field app, and a light bar on the teal sidebar. They use the standard `scrollbar-color` property (Chrome, Edge, Firefox); Safari keeps its own bar. Pop-ups keep their hand-drawn bar, now teal. The public site was not changed.
+- **Admin sidebar:** on a computer the box with the person's initials, name, roles and Sign Out stays at the bottom, and only the menu above it scrolls when the window is short. The phone layout is unchanged.
+
+Test: `v06-scrollbars` (15 checks) passes, and so do the 7 related test files run with it (`a11y-*`, `v06-field-steps`, `v06-forms`, `v06-invite-password`, `v06-manage-staff`: 220 checks). The full regression suite was not run again after this change. Checked by eye in Chrome screenshots at 1280 x 520; not on a phone, where Android draws a thin bar over the page.
+
 ## Decisions to review
 
 1. **A draft does not lock a shared phone.** Unsent entries block the next worker until they upload; a draft does not. If another worker signs in and nothing is unsent, the earlier worker's draft is deleted. A draft is only ever opened for the worker who started it.

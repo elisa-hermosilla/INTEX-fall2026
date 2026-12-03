@@ -24,6 +24,13 @@ html {
   scroll-padding-bottom: 96px;
 }
 
+/* v0.6: a teal scroll bar on the page background instead of the browser's
+   white or black one, on screens that do not fit (mostly seen on a computer;
+   phones draw a thin bar over the page). Inherited by the pop-ups too. */
+html {
+  scrollbar-color: var(--accent) var(--canvas);
+}
+
 body {
   margin: 0;
   background: var(--canvas);

@@ -18,6 +18,14 @@
   min-height: 100vh;
 }
 
+/* v0.6: scroll bars in the site's colors instead of the browser's white or
+   black ones: a teal thumb on the page background (above 3:1). The property
+   is inherited, so every scrolling box on the admin site gets the same bar.
+   Browsers that do not know it keep their own bar. */
+html {
+  scrollbar-color: var(--accent) var(--canvas);
+}
+
 /* ---------------------------------------------------------------- sidebar */
 .sidebar {
   background: var(--accent-band);
@@ -184,11 +192,13 @@
     grid-template-columns: 250px minmax(0, 1fr);
   }
 
+  /* v0.6: the sidebar itself no longer scrolls. Only the menu does (see
+     .sidebar nav below), so the box with the person's name and Sign Out is
+     always in view at the bottom, however short the window is. */
   .sidebar {
     position: sticky;
     top: 0;
     height: 100vh;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     padding: var(--space-5) var(--space-3);
@@ -199,6 +209,21 @@
     display: flex;
     flex-direction: column;
     flex: 1;
+    min-height: 0; /* lets the menu inside shrink and scroll */
+  }
+
+  /* The menu takes the room between the logo and the user box and scrolls
+     when it does not fit. The small padding (taken back by the margin) keeps
+     the focus outline of a menu link from being cut off by the scroll area.
+     Its bar is light on the teal band (above 3:1). */
+  .sidebar nav {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--space-1) var(--space-1);
+    margin: 0 calc(-1 * var(--space-1));
+    scrollbar-width: thin;
+    scrollbar-color: var(--on-accent-muted) var(--accent-band);
   }
 
   /* The HTML is closed (A11Y-05); on desktop the content is shown anyway and
@@ -218,8 +243,11 @@
     display: none;
   }
 
+  /* The menu above takes the spare room, so this box sits at the bottom
+     and never scrolls away. */
   .sidebar-user {
-    margin-top: auto;
+    flex: none;
+    margin-top: 0;
   }
 
   .staff-main {
@@ -947,6 +975,15 @@ dialog.modal-wide {
    is set, so those standard properties are only used by browsers that do not
    know the webkit pseudo-elements (Firefox), where the thin bar is already
    clear of the corners. */
+/* v0.6: the page's scrollbar-color is inherited, and Chrome would then
+   ignore the hand-drawn bar below, so it is switched off here in browsers
+   that draw the bar by hand. The thumb is teal like the other bars. */
+@supports selector(::-webkit-scrollbar) {
+  .modal-body {
+    scrollbar-color: auto;
+  }
+}
+
 .modal-body::-webkit-scrollbar {
   width: 12px;
 }
@@ -957,7 +994,7 @@ dialog.modal-wide {
 }
 
 .modal-body::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: var(--accent);
   border-radius: var(--radius-dialog);
   border: 3px solid transparent;
   background-clip: padding-box;
@@ -966,7 +1003,7 @@ dialog.modal-wide {
 @supports not selector(::-webkit-scrollbar) {
   .modal-body {
     scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
+    scrollbar-color: var(--accent) transparent;
   }
 }
 
