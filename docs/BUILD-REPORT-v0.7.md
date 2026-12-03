@@ -162,6 +162,15 @@ Tests: new `v07-dashboard` (33 checks). Two older tests were updated for the cha
 
 **Tests after all the additions above.** The full regression suite ran on the final code: 2,015 checks passed in 78 test files, and two of my own test files were wrong. `v06-followup-once` did not start (a variable named twice when I rewrote its checks for the new line), and one check in `v07-pages` still expected no link in the accuracy widget. Both were corrected and pass when run by themselves (42 and 31 checks); the full suite was not run a third time after that. The six acceptance tests pass (field sync 22 of 22, edit conflict 14 of 14, switch apps 13 of 13, password reset 18 of 18, roles 13 of 13, handoff 6 of 6), the page weights are unchanged (field app 84 KB), and the fresh clone check passes.
 
+### Added after this report: the photo step and the search box (Dec 3)
+
+In the field app's entry form, step 3 (who is in each photo), adding a name or taking one off put the cursor in the search box every time. On a phone that opens the keyboard after each tap.
+
+- Now a tap changes nothing about the search box: it stays active if it was and stays inactive if it was not.
+- For someone using a keyboard, the button they pressed disappears, so the focus moves to the button that took its place, not into the search box.
+- Tests: five new checks in `v06-field-steps` (92 in all). The eight field app regression files (207 checks) and the offline sync acceptance test (22 of 22) pass. The full suite was not run again for this change.
+- Checked in desktop Chrome at phone size only. Whether the keyboard stays closed on a real Android phone or iPhone is not confirmed.
+
 ## A fault found on the way
 
 The v0.4 migration `20261204000700_v04_public` dropped and re-created `report.v_business_monthly_revenue`. Dropping a view drops its grants, and the migration did not give them back. So the roles `srandc_app` and `srandc_readonly` could read every report view except that one.

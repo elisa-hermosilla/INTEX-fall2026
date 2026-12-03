@@ -1444,6 +1444,23 @@
     }
     function personName(person) { return personRowLabel(person, d.people.indexOf(person)); }
 
+    // Adding or taking off a person must not change whether the search box
+    // is active (v0.7). Before, both moved the cursor into the search box,
+    // which opens the on-screen keyboard on a phone after every tap.
+    //   - A tap does not move the focus at all (holdFocus), so the box stays
+    //     active if it was and stays inactive if it was not.
+    //   - Someone using the keyboard had the focus on the button that has now
+    //     gone; it moves to the button that took its place (focusNear), never
+    //     to the search box.
+    function holdFocus(control) {
+      control.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    }
+    function focusNear(list, index) {
+      var buttons = list.querySelectorAll('button');
+      var next = buttons[Math.min(index, buttons.length - 1)] || chips.querySelector('button') || suggest.querySelector('button');
+      if (next) next.focus();
+    }
+
     function paint(keepSearch) {
       var photo = current();
       var n = draftUi.photoIndex + 1;
@@ -1469,11 +1486,14 @@
         chip.appendChild(el('span', 'chip-name', personName(person)));
         chip.appendChild(el('span', 'visually-hidden', ', ' + t(person.consentAt ? 'form.chipAgreed' : 'form.chipSaidNo')));
         var remove = button('chip-remove', '', function () {
+          var hadFocus = document.activeElement === remove;
+          var index = Array.prototype.indexOf.call(chips.querySelectorAll('button'), remove);
           photo.people = photo.people.filter(function (x) { return x !== pid; });
           touchDraft(true);
           paint(true);
-          search.focus();
+          if (hadFocus) focusNear(chips, index);
         });
+        holdFocus(remove);
         remove.setAttribute('aria-label', t('form.removeFromPhoto', { name: personName(person) }));
         remove.innerHTML = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         chip.appendChild(remove);
@@ -1494,7 +1514,13 @@
       suggest.replaceChildren();
       matches.forEach(function (person) {
         var item = el('li');
-        var pick = button('btn btn-outline suggest-item', personName(person), function () { addPerson(person); });
+        var pick = button('btn btn-outline suggest-item', personName(person), function () {
+          var hadFocus = document.activeElement === pick;
+          var index = Array.prototype.indexOf.call(suggest.querySelectorAll('button'), pick);
+          addPerson(person);
+          if (hadFocus) focusNear(suggest, index);
+        });
+        holdFocus(pick);
         item.appendChild(pick);
         suggest.appendChild(item);
       });
@@ -1516,7 +1542,6 @@
       search.value = '';
       paint();
       answered();
-      search.focus();
     }
 
     search.addEventListener('input', paintSuggestions);
