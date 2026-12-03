@@ -332,6 +332,59 @@ input[type='radio'] {
   margin-top: var(--space-1);
 }
 
+/* Password field with a "show password" eye button inside it, on the right
+   (v0.6; public/js/password-toggle.js). The button is 44 px square, the
+   minimum touch target, and the input leaves room for it once the script
+   has shown it. */
+.password-field {
+  position: relative;
+}
+
+.password-field.has-toggle input {
+  padding-right: 48px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.password-toggle[hidden] {
+  display: none;
+}
+
+.password-toggle:hover {
+  color: var(--ink);
+}
+
+/* One icon at a time: the open eye offers "show", the crossed eye "hide". */
+.password-toggle .when-shown,
+.password-toggle[aria-pressed='true'] .when-hidden {
+  display: none;
+}
+
+.password-toggle[aria-pressed='true'] .when-shown {
+  display: inline;
+}
+
+/* Edge draws its own reveal eye; with ours there would be two. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 /* A field with a problem (v0.6): red border, red label, short red message.
    Both ways of marking it are styled: the wrapper class the server adds, and
    aria-invalid on the control itself, so a form that only has the attribute
@@ -349,7 +402,7 @@ textarea[aria-invalid='true'] {
 
 .has-error > label,
 .has-error > legend,
-.field:has(> [aria-invalid='true']) > label {
+.field:has([aria-invalid='true']) > label {
   color: var(--danger);
 }
 

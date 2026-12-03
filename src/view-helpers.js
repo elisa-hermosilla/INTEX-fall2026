@@ -241,6 +241,17 @@ function fieldAria(errors, name, { hint = false, prefix = '' } = {}) {
   return `${bad ? 'aria-invalid="true" ' : ''}${ids ? `aria-describedby="${ids}"` : ''}`.trim();
 }
 
+/**
+ * The "show password" eye button for one password input (v0.6). Put the input
+ * and this button inside <div class="password-field">, and load
+ * /js/password-toggle.js on the page. It starts hidden: the script shows it,
+ * so without JavaScript there is no button that does nothing.
+ * Both icons are in the button; CSS shows the one that fits aria-pressed.
+ */
+function passwordToggle(inputId) {
+  return `<button type="button" class="password-toggle" hidden data-password-toggle aria-controls="${escapeHtml(inputId)}" aria-pressed="false" aria-label="Show password" title="Show password">${icon('eye', { size: 22, cls: 'when-hidden' })}${icon('eye-off', { size: 22, cls: 'when-shown' })}</button>`;
+}
+
 /** Page title with "Error: " in front when the form has problems. */
 function errorTitle(title, errors) {
   return errors && Object.keys(errors).length ? `Error: ${title}` : title;
@@ -256,4 +267,4 @@ function versionField(row) {
   return `<input type="hidden" name="_version" value="${escapeHtml(stale.versionOf(row))}">`;
 }
 
-module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, errorLine, shortError, onceField, versionField };
+module.exports = { icon, escapeHtml, fmtDate, fmtDateTime, localDay, isoDate, fmtNumber, titleCase, fmtMoney, pillClass, qs, fieldError, fieldAria, errorTitle, errorLine, shortError, passwordToggle, onceField, versionField };

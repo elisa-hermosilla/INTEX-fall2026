@@ -5,6 +5,8 @@
 <%# Moves focus to the error summary, also when a pop-up form comes back with errors (A11Y-07). %>
 <script src="/js/form-errors.js" defer></script>
 <script src="/js/admin-modal.js" defer></script>
+<%# The "show password" eye button (v0.6): on every admin page, because a pop-up form can hold a password field. %>
+<script src="/js/password-toggle.js" defer></script>
 <script src="/js/admin-list.js" defer></script>
 <% (locals.scripts || []).forEach(function (src) { %><script src="<%= src %>" defer></script>
 <% }) %>
