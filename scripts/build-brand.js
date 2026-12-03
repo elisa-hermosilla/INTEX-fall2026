@@ -22,9 +22,11 @@
 //   - Every item comes "rounded" and "square". The site uses ROUNDED wherever
 //     it draws the logo itself. SQUARE is used only where the phone rounds
 //     the icon itself: the maskable manifest icon and the Apple touch icon.
-//   - "transparent" files go on the site. "white-background" files are used
-//     only in emails, so the color logo stays readable when a mail program
-//     switches to dark mode.
+//   - Only "transparent" files are used (v0.6). Emails used the
+//     "white-background" logo until a phone in dark mode showed it as a
+//     hard-edged white rectangle cropped tight to the art. The email layout
+//     now draws its own white, rounded, padded box and puts the transparent
+//     logo inside it (views/emails/layout.ejs).
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -42,12 +44,12 @@ const SIZES = [
   // after review the team chose the colored logo over the white one, and its
   // dark lettering cannot be read on teal without the chip.
   ['full-logos/transparent/full-rounded-color.png', 'logo-full-color', 176],
-  // The horizontal logo on a white panel: HTML emails (readable in dark mode).
-  ['full-logos/white-background/full-rounded-color.png', 'logo-email', 220],
+  // The horizontal logo for HTML emails. Transparent: the white comes from
+  // the box the email layout draws around it, which stays white in dark mode.
+  ['full-logos/transparent/full-rounded-color.png', 'logo-email', 220],
   // The stacked logo: sign-in pages.
   ['compact-logos/transparent/compact-rounded-color.png', 'logo-stacked-color', 168],
   // The icon alone.
-  ['icons/transparent/icon-rounded-white.png', 'icon-white', 40], // field app header
   ['icons/transparent/icon-rounded-color.png', 'icon-color', 40], // photo placeholder
   ['icons/transparent/icon-rounded-color.png', 'icon-color-lg', 72], // field app sign-in and install pop-up
 ];
@@ -115,6 +117,27 @@ async function main() {
     await write(`${name}@2x.png`, await png(sharp(source).resize({ width: width * 2 })));
     const { width: w, height: h } = await sharp(source).metadata();
     console.log(`    shown at ${width} x ${Math.round((width * h) / w)}`);
+  }
+
+  // Field app top bar (v0.6): the color icon with a thin white border, so its
+  // teal edge stands out on the teal bar. The border is part of the picture
+  // (not CSS on the image), so it follows the icon's rounded corners exactly:
+  // a white rounded square with the icon set 2 px inside it (at 36 px).
+  {
+    const icon = await trimmed('icons/transparent/icon-rounded-color.png');
+    // The icon's corner radius, measured from the artwork: how far along the
+    // top edge the first solid pixel is.
+    const { data, info } = await sharp(icon).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let corner = 0;
+    while (corner < info.width && data[corner * 4 + 3] < 128) corner += 1;
+    for (const [suffix, size] of [['', 36], ['@2x', 72]]) {
+      const border = Math.round(size / 18); // 2 px at 36
+      const inner = size - border * 2;
+      const radius = (corner / info.width) * inner + border;
+      const plate = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${radius}" fill="${WHITE}"/></svg>`);
+      const inside = await sharp(icon).resize(inner, inner).png().toBuffer();
+      await write(`icon-color-bordered${suffix}.png`, await png(sharp(plate).composite([{ input: inside, top: border, left: border }])));
+    }
   }
 
   // Browser tab icons: the team's own 32 px export, transparent so no white
