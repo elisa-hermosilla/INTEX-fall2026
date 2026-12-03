@@ -1,0 +1,47 @@
+<%#
+  The Contact page's quick message form. Its own partial since v0.6, because
+  the server now also sends it by itself: site.js posts the form in the
+  background, and when there are problems this partial comes back alone (with
+  the problems marked and a fresh one-time token) to replace the form in the
+  page. Without JavaScript it is just part of the Contact page.
+  Locals: values, errors.
+%>
+<%
+  const has = (name) => Boolean(errors[name]);
+  const req = '<span class="req">(required)</span>';
+%>
+<%- include('../../partials/form-errors', { errors: errors }) %>
+<%# data-background-form: site.js sends it without leaving the page and shows the thank-you in the pop-up. %>
+<form method="post" action="/contact" novalidate aria-labelledby="quick-title" data-once data-background-form>
+  <%# One-time token: a double click or a second tab sends one message (PUB-03). %>
+  <%- onceField() %>
+  <div class="hp-field" aria-hidden="true">
+    <label for="contact-website">Leave this field empty</label>
+    <input type="text" id="contact-website" name="website" tabindex="-1" autocomplete="off">
+  </div>
+  <div class="form-grid">
+    <div class="field <%= has('name') ? 'has-error' : '' %>">
+      <label for="contact-name">Name <%- req %></label>
+      <input id="contact-name" name="name" type="text" value="<%= values.name %>" autocomplete="name" maxlength="200" required <%- fieldAria(errors, 'name') %>>
+      <%- fieldError(errors, 'name') %>
+    </div>
+    <div class="field <%= has('email') ? 'has-error' : '' %>">
+      <label for="contact-email">Email <%- req %></label>
+      <input id="contact-email" name="email" type="email" value="<%= values.email %>" autocomplete="email" maxlength="254" required <%- fieldAria(errors, 'email') %>>
+      <%- fieldError(errors, 'email') %>
+    </div>
+  </div>
+  <div class="field <%= has('message') ? 'has-error' : '' %>">
+    <label for="contact-message">Message <%- req %></label>
+    <textarea id="contact-message" name="message" rows="5" maxlength="5000" required <%- fieldAria(errors, 'message') %>><%= values.message %></textarea>
+    <%- fieldError(errors, 'message') %>
+  </div>
+  <div class="field <%= has('consent') ? 'has-error' : '' %>">
+    <label class="check"><input type="checkbox" id="contact-consent" name="consent" value="yes" required <%= values.consent === 'yes' ? 'checked' : '' %> <%- fieldAria(errors, 'consent') %>> <span>I agree to be contacted by SR&amp;C about this message. <%- req %></span></label>
+    <%- fieldError(errors, 'consent') %>
+  </div>
+  <div class="button-row">
+    <button class="button" type="submit">Send Now</button>
+    <p class="small muted form-note"><a href="/privacy">Privacy policy</a></p>
+  </div>
+</form>

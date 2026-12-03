@@ -19,7 +19,11 @@
       </div>
       <div class="field">
         <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required <%= email && !error ? 'autofocus' : '' %> <%- fieldAria(signInErrors, 'password') %>>
+        <%# The eye button shows or hides what was typed (v0.6). %>
+        <div class="password-field">
+          <input id="password" name="password" type="password" autocomplete="current-password" required <%= email && !error ? 'autofocus' : '' %> <%- fieldAria(signInErrors, 'password') %>>
+          <%- passwordToggle('password') %>
+        </div>
         <%- fieldError(signInErrors, 'password') %>
         <span class="hint"><a href="/forgot-password">Forgot your password?</a></span>
       </div>
@@ -28,5 +32,6 @@
   </div>
   <p class="auth-note"><%- icon('lock', { size: 18 }) %> <span>Every sign-in is recorded in the audit log. Field staff use the same account in the SR&amp;C app.</span></p>
 </main>
+<script src="/js/password-toggle.js" defer></script>
 </body>
 </html>

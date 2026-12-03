@@ -12,4 +12,4 @@
   <%- include('_detail', { project: project, inDialog: false }) %>
 </section>
 <% if (user.isAdmin) { %><%- include('../partials/editor-assets') %><% } %>
-<%- include('../partials/bottom') %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js'] }) %>

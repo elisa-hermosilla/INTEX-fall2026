@@ -64,6 +64,8 @@
 </dialog>
 
 <% const A = typeof asset === 'function' ? asset : function (href) { return href; }; %>
+<%# form-errors.js first: site.js calls it after putting a form with problems into the pop-up or the page. %>
+<script src="<%= A('/js/form-errors.js') %>" defer></script>
 <script src="<%= A('/js/site.js') %>" defer></script>
 <% (locals.scripts || []).forEach(function (src) { %><script src="<%= A(src) %>" defer></script>
 <% }) %>

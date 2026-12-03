@@ -103,7 +103,7 @@ All settings are environment variables read in `src/config.js`. `.env.example` l
 | `EMAIL_FROM_NAME` | The name shown beside the From address. Default "Solomon Rise & Care Association". |
 | `EMAIL_REPLY_TO` | Optional address replies go to, when it is not `EMAIL_FROM`. |
 | `AI_MODE` | `mock` (built-in fake answers) or `claude` (the Claude API). |
-| `ANTHROPIC_API_KEY` | Key for the Claude API. |
+| `ANTHROPIC_API_KEY` | Key for the Claude API. With `AI_MODE=claude` the app refuses to start unless it starts with `sk-ant-` and has no spaces, line breaks or quote marks (v0.6). |
 | `AI_MODEL` | Model name. Default `claude-haiku-5-5`. |
 | `AWS_REGION` | Region for S3 and SES. Credentials come from the instance role. |
 | `EXCHANGE_RATE_URL` | Exchange-rate API used to show SBD revenue in USD. |
@@ -125,12 +125,12 @@ All images and documents are served through `src/routes/media.js`, never straigh
 
 Every email is a branded HTML message with a plain-text version (version 0.3).
 
-- **Sending:** `send()` in `src/email/index.js` takes `to`, `subject`, `text`, `html`, `type`, and optionally `headers` (a list of `{ name, value }`), `replyTo`, `contactId`, `inquiryId`, `sentByUserId` and `storedBody`. It resolves to `{ ok: true, id, devFile }` or `{ ok: false, id, error }` and never throws.
+- **Sending:** `send()` in `src/email/index.js` takes `to`, `subject`, `text`, `html`, `type`, and optionally `headers` (a list of `{ name, value }`), `replyTo`, `contactId`, `inquiryId`, `sentByUserId` and `storedBody`. It resolves to `{ ok: true, id, devFile }` or `{ ok: false, id, error }` and never throws. An email with an empty subject, text or HTML part is refused, saved as `failed` and logged (version 0.6). `existingId` completes a row that was written earlier (the newsletter's queued rows, and the follow-up emails an inquiry claims before sending).
 - **What is saved:** the plain-text version goes in `crm.email_message.body`. For sign-in codes, invite links and reset links in ses mode, the short `storedBody` is saved instead, so a working code or link is never kept.
 - **SES mode:** sends both parts (`Body: { Html, Text }`), From as `"Name" <address>`, the Reply-To address, and any extra headers. No credentials are passed: the AWS SDK's default chain finds them (access keys in `.env` on a laptop, the instance role on Elastic Beanstalk).
 - **Dev mode:** prints the text version to the terminal and writes the HTML to `storage/dev-emails/<timestamp>-<type>.html`, printing that path, so the email can be opened in a browser.
 - **Building a message:** `render(name, data)` in `src/email/render.js` is async and resolves to `{ subject, html, text, type }`. The usual call is `email.send({ to, ...(await render('invite', data)) })`.
-- **Templates:** `views/emails/layout.ejs` is the shared HTML layout (600 px table, inline styles, the stacked logo on a white header, footer with the office address and why the person got the email, a hidden preheader). Each email is `views/emails/<name>.ejs` plus `<name>.txt.ejs` for the text version; `layout.txt.ejs` wraps the text.
+- **Templates:** `views/emails/layout.ejs` is the shared HTML layout (600 px table, inline styles, the logo in its own white rounded box in the header, which stays white when a mail program switches to dark mode (version 0.6), footer with the office address and why the person got the email, a hidden preheader). Each email is `views/emails/<name>.ejs` plus `<name>.txt.ejs` for the text version; `layout.txt.ejs` wraps the text.
 - **Colors:** email programs ignore CSS variables, so the brand colors are repeated once as constants in `render.js`, copied from `public/css/tokens.css`. Change both together.
 - **Donor Newsletter:** carries the unsubscribe link in the footer and the `List-Unsubscribe` and `List-Unsubscribe-Post` headers. `POST /unsubscribe/:contactId/:token` in `src/routes/public/updates.js` answers the mail program's one-click request.
 - **Preview:** `/admin/email-templates` (admins only, `src/routes/admin/emails.js`) shows every template with sample data, as HTML and as text, and has **Send test email to me**. Test sends are saved with type `other` and a `[TEST]` subject.
@@ -157,7 +157,7 @@ Middleware order is set in `src/app.js`.
 - **CSRF:** one token per signed-in session, sent as the hidden field `_csrf`. Multipart forms send it in the URL (`?_csrf=`). The field app API instead requires the header `X-Requested-With: srca-app`. The forgot-password and reset forms are used signed out, so they carry a token that is also kept in a signed cookie, `srca.at` (`anonymousCsrfToken`, `anonymousCsrfValid`). No session row is stored for visitors who are not signed in.
 - **Rate limits:** 10 accepted submissions per public form per IP per hour (a post the form refuses is not counted, and each form has its own counter), 30 sign-in attempts per IP per 15 minutes, 60 opens of the forgot-password page per IP per 15 minutes, and for reset requests 5 per IP per hour and 3 per typed email address per hour. The address used is the one `TRUST_PROXY` allows. When the per-address limit is reached the usual page is shown and no email is sent. Counters are in memory per instance.
 - **Audit log:** `src/services/audit.js`. Call `audit.log()` from every route that writes. A trigger (`core.audit_log_protect`, migration `20261204000800`) refuses UPDATE, DELETE and TRUNCATE on `core.audit_log`. The one exception is the contact erase route in `src/routes/admin/crm.js`, which sets `srandc.audit_rewrite` to `erase` inside its own transaction and rewrites the erased person's name in earlier entries. The database owner can still disable the trigger.
-- **Background work** (`src/server.js`): on shutdown the app waits up to 20 seconds for inquiry follow-ups (`settle` in `src/services/inquiries.js`). About 15 seconds after start and every 10 minutes, `recoverMissed` runs the follow-up for inquiries from the last 24 hours that never got one (not younger than 2 minutes, never an auto-reply that already failed, one app copy per inquiry through a database advisory lock).
+- **Background work** (`src/server.js`): on shutdown the app waits up to 20 seconds for inquiry follow-ups (`settle` in `src/services/inquiries.js`). About 15 seconds after start and every 10 minutes, `recoverMissed` looks at inquiries from the last 24 hours (not younger than 2 minutes) and runs two separate jobs (v0.6): AI triage for an inquiry with no `crm.ai_triage` row (at most 3 failed tries, counted in `crm.inquiry.triage_attempts`, at least 10 minutes apart by `triage_last_attempt_at`; it sends nothing), and the email steps for an inquiry with no auto-reply row (it never asks the AI; an auto-reply that already failed is not retried). Every follow-up email is claimed first (`claimEmail`: a short advisory lock per inquiry, then a `queued` row in `crm.email_message`), so the auto-reply and the owner notice go out once per inquiry whoever runs the follow-up. `email.send()` refuses an email with an empty subject, text or HTML part.
 - **Sidebar counts** (`src/services/nav-counts.js`): the two badge counts are cached for 30 seconds per process, and cleared after every request that changes data. With several copies of the app a badge can be up to 30 seconds old.
 - **Cleanup:** `npm run cleanup` (`scripts/cleanup.js`) removes expired codes, links, devices, form tokens, sessions and old sign-in rows. It must be scheduled; see the runbook.
 
@@ -260,6 +260,7 @@ No tables were added in version 0.3.
 | `20261204000700_v04_public` | Rebuilt views `v_business_latest_metrics`, `v_business_monthly_revenue`, `v_headline_results`, `v_pillar_results` (new last column `active_businesses`), `v_public_story` (a story dated in the future is not public yet); new view `report.v_people_employed_by_month`; indexes for the public photo lookup and story paging; `crm.organization` unique on lower-case name (duplicates merged); `uni.application` one per team per problem; `crm.inquiry.submitted_name`; Home mission text |
 | `20261204000800_v04_overdue_and_audit_protection` | Function `core.business_days_after(date, date)` and a faster `report.v_overdue_inquiry` (same columns and meaning); index `inquiry_unanswered_idx`; audit log triggers `audit_log_append_only` and `audit_log_no_truncate` |
 | `20261205000100_v05_text` (version 0.5) | Stored text only: `cms.document_type` label "Use of Funds" (code `where_money_goes` unchanged), document title, Documents intro, privacy retention sentence, placeholder board members and partners. No tables or columns. |
+| `20261206000100_v06_triage_attempts` (version 0.6) | `crm.inquiry.triage_attempts smallint NOT NULL DEFAULT 0` (CHECK `>= 0`) and `crm.inquiry.triage_last_attempt_at timestamptz`: failed AI triage calls are counted so the recovery job waits between tries and stops after three. |
 
 Check `src/db/migrations/` for the full list.
 
@@ -281,6 +282,24 @@ Shared public pieces:
 ### Add an admin list page
 
 Include `views/admin/partials/list-head.ejs` for the tabs with counts, the search box, the Filters pop-up and Clear filters. Its header comment lists the values to pass. `public/js/admin-list.js` applies filters at once and loads more rows on scroll for a link marked `data-load-more`. Use `<a class="back-link">` instead of breadcrumbs.
+
+### Show a form's problems (version 0.6)
+
+One pattern for every form on the public site, the admin site and the sign-in pages:
+
+- The route builds `errors`, an object of `{ fieldName: 'One full sentence.' }`, and renders the form again (status 400 or 422).
+- The view includes `views/partials/form-errors.ejs` above the form. It prints one short red line with an icon (`role="alert"`): "Please fill out all required fields." when every problem is an empty required field, the problem itself when there is exactly one, otherwise "Please fix the fields marked in red." There is no box and no list.
+- Each field is wrapped in `<div class="field has-error">` when it has a problem, gets `fieldAria(errors, name)` on its input (`aria-invalid`, `aria-describedby`) and `fieldError(errors, name)` under it. `fieldError` prints a few words ("Required", or the first clause of the sentence) and keeps the full sentence as a tooltip. The helpers `errorLine` and `shortError` in `src/view-helpers.js` make the short forms from the route's sentences, so routes only ever write full sentences.
+- `public/js/form-errors.js` moves focus to the first field with a problem and clears a field's red state as soon as the person changes it; the line goes when no marked field is left. Without JavaScript the line is the first thing in the form and the fields are already marked.
+- The field app has its own copy of the same pattern in `public/app/`.
+
+### Password fields (version 0.6)
+
+Put the input and `passwordToggle('<input id>')` (from `src/view-helpers.js`) inside `<div class="password-field">`, and load `/js/password-toggle.js` (every admin page already does). The eye button starts hidden and the script shows it, so without JavaScript there is no dead button. It never submits the form, keeps the caret, and the field is hidden again when the form is sent.
+
+### Send a public form in the background (version 0.6)
+
+The Contact page's quick message stays on the page and shows its thank-you in the public pop-up. To do the same for another form: wrap it in `<div data-background-area>`, mark the `<form>` with `data-background-form`, and in the POST route answer requests that carry the header `X-Requested-With: srca-inquiry-dialog` with the `public/partials/inquiry-thanks` partial (give it `heading` and `steps`) and a fresh token in `X-Next-Token` on success, or the form partial alone with status 422 when there are problems. Requests without the header keep POST/Redirect/GET. `public/js/site.js` does the rest.
 
 ### Put a short form in a pop-up
 
@@ -319,7 +338,7 @@ Add one entry to the config file `src/admin/data-tables.js` with its columns, la
 
 ### Logo files (version 0.5)
 
-`npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the team's corrected brand set in `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. The old folder with the misspelled horizontal logo is never read, and the build stops if a needed file is missing. On the teal bands (public top bar and footer, admin sidebar) the color horizontal logo sits on a small white chip (`.logo-chip`), because its dark lettering cannot be read on teal. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the copy with its own white background. `views/partials/logo.ejs` is the one place a page includes the logo.
+`npm run brand:build` (`scripts/build-brand.js`) makes every file in `public/brand/` from the team's corrected brand set in `project-instructions/Logos/Logos redone/SRC-complete-brand-assets/`. The old folder with the misspelled horizontal logo is never read, and the build stops if a needed file is missing. On the teal bands (public top bar and footer, admin sidebar) the color horizontal logo sits on a small white chip (`.logo-chip`), because its dark lettering cannot be read on teal. Rounded artwork is used wherever the site draws the logo; the square icon is used only for the maskable manifest icon and the Apple touch icon, where the phone rounds it. Emails use the same transparent artwork (`logo-email`), and the email layout draws the white box around it (version 0.6; the copy with its own white background looked pasted on in dark mode). The field app's top bar uses `icon-color-bordered`, the color icon with a thin white border built into the picture. `views/partials/logo.ejs` is the one place a page includes the logo.
 
 ### Add text to the field app
 

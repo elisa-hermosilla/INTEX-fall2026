@@ -303,6 +303,22 @@ textarea {
   resize: vertical;
 }
 
+/* Chrome on Android gives type="date" its own minimum width and padding, so
+   the box ran past the right margin on a phone. Make it behave like the other
+   inputs; the calendar picker still works. */
+input[type='date'] {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 input[type='checkbox'],
 input[type='radio'] {
   /* 24 px, the WCAG 2.5.8 minimum (A11Y-09): the Roles and Permissions
@@ -332,11 +348,78 @@ input[type='radio'] {
   margin-top: var(--space-1);
 }
 
+/* Password field with a "show password" eye button inside it, on the right
+   (v0.6; public/js/password-toggle.js). The button is 44 px square, the
+   minimum touch target, and the input leaves room for it once the script
+   has shown it. */
+.password-field {
+  position: relative;
+}
+
+.password-field.has-toggle input {
+  padding-right: 48px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.password-toggle[hidden] {
+  display: none;
+}
+
+.password-toggle:hover {
+  color: var(--ink);
+}
+
+/* One icon at a time: the open eye offers "show", the crossed eye "hide". */
+.password-toggle .when-shown,
+.password-toggle[aria-pressed='true'] .when-hidden {
+  display: none;
+}
+
+.password-toggle[aria-pressed='true'] .when-shown {
+  display: inline;
+}
+
+/* Edge draws its own reveal eye; with ours there would be two. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+/* A field with a problem (v0.6): red border, red label, short red message.
+   Both ways of marking it are styled: the wrapper class the server adds, and
+   aria-invalid on the control itself, so a form that only has the attribute
+   looks the same. --danger on white is 8.6:1 and on the light blue page
+   background 8:1 (AA needs 4.5:1). */
 .has-error input,
 .has-error select,
-.has-error textarea {
+.has-error textarea,
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
   border-color: var(--danger);
   border-width: 2px;
+}
+
+.has-error > label,
+.has-error > legend,
+.field:has([aria-invalid='true']) > label {
+  color: var(--danger);
 }
 
 .check {
@@ -456,27 +539,20 @@ input[type='radio'] {
 .alert-warning { background: var(--status-pending-bg); border-color: var(--status-pending-bg); color: var(--status-pending-text); }
 .alert-info { background: var(--accent-tint); border-color: var(--accent-tint); color: var(--accent-dark); }
 
-.error-summary {
-  border: 2px solid var(--danger);
-  border-radius: var(--radius-control);
-  padding: var(--space-4);
-  margin-bottom: var(--space-5);
-  background: var(--surface);
-}
-
-.error-summary h2 {
-  font-family: var(--font-body);
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.3;
+/* The one line at the top of a form with problems (v0.6): red text and a
+   small icon, no box and no list (views/partials/form-errors.ejs). */
+.form-error-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
   color: var(--danger);
-  margin-bottom: var(--space-2);
+  font-weight: 650;
+  margin: 0 0 var(--space-4);
 }
 
-.error-summary ul {
-  margin: 0;
-  padding-left: 1.2rem;
+.form-error-line svg {
+  flex: none;
+  margin-top: 0.15em;
 }
 
 /* Photo placeholder used until a real, consented photo is chosen. */
@@ -642,4 +718,16 @@ th.num {
     animation: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Several pills side by side (v0.6): one wrapper gives them the same gap across
+   and between wrapped lines, instead of relying on a space character that
+   made the Roles column's pills touch. Use it only where two or more can
+   appear together. */
+.pill-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) calc(var(--space-1) + 2px); /* 4px between lines, 6px across */
+  vertical-align: middle;
 }

@@ -18,8 +18,12 @@
 <a class="back-link" href="/admin/users"><%- icon('arrow-left') %> Back</a>
 <div class="page-head">
   <h1><%= person ? `${person.first_name} ${person.last_name}` : 'Invite User' %></h1>
-  <% if (person && !person.is_active) { %><span class="pill pill-closed">Deactivated</span><% } %>
-  <% if (person && locals.locked) { %><span class="pill pill-danger">Locked</span><% } %>
+  <% if (person && (!person.is_active || locals.locked)) { %>
+    <span class="pill-list">
+      <% if (!person.is_active) { %><span class="pill pill-closed">Deactivated</span><% } %>
+      <% if (locals.locked) { %><span class="pill pill-danger">Locked</span><% } %>
+    </span>
+  <% } %>
 </div>
 
 <div <% if (!person) { %>data-modal-form data-modal-title="Invite User"<% } %>>
@@ -122,10 +126,16 @@
         <legend>How should they get in?</legend>
         <label class="check"><input type="radio" name="setup" value="invite" <%= values.setup !== 'password' ? 'checked' : '' %>> <span><strong>Send an invite.</strong> They get an email link (expires in 72 hours) to set their own password.</span></label>
         <label class="check"><input type="radio" name="setup" value="password" <%= values.setup === 'password' ? 'checked' : '' %>> <span><strong>Set a password now.</strong> You type a temporary password and tell them. They must change it at first sign-in.</span></label>
-        <label for="temp_password">Temporary password <span class="opt">(only for "Set a password now")</span></label>
-        <input id="temp_password" name="temp_password" type="text" autocomplete="off" minlength="10" maxlength="72" <%- fieldAria(errors, 'temp_password', { hint: true }) %>>
-        <span class="hint" id="temp_password-hint">10 to 72 characters. Not their name or email, and not a common password.</span>
-        <%- fieldError(errors, 'temp_password') %>
+        <%# v0.6: public/js/admin-invite.js hides this whole block unless "Set a password now" is chosen (and clears it, so it is not sent). Without JavaScript it stays visible. %>
+        <div data-invite-password>
+          <label for="temp_password">Temporary password <span class="opt">(only for "Set a password now")</span></label>
+          <div class="password-field">
+            <input id="temp_password" name="temp_password" type="password" autocomplete="new-password" minlength="10" maxlength="72" <%- fieldAria(errors, 'temp_password', { hint: true }) %>>
+            <%- passwordToggle('temp_password') %>
+          </div>
+          <span class="hint" id="temp_password-hint">10 to 72 characters. Not their name or email, and not a common password.</span>
+          <%- fieldError(errors, 'temp_password') %>
+        </div>
       </fieldset>
     <% } %>
 
@@ -215,4 +225,4 @@
   <% } %>
 </div>
 </div>
-<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js'] }) %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js', '/js/admin-invite.js'] }) %>

@@ -23,7 +23,8 @@ t.run(async ({ client, signIn, sql }) => {
   const contact = (await sql(`select id from crm.contact where erased_at is null order by id limit 1`))[0].id;
   const notePage = (await admin.get(`/admin/contacts/${contact}/notes/new`)).text;
   const emptyNote = await admin.post(`/admin/contacts/${contact}/notes`, { _csrf: csrf(notePage), _once: once(notePage), body: '   ' });
-  t.check('an empty note: 400, summary with a link to the field', emptyNote.status === 400 && emptyNote.text.includes('data-error-summary') && emptyNote.text.includes('href="#note-body"'), String(emptyNote.status));
+  // v0.6: the summary is one line of text, with no list of links.
+  t.check('an empty note: 400, with the one-line summary (no list of links)', emptyNote.status === 400 && emptyNote.text.includes('data-error-summary') && emptyNote.text.includes('class="form-error-line"') && !emptyNote.text.includes('href="#note-body"'), String(emptyNote.status));
   t.check('...the textarea is aria-invalid and tied to its message', /<textarea id="note-body"[^>]*aria-invalid="true"[^>]*aria-describedby="body-hint body-error"/.test(emptyNote.text) && emptyNote.text.includes('id="body-error"'));
   t.check('...and the title starts with "Error:"', title(emptyNote.text).startsWith('Error: '), title(emptyNote.text));
 

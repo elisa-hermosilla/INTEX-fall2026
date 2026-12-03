@@ -46,7 +46,7 @@
             <% section.users.forEach(function (u) { %>
               <tr>
                 <td><a href="/admin/users/<%= u.id %>"><%= u.first_name %> <%= u.last_name %></a><% if (u.locked) { %> <span class="pill pill-danger">Locked</span><% } %><br><span class="small muted"><%= u.email %></span></td>
-                <td><% u.roles.forEach(function (r) { %><span class="pill <%= pillClass(r.code) %>"><%= r.label %></span> <% }) %><% if (u.roles.length === 0) { %><span class="muted">No role</span><% } %></td>
+                <td><% if (u.roles.length === 0) { %><span class="muted">No role</span><% } else { %><span class="pill-list"><% u.roles.forEach(function (r) { %><span class="pill <%= pillClass(r.code) %>"><%= r.label %></span><% }) %></span><% } %></td>
                 <% if (section.key === 'field') { %><td><%= u.projects.length ? u.projects.join(', ') : 'None assigned' %></td><% } %>
                 <td><% if (u.last_sign_in_at) { %><%= fmtDateTime(u.last_sign_in_at) %><% } else { %><span class="muted">Never</span><% } %></td>
                 <td>
@@ -143,4 +143,4 @@
   </form>
 <% } %>
 <%# The invite pop-up holds the project picker, so its script loads on this page. %>
-<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js'] }) %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js', '/js/admin-invite.js'] }) %>

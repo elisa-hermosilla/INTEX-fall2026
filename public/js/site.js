@@ -121,9 +121,8 @@
   var pageForm = document.querySelector('main [data-inquiry-form]');
   if (pageForm) {
     wireForm(pageForm);
-    // After a failed submit, move focus to the list of problems.
-    var summary = document.querySelector('main [data-error-summary]');
-    if (summary) summary.focus();
+    // After a failed submit, focus goes to the first field with a problem (form-errors.js, v0.6).
+    if (window.focusFormErrors) window.focusFormErrors(document.querySelector('main'));
   }
 
   // -------------------------------------------------------------- the pop-up
@@ -175,9 +174,13 @@
       wireForm(form);
       form.addEventListener('submit', onSubmit);
     }
-    var target = body.querySelector('[data-error-summary]') || body.querySelector('[data-inquiry-done] [tabindex]') || body.querySelector('select, input:not([type=hidden]):not([tabindex="-1"])');
-    if (target) target.focus();
-    dialog.querySelector('.dialog-scroll').scrollTop = 0;
+    // A form with problems: the first marked field (form-errors.js). The
+    // thank-you: its heading. A fresh form: its first control.
+    if (!(window.focusFormErrors && window.focusFormErrors(body))) {
+      var target = body.querySelector('[data-inquiry-done] [tabindex]') || body.querySelector('select, input:not([type=hidden]):not([tabindex="-1"])');
+      if (target) target.focus();
+      dialog.querySelector('.dialog-scroll').scrollTop = 0;
+    }
   }
 
   // Says why a send failed, in words that are true for that case (PUB-02).
@@ -267,6 +270,100 @@
         // Could not load the form into the pop-up: go to its own page instead.
         window.location.href = opener.href;
       });
+  });
+
+  // ---------------------------------------------- forms that stay on the page
+  // v0.6: a form marked data-background-form (the Contact page's quick
+  // message) is sent without leaving the page, and its thank-you shows in
+  // this same pop-up. The form sits in a [data-background-area] wrapper:
+  //   200  the thank-you goes into the pop-up; the form is emptied and gets
+  //        the fresh one-time token from the X-Next-Token header, so a second
+  //        message can be sent without reloading;
+  //   422  the server sends the form again with its problems marked (and a
+  //        fresh token); it replaces the form in the page;
+  //   anything else: the reason is shown under the form, as for inquiries.
+  // Without this script the form posts normally and the server redirects to
+  // the thank-you page.
+  var returnTo = null; // where focus goes when the thank-you pop-up closes
+
+  dialog.addEventListener('close', function () {
+    if (!returnTo) return;
+    var target = document.contains(returnTo) ? returnTo : null;
+    returnTo = null;
+    // After the browser's own focus restore, which may run just after this event.
+    if (target) window.setTimeout(function () { target.focus(); }, 0);
+  });
+
+  function sendInPlace(form) {
+    var area = form.closest('[data-background-area]');
+    var button = form.querySelector('button[type=submit]');
+    var label = button ? button.textContent : '';
+    var data = new URLSearchParams(new FormData(form));
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Sending…';
+    }
+    var restore = function () {
+      form.removeAttribute('data-sending'); // the next send is allowed again
+      if (!button) return;
+      button.disabled = false;
+      button.textContent = label;
+    };
+    fetch(form.action, { method: 'POST', body: data, headers: MARK, credentials: 'same-origin' })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          if (res.status === 200) {
+            restore();
+            form.reset();
+            var next = res.headers.get('X-Next-Token');
+            if (next && form.elements._once) form.elements._once.value = next;
+            // Old marks and the old "could not send" note no longer apply.
+            Array.prototype.slice.call(area.querySelectorAll('[data-error-summary], .field-error')).forEach(function (el) { el.remove(); });
+            Array.prototype.slice.call(area.querySelectorAll('.has-error')).forEach(function (el) { el.classList.remove('has-error'); });
+            Array.prototype.slice.call(area.querySelectorAll('[aria-invalid]')).forEach(function (el) { el.removeAttribute('aria-invalid'); });
+            returnTo = button;
+            dirty = false;
+            fill(text);
+            if (!dialog.open) dialog.showModal();
+            // showModal() focuses the first control (Close); the heading is what should be read first.
+            var heading = body.querySelector('[data-inquiry-done] [tabindex]');
+            if (heading) heading.focus();
+            return;
+          }
+          if (res.status === 422) {
+            area.innerHTML = text; // our own server's escaped template output
+            if (window.focusFormErrors) window.focusFormErrors(area);
+            return;
+          }
+          var e = new Error('status ' + res.status);
+          e.status = res.status;
+          e.serverText = res.status === 429 ? text : '';
+          throw e;
+        });
+      })
+      .catch(function (error) {
+        restore();
+        var note = form.querySelector('[data-send-error]');
+        if (!note) {
+          note = document.createElement('p');
+          note.className = 'field-error';
+          note.setAttribute('role', 'alert');
+          note.setAttribute('data-send-error', '');
+          form.appendChild(note);
+        }
+        note.textContent = failureMessage(error, error && error.serverText).replace('inquiry', 'message');
+      });
+  }
+
+  // Delegated, because a 422 answer replaces the form element itself.
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form.matches || !form.matches('form[data-background-form]') || !form.closest('[data-background-area]')) return;
+    event.preventDefault();
+    // A second submit while the first is still on its way is ignored (Enter pressed twice).
+    if (form.getAttribute('data-sending') === '1') return;
+    form.setAttribute('data-sending', '1');
+    sendInPlace(form);
   });
 
   // A click on the dimmed area outside the dialog closes it.

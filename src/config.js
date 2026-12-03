@@ -76,6 +76,19 @@ try {
 const storageMode = oneOf('STORAGE_MODE', ['disk', 's3'], 'disk');
 if (storageMode === 's3' && !process.env.S3_BUCKET) throw new Error('STORAGE_MODE=s3 needs S3_BUCKET (the bucket name).');
 
+// v0.6: with AI_MODE=claude the key is checked at start. On AWS (Dec 2) the
+// key setting held JSON text instead of the key; the app started normally and
+// every AI call failed with "Invalid bearer token", which nobody saw. A wrong
+// value now stops the start with a message that names the setting. The value
+// itself is never printed.
+const aiMode = oneOf('AI_MODE', ['mock', 'claude'], 'mock');
+const aiKey = process.env.ANTHROPIC_API_KEY || '';
+if (aiMode === 'claude') {
+  if (!aiKey) throw new Error('AI_MODE=claude needs ANTHROPIC_API_KEY (the Anthropic API key). Set the key, or set AI_MODE=mock.');
+  if (/[\s"']/.test(aiKey)) throw new Error('ANTHROPIC_API_KEY has a space, a line break or a quote mark in it. Paste only the key itself.');
+  if (!aiKey.startsWith('sk-ant-')) throw new Error('ANTHROPIC_API_KEY does not look like an Anthropic API key (it should start with "sk-ant-"). If it comes from a secrets store, the secret must hold only the key as plain text, not JSON.');
+}
+
 // EMAIL_FROM is a bare address since v0.3. Older .env files hold the
 // "Name <address>" form, so that is still understood: the address is taken
 // from inside the angle brackets and the name is used unless
@@ -126,8 +139,8 @@ module.exports = {
     replyTo: process.env.EMAIL_REPLY_TO || null,
   },
   ai: {
-    mode: oneOf('AI_MODE', ['mock', 'claude'], 'mock'),
-    apiKey: process.env.ANTHROPIC_API_KEY || null,
+    mode: aiMode,
+    apiKey: aiKey || null,
     model: process.env.AI_MODEL || 'claude-haiku-5-5',
   },
   aws: {

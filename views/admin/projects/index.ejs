@@ -72,4 +72,4 @@
 <% }) %>
 <%# The Add and Edit pop-ups hold the visual editor (description), so its files load here. %>
 <% if (user.isAdmin) { %><%- include('../partials/editor-assets') %><% } %>
-<%- include('../partials/bottom') %>
+<%- include('../partials/bottom', { scripts: ['/js/admin-picker.js'] }) %>

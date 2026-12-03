@@ -1,42 +1,39 @@
 <%#
-  The one error pattern for every form (v0.4, A11Y-07), copied from the public
-  inquiry form: a summary at the top that takes focus and links to each field
-  with a problem. Use it together with the helpers from src/view-helpers.js:
+  The one error pattern for every form. Since v0.6 it is deliberately light:
+  the v0.4 version (a boxed list of every problem, each a link) looked heavy.
+
+    - At the top of the form: ONE short line of red text with a small icon.
+      No box, no list. It is role="alert", so a screen reader announces it.
+    - On each field with a problem: a red border and label, aria-invalid, and
+      a very short red message under it ("Required", "Enter a valid email").
+      The message stays because color alone is not enough (WCAG 1.4.1, 3.3.1).
+    - Focus goes to the first field with a problem, not to the line
+      (public/js/form-errors.js). The same script clears a field's red state
+      as soon as the person changes it. Without JavaScript the line is simply
+      the first thing in the form and the fields are already marked.
+
+  Use it together with the helpers from src/view-helpers.js:
 
     [- include('../partials/form-errors', { errors }) ]          (path as needed)
-    <label for="email">Email</label>
-    <input id="email" name="email" [- fieldAria(errors, 'email') ]>
-    [- fieldError(errors, 'email') ]
+    <div class="field [= errors.email ? 'has-error' : '' ]">
+      <label for="email">Email</label>
+      <input id="email" name="email" [- fieldAria(errors, 'email') ]>
+      [- fieldError(errors, 'email') ]
+    </div>
 
-  (Written here with [- ... ] in place of the real EJS output tags: a real
-  closing tag inside this comment would end the comment early.)
+  (Written here with [ ... ] in place of the real EJS tags: a real closing
+  tag inside this comment would end the comment early.)
 
   and put errorTitle(title, errors) in the page title, so a screen reader
   user hears "Error:" as soon as the page loads.
 
   Locals:
     errors   { fieldName: message }
-    prefix   id prefix when the same form can be on the page twice (pop-ups)
-    ids      { fieldName: 'id of its input' } when an input's id is not its name
-    heading  'h2' (default) or 'h3'
-  public/js/form-errors.js moves focus to the summary; without JavaScript the
-  summary is simply the first thing in the form.
+  (prefix, ids and heading were needed by the old list of links. They are
+  still accepted, and ignored, so no caller had to change.)
 %>
-<%
-  const feErrors = locals.errors || {};
-  const feKeys = Object.keys(feErrors);
-  const fePrefix = locals.prefix || '';
-  const feIds = locals.ids || {};
-  const feTag = locals.heading === 'h3' ? 'h3' : 'h2';
-%>
-<% if (feKeys.length) { %>
-  <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
-    <<%= feTag %>><%= feKeys.length === 1 ? 'Please fix this problem' : `Please fix these ${feKeys.length} problems` %></<%= feTag %>>
-    <ul>
-      <% feKeys.forEach(function (name) { %>
-        <li><a href="#<%= fePrefix %><%= feIds[name] || name %>"><%= feErrors[name] %></a></li>
-      <% }) %>
-    </ul>
-  </div>
+<% const feLine = errorLine(locals.errors); %>
+<% if (feLine) { %>
+  <p class="form-error-line" role="alert" tabindex="-1" data-error-summary><%- icon('alert', { size: 18 }) %><span><%= feLine %></span></p>
   <script src="/js/form-errors.js" defer></script>
 <% } %>

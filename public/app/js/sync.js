@@ -355,10 +355,19 @@
    *     from somewhere else, but unsent work must never be lost). The
    *     worker's name, history and project list go; only their id stays,
    *     so the kept work can never upload under someone else.
+   *
+   * Drafts (unfinished entries, v0.6) are NOT unsent work: they are not in the
+   * outbox, so they do not lock the phone for another worker (lockedOut) and
+   * do not block sign-out. A session that ended keeps the owner's drafts (the
+   * stores below that are cleared leave "drafts" alone, and each draft carries
+   * its ownerId). A full wipe deletes them. When another worker signs in and
+   * nothing is unsent, the full wipe or dropForeignDrafts() removes the
+   * earlier worker's drafts, and the form only ever opens a draft whose
+   * ownerId is the signed-in user's id (SEC-11).
    */
   function clearUserData(keepUnsynced) {
     if (!keepUnsynced) {
-      return Promise.all(['lookups', 'entries', 'outbox', 'photos', 'thumbs', 'requests'].map(db.clear)).then(function () { return clearSettings({}); });
+      return Promise.all(['lookups', 'entries', 'outbox', 'photos', 'thumbs', 'requests', 'drafts'].map(db.clear)).then(function () { return clearSettings({}); });
     }
     return Promise.all([unsynced(), db.all('entries'), db.all('requests'), db.all('thumbs'), db.all('photos'), db.setting('user'), db.setting('owner')]).then(function (r) {
       var keepEntry = {};
@@ -383,6 +392,14 @@
         .then(function () { return clearSettings({ language: true }); })
         .then(function () { return kept && owner ? db.setSetting('owner', owner) : null; })
         .then(function () { return kept; });
+    });
+  }
+
+  // Deletes every draft that does not belong to `userId`. A phone that changes
+  // hands never shows one worker's unfinished entry to another.
+  function dropForeignDrafts(userId) {
+    return db.all('drafts').then(function (drafts) {
+      return Promise.all(drafts.filter(function (d) { return d.ownerId !== userId; }).map(function (d) { return db.del('drafts', d.key); }));
     });
   }
 
@@ -418,7 +435,11 @@
   function applyBootstrap(data) {
     return Promise.all([db.setting('user'), db.setting('owner'), unsynced()]).then(function (r) {
       var owner = r[0] || r[1];
-      if (!owner || owner.id === data.user.id) return storeBootstrap(data).then(function () { return 'ok'; });
+      if (!owner || owner.id === data.user.id) {
+        // No owner on record (only a draft was kept, which does not count as
+        // unsent work): another worker's draft still must not stay.
+        return storeBootstrap(data).then(function () { return dropForeignDrafts(data.user.id); }).then(function () { return 'ok'; });
+      }
       if (r[2].length === 0) {
         // Someone else's phone now, and the earlier worker left nothing
         // unsent: clear their data, then load the new worker's.

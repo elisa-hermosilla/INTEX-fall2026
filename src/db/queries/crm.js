@@ -384,7 +384,9 @@ const ASSIGN_ALL_MAX = 100;
  * The row shows the contact's oldest unassigned inquiry; `more` counts the
  * others. The oldest ASSIGN_ALL_MAX rows are returned, with the true totals.
  * Spam and archived views are never assignable, so they return nothing.
- * `suggested` is the AI's suggested owner (null when there is none).
+ * `suggested` is the AI's suggested owner (null when there is none) and
+ * `usual_owner` the inquiry type's usual owner. Since v0.6 nothing is assigned
+ * automatically; the two are only used to preselect an owner, in that order.
  */
 async function assignAllRows(f) {
   if (f.spam || f.archived) return { rows: [], contacts: 0, inquiries: 0, max: ASSIGN_ALL_MAX };
@@ -398,6 +400,7 @@ async function assignAllRows(f) {
       'c.last_name',
       't.label as type_label',
       'a.suggested_owner_user_id as suggested',
+      't.default_owner_user_id as usual_owner',
       knex.raw("(select string_agg(p.name, ', ' order by p.sort_order) from inquiry_pillar ip join pillar p on p.id = ip.pillar_id where ip.inquiry_id = i.id) as pillars")
     )
     .orderBy([{ column: 'i.submitted_at' }, { column: 'i.id' }])
@@ -441,6 +444,7 @@ function inquiryPreview(id) {
       't.label as type_label',
       'cs.code as status_code',
       'a.suggested_owner_user_id as suggested',
+      't.default_owner_user_id as usual_owner',
       knex.raw("(select string_agg(p.name, ', ' order by p.sort_order) from inquiry_pillar ip join pillar p on p.id = ip.pillar_id where ip.inquiry_id = i.id) as pillars"),
       knex.raw('(select count(*)::int from inquiry e where e.contact_id = c.id and e.submitted_at < i.submitted_at) as earlier')
     );

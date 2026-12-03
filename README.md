@@ -125,7 +125,7 @@ Every setting is an environment variable, documented in [.env.example](.env.exam
 | --- | --- | --- |
 | `EMAIL_MODE` | `dev`: save to the database, print the text to the terminal and write the HTML to `storage/dev-emails/` | `ses`: send through Amazon SES |
 | `STORAGE_MODE` | `disk`: files in `./storage` | `s3`: files in the `S3_BUCKET` bucket |
-| `AI_MODE` | `mock`: built-in fake answers, no key needed | `claude`: the Claude API (`ANTHROPIC_API_KEY`) |
+| `AI_MODE` | `mock`: built-in fake answers, no key needed | `claude`: the Claude API (`ANTHROPIC_API_KEY`, checked at start) |
 
 Switching any of them is a configuration change only; no code changes.
 
@@ -143,12 +143,14 @@ Since version 0.4 the app checks every setting when it starts and refuses to run
 | `DB_POOL_MAX` | Most database connections one app process may open. Keep it small on the Supabase session pooler | 10 | a whole number from 1 to 100 |
 | `STORAGE_MODE` | Where photos and documents live | `disk` | `disk` or `s3`. `s3` also needs `S3_BUCKET` |
 | `EMAIL_MODE` / `AI_MODE` | See the table above | `dev` / `mock` | `dev` or `ses` / `mock` or `claude` |
+| `ANTHROPIC_API_KEY` | The Claude API key. Checked at start since version 0.6 when `AI_MODE=claude` | none | Only the key itself: it starts with `sk-ant-` and has no spaces, line breaks or quote marks. If it comes from a secrets store, the secret must hold the key as plain text, not JSON |
+| `AI_MODEL` | The Claude model | `claude-haiku-5-5` | a model name. Leave it unset to use the default |
 
 A setting left empty uses its default.
 
 ### What the running app does on its own
 
-- **Inquiry follow-ups.** When an inquiry arrives, the app triages it, sends the auto-reply and assigns an owner in the background. On shutdown it waits up to 20 seconds for follow-ups that are still running. About 15 seconds after start, and then every 10 minutes, it looks for inquiries from the last 24 hours that never got their follow-up (for example because the app restarted) and runs it. An auto-reply that was tried and failed is not retried. With several copies of the app running, a database lock makes sure only one copy handles each inquiry.
+- **Inquiry follow-ups.** When an inquiry arrives, the app triages it and sends the auto-reply in the background. It assigns no owner (since version 0.6); a returning contact's owner is emailed. On shutdown it waits up to 20 seconds for follow-ups that are still running. About 15 seconds after start, and then every 10 minutes, it looks at inquiries from the last 24 hours and does two separate things: it asks the AI again for an inquiry with no triage (at most 3 failed tries per inquiry, at least 10 minutes apart), and it sends the auto-reply to an inquiry that never got one. Asking the AI never sends an email, and each email is sent once per inquiry however often the follow-up runs. An auto-reply that was tried and failed is not retried. With several copies of the app running, each step is claimed in the database, so only one copy does it.
 - **Sidebar counts.** The two badges in the admin sidebar are remembered for 30 seconds in each app process, and forgotten at once after any change made through that process. With several copies of the app running, one copy can show a number up to 30 seconds old.
 - **Cleanup.** Nothing removes old sign-in codes, links and sessions by itself. Schedule `npm run cleanup`.
 

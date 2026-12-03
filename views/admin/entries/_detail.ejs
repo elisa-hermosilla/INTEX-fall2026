@@ -26,7 +26,7 @@
 <section class="card">
   <div class="row row-between">
     <h2><%= entry.project_name %></h2>
-    <span class="entry-badges">
+    <span class="entry-badges pill-list">
       <span class="pill <%= pillClass(entry.status) %>"><%= rejectedWithRequest ? 'Rejected, change requested' : entry.status_label %></span>
       <% if (entry.newPhotos.length) { %><span class="pill pill-pending">New photos</span><% } %>
     </span>
@@ -114,8 +114,12 @@
           <a href="<%= photoPage(photo.id) %>"><img class="photo" src="/media/<%= photo.id %>/400" alt="<%= photo.alt_text || `Photo ${i + 1} from this entry` %>" width="400" height="300" loading="lazy"><span class="visually-hidden">See who is in photo <%= i + 1 %></span></a>
           <figcaption>
             Photo <%= i + 1 %>
-            <% if (isNew) { %><span class="pill pill-pending">New: needs review</span><% } %>
-            <% if (photo.is_hidden) { %><span class="pill pill-closed">Hidden</span><% } %><br>
+            <% if (isNew || photo.is_hidden) { %>
+              <span class="pill-list">
+                <% if (isNew) { %><span class="pill pill-pending">New: needs review</span><% } %>
+                <% if (photo.is_hidden) { %><span class="pill pill-closed">Hidden</span><% } %>
+              </span>
+            <% } %><br>
             <%#
               Who is in the photo (ENT-04). "No identifiable people" is shown
               only when the worker chose it for this photo. A photo nobody was

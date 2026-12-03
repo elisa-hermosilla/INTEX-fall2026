@@ -77,7 +77,7 @@ t.run(async ({ client, signIn, sql, knex }) => {
   const invite = (pairs) => post('/admin/users', [['first_name', 'Err'], ['last_name', 'Four'], ['email', 'err.four@example.org'], ['setup', 'invite'], ...pairs]);
   const longName = await post('/admin/users', [['first_name', 'x'.repeat(101)], ['last_name', 'Four'], ['email', 'err.four@example.org'], ['setup', 'invite'], ['roles', String(role.viewer)]]);
   t.check('a name over 100 characters gets a message naming the limit', longName.status === 400 && longName.text.includes('under 100 characters'), String(longName.status));
-  t.check('...in the shared error pattern (summary link, aria-invalid, "Error:" title)', longName.text.includes('data-error-summary') && longName.text.includes('href="#first_name"') && /id="first_name"[^>]*aria-invalid="true"/.test(longName.text) && /<title>Error: /.test(longName.text));
+  t.check('...in the shared error pattern (one-line summary, aria-invalid, "Error:" title)', longName.text.includes('data-error-summary') && longName.text.includes('class="form-error-line"') && /id="first_name"[^>]*aria-invalid="true"/.test(longName.text) && /<title>Error: /.test(longName.text));
   const badRole = await invite([['roles', '9999']]);
   t.check('a role id that does not exist gets a field message', badRole.status === 400 && badRole.text.includes('Choose roles from the list'), String(badRole.status));
   const hexRole = await invite([['roles', '0x1']]);

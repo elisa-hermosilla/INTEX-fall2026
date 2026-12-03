@@ -132,7 +132,7 @@ The app logs errors with their details on the server and shows visitors a plain 
 
 ### Restarts and deploys
 
-When the host stops the app, it stops taking new requests and waits up to 20 seconds for inquiry follow-ups that are still running (triage, auto-reply, owner email), then closes the database connections. If a follow-up is cut off anyway, the app finds it after the next start: about 15 seconds after start, and then every 10 minutes, it runs the follow-up for any inquiry from the last 24 hours that never got one. It leaves inquiries younger than 2 minutes alone and does not retry an auto-reply that was tried and failed (the contact's notes say "Auto-reply failed"). The server log says "Ran the follow-up for N inquiries that had been missed" when it did something.
+When the host stops the app, it stops taking new requests and waits up to 20 seconds for inquiry follow-ups that are still running (triage, auto-reply, owner email), then closes the database connections. If a follow-up is cut off anyway, the app finds it after the next start: about 15 seconds after start, and then every 10 minutes, it looks at inquiries from the last 24 hours. An inquiry with no triage gets another AI call (at most 3 failed tries, at least 10 minutes apart; then a note on the contact says "AI triage was unavailable; assign by hand."). An inquiry with no auto-reply gets one. These are two separate jobs since version 0.6: a failing AI can no longer cause an email, and each email is sent once per inquiry. It leaves inquiries younger than 2 minutes alone and does not retry an auto-reply that was tried and failed (the contact's notes say "Auto-reply failed"). The server log says "Ran the follow-up for N inquiries that had been missed" when it did something.
 
 The two sidebar badges in the admin site are remembered for 30 seconds in each app process, and forgotten at once after any change made through that process. With more than one copy of the app running, a badge can be up to 30 seconds behind. This is expected.
 
@@ -199,8 +199,10 @@ Not handled by the app yet: SES bounce and complaint notices. Watch the SES repu
 ### AI: mock to Claude
 
 1. Create an API key in the Claude Console under an SR&C-owned account. `[TBD: account owner]`
-2. Set `AI_MODE=claude` and `ANTHROPIC_API_KEY`. Leave `AI_MODEL` as it is unless you mean to change the model.
-3. Restart the app.
+2. Set `AI_MODE=claude` and `ANTHROPIC_API_KEY`. Leave `AI_MODEL` unset unless you mean to change the model (the default is `claude-haiku-5-5`).
+   - The value must be only the key: it starts with `sk-ant-` and has no spaces, line breaks or quote marks.
+   - On Elastic Beanstalk with Secrets Manager: store the secret as **Plaintext** holding only the key. A secret saved as Key/value is JSON text, and the app would be handed that text as its key.
+3. Restart the app. Since version 0.6 it refuses to start if the key is missing or does not look like a key, and the message names the setting.
 4. Send a test inquiry from the public form. The inquiry page should show a suggested triage. Check `core.ai_call_log` for a row with status `ok`.
 
 To turn AI off, set `AI_MODE=mock` and restart.
@@ -231,6 +233,9 @@ The app refuses to start on a bad value and names the setting. Leaving a setting
 | `DB_POOL_MAX` | Most database connections one app process may open. Multiply by the number of copies of the app and keep the total under the database's limit | 10 | whole number 1 to 100 |
 | `PORT` | Port the app listens on | 3000 | whole number 1 to 65535 |
 | `STORAGE_MODE` | `disk` or `s3`. `s3` also needs `S3_BUCKET` | `disk` | `disk`, `s3` |
+| `AI_MODE` | `mock` (built-in sample answers) or `claude` (the Claude API) | `mock` | `mock`, `claude` |
+| `ANTHROPIC_API_KEY` | The Claude API key. Checked at start when `AI_MODE=claude` | none | only the key: starts with `sk-ant-`, no spaces, line breaks or quote marks; a secret must hold it as plain text, not JSON |
+| `AI_MODEL` | The Claude model | `claude-haiku-5-5` | a model name; leave unset for the default |
 
 ## When something goes wrong
 
@@ -243,15 +248,35 @@ The app refuses to start on a bad value and names the setting. Leaving a setting
 
 Nothing else stops when email fails. Inquiries are still saved. But staff cannot sign in on a new device without the emailed code, so treat a mail outage as urgent.
 
-### The AI service is down
+### If the AI stops working
 
-Nothing is lost.
+Nothing is lost, and nobody gets a repeated email (fixed in version 0.6).
 
-- New inquiries are saved and show **Not triaged** with a **Retry** button.
+- New inquiries are saved and answered with the auto-reply, once. They show **Not triaged** with a **Retry** button and stay Unassigned for staff to assign.
+- The app asks the AI again by itself, up to 3 failed tries per inquiry, 10 minutes apart. Then it stops and adds the note "AI triage was unavailable; assign by hand."
 - Draft replies are not created. Staff write the reply themselves.
 - A donor newsletter is created with its figures and an empty text area.
 
-Check `core.ai_call_log` for rows with status `error` or `timeout` and their messages. When the service is back, use **Retry** on the waiting inquiries.
+**How you find out.** Admins see a red line at the top of the dashboard when any AI call failed in the last 24 hours: how many, the latest error message and when. The full list is the AI call log at `/admin/data/ai-calls`, or this query:
+
+```sql
+SELECT created_at, feature, model, status, latency_ms, left(error_message, 300) AS error
+FROM core.ai_call_log
+WHERE status <> 'ok'
+ORDER BY id DESC
+LIMIT 10;
+```
+
+| The error says | Cause | Fix |
+| --- | --- | --- |
+| 401, "Invalid bearer token" | The key setting holds something that is not a bare key: JSON text from a Key/value secret, the secret's ARN, or a key in quotes. This happened on AWS on Dec 2, 2026 | Re-save the secret as Plaintext with only the key, then restart. Version 0.6 refuses to start on such a value |
+| 401, "invalid x-api-key" | A wrong or revoked key | Set the right key |
+| "Could not resolve authentication method ..." | No key at all | Set `ANTHROPIC_API_KEY`. Version 0.6 refuses to start without it |
+| 404, "model: ..." | `AI_MODEL` names a model that does not exist | Remove `AI_MODEL` or set `claude-haiku-5-5` |
+| "Connection error.", or status `timeout` | The servers cannot reach `api.anthropic.com` | Allow outbound HTTPS (security group, NAT) |
+| 400 or 429 about credit or rate | The Anthropic account | Check billing and limits |
+
+To stop the failures while you fix it, set `AI_MODE=mock` and restart: inquiries then get the built-in sample triage. When the service is back, use **Retry** on the inquiries that show Not triaged.
 
 ### Sync is failing for a field worker
 

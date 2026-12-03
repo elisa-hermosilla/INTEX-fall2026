@@ -54,6 +54,8 @@ const fromDialog = (req) => req.get('x-requested-with') === 'srca-inquiry-dialog
 const noStore = (res) => res.set('Cache-Control', 'private, no-store');
 
 const STEPS = ['You will get an email confirming we received it.', 'Someone from the SR&C office reads every inquiry.', 'We reply within 5 business days.'];
+// The Contact page's quick message has its own wording (the same as its thank-you page, /contact/thanks).
+const CONTACT_THANKS = { heading: 'Thank you. Your message is on its way.', steps: ['You will get an email confirming we received it.', 'We reply within 5 business days.'] };
 
 // ---------------------------------------------------------------- inquiry form
 router.post('/get-involved', publicFormLimit('inquiry'), async (req, res) => {
@@ -121,14 +123,27 @@ router.post('/contact', publicFormLimit('contact'), async (req, res) => {
   noStore(res);
   const body = req.body;
   const token = body._once;
-  if (isBot(body)) return res.redirect(303, '/contact/thanks');
+  // v0.6: with JavaScript the form is sent in the background (site.js) and
+  // the thank-you shows in the pop-up, like the inquiry form. The form stays
+  // on the page, so the answer carries a fresh one-time token for it: a
+  // second message can then be sent without reloading. Without JavaScript the
+  // thank-you page is the answer, as before.
+  const done = () => {
+    if (!fromDialog(req)) return res.redirect(303, '/contact/thanks');
+    res.set('X-Next-Token', submitOnce.issue());
+    return res.render('public/partials/inquiry-thanks', CONTACT_THANKS);
+  };
+  if (isBot(body)) return done();
 
   const once = await submitOnce.claim(token);
-  if (once.repeat) return res.redirect(303, '/contact/thanks');
+  if (once.repeat) return done();
 
   const { values, errors } = await inquiries.validate({ ...body, source_page: '/contact' }, { quick: true });
   if (Object.keys(errors).length) {
     await submitOnce.release(token);
+    const typed = { name: text(body.name), email: text(body.email), message: text(body.message), consent: text(body.consent) };
+    // In the background: just the form, with the problems marked, to replace the one in the page.
+    if (fromDialog(req)) return res.status(422).render('public/partials/contact-form', { errors, values: typed });
     return res.status(422).render('public/contact', {
       title: 'Contact',
       description: '',
@@ -144,7 +159,7 @@ router.post('/contact', publicFormLimit('contact'), async (req, res) => {
     throw err;
   }
   await submitOnce.finish(token, '/contact/thanks');
-  return res.redirect(303, '/contact/thanks');
+  return done();
 });
 
 module.exports = router;

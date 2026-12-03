@@ -29,11 +29,9 @@ t.run(async ({ base, launch, helpers }) => {
 
   await phone.go(page, '#/new');
   await page.waitForSelector('h1:has-text("Record an entry")');
-  const order = await page.evaluate(() => {
-    const sections = [...document.querySelectorAll('form > section')].map((s) => s.getAttribute('data-slot'));
-    return sections;
-  });
-  t.check('Photos come before People', order.indexOf('photoSection') !== -1 && order.indexOf('photoSection') < order.indexOf('peopleSection'), order.join(','));
+  // v0.6: photos are on step 1 and the people in them are added on step 2, so
+  // the photo is still taken first and then the worker says who is in it.
+  t.check('Photos are on step 1 and People come on the next step', (await page.isVisible('[data-slot="photoSection"]')) && (await page.locator('[data-slot="addPerson"]').count()) === 0 && (await page.getAttribute('[data-slot="photoSection"] h2', 'data-t')) === 'form.photosTitle');
   const take = await page.getAttribute('#f-photo-take', 'capture');
   const choose = await page.evaluate(() => { const i = document.getElementById('f-photos'); return { multiple: i.multiple, capture: i.hasAttribute('capture'), accept: i.accept }; });
   t.check('"Take Photo" opens the camera', take === 'environment' && (await page.getAttribute('#f-photo-take', 'accept')) === 'image/*' && !(await page.evaluate(() => document.getElementById('f-photo-take').multiple)));
@@ -45,8 +43,8 @@ t.run(async ({ base, launch, helpers }) => {
   const jpeg = await sharp({ create: { width: 320, height: 240, channels: 3, background: '#336699' } }).jpeg().toBuffer();
   await page.setInputFiles('#f-photo-take', { name: 'camera.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   await page.setInputFiles('#f-photos', [{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: jpeg }, { name: 'b.jpg', mimeType: 'image/jpeg', buffer: jpeg }]);
-  await phone.until(async () => (await page.locator('.photo-card').count()) === 3, 20);
-  t.check('both buttons feed one list', (await page.locator('.photo-card').count()) === 3);
+  await phone.until(async () => (await page.locator('.thumb-tile').count()) === 3, 20);
+  t.check('both buttons feed one list', (await page.locator('.thumb-tile').count()) === 3);
   await page.close();
 
   // ---------------------------------------------------------------- field only: no return link

@@ -19,7 +19,8 @@
   // already on the page underneath (the Contact form, a university application).
   const pre = locals.inDialog ? 'dlg-' : '';
   const has = (name) => Boolean(errors[name]);
-  const errorText = (name) => has(name) ? `<span class="field-error" id="${pre}err-${name}">${escapeHtml(errors[name])}</span>` : '';
+  // v0.6: a few words under the field ("Required"); the full sentence stays in the title.
+  const errorText = (name) => has(name) ? `<span class="field-error" id="${pre}err-${name}" title="${escapeHtml(errors[name])}">${escapeHtml(shortError(errors[name]))}</span>` : '';
   // aria-describedby ties each error (and hint) to its control for screen readers.
   const describe = (name, hint) => {
     const ids = [hint ? `${pre}hint-${name}` : '', has(name) ? `${pre}err-${name}` : ''].filter(Boolean).join(' ');
@@ -31,20 +32,14 @@
   const reqUnlessQuestion = '<span class="req" data-req-unless="question">(required)</span>';
   const opt = '<span class="opt">(optional)</span>';
   const errorKeys = Object.keys(errors);
-  // Which control each error message should jump to.
-  const anchor = { pillars: 'pillars-group', support: 'support-group' };
 %>
 <div class="<%= locals.inDialog ? 'dialog-form' : 'card form-card card-static' %>">
   <<%= tag %> class="form-title" id="<%= pre %>inquiry-form-title">Tell us how you would like to help</<%= tag %>>
   <p class="muted">The inquiry type is set from the button you chose. You can change it.</p>
 
   <% if (errorKeys.length) { %>
-    <div class="error-summary" role="alert" tabindex="-1" id="<%= pre %>error-summary" data-error-summary>
-      <h2>Please fix <%= errorKeys.length === 1 ? 'this problem' : `these ${errorKeys.length} problems` %> and send the form again</h2>
-      <ul>
-        <% errorKeys.forEach(function (k) { %><li><a href="#<%= pre %><%= anchor[k] || k %>"><%= errors[k] %></a></li><% }) %>
-      </ul>
-    </div>
+    <%# v0.6: one short red line, no box and no list (see views/partials/form-errors.ejs). Focus goes to the first marked field. %>
+    <p class="form-error-line" role="alert" tabindex="-1" id="<%= pre %>error-summary" data-error-summary><%- icon('alert', { size: 18 }) %><span><%= errorLine(errors) %></span></p>
   <% } %>
 
   <form method="post" action="/get-involved" novalidate data-inquiry-form data-once aria-labelledby="<%= pre %>inquiry-form-title">

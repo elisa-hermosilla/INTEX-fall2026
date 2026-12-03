@@ -55,41 +55,41 @@ t.run(async ({ base, launch, helpers, sql }) => {
   const projectId = await page.evaluate(() => self.SRCA.db.lookup('projects').then((p) => p.find((x) => x.assigned).id));
   await page.selectOption('#f-project', String(projectId));
   await page.check('input[name="f-type"][value="people_served"]');
+  const line = async () => ((await page.isVisible('[data-slot="formError"]')) ? (await page.textContent('[data-slot="formErrorText"]')).trim() : '');
+  // v0.6: each step checks its own fields when Next is tapped, and one problem is said in full.
   await page.fill('#f-peopleServed', '1000001');
+  await page.click('[data-slot="next"]');
+  t.check("a number over the server's limit is refused on the phone", (await line()).includes('People served cannot be more than 1,000,000.'), await line());
+  await page.fill('#f-peopleServed', '5');
   await page.fill('#f-date', '2019-12-31');
-  await page.click('[data-slot="save"]');
-  await page.waitForSelector('[data-slot="errors"]:visible');
-  const errors = await page.textContent('[data-slot="errors"]');
-  t.check('a number over the server\'s limit is refused on the phone', errors.includes('People served cannot be more than 1,000,000.'), errors);
-  t.check('a date before 2020 is refused on the phone', errors.includes('The date cannot be before 1 January 2020.'), errors);
+  await page.click('[data-slot="next"]');
+  t.check('a date before 2020 is refused on the phone', (await line()).includes('The date cannot be before 1 January 2020.'), await line());
+  await page.fill('#f-peopleServed', '1000001');
+  await page.click('[data-slot="next"]');
+  t.check('with two problems the top line points at the red fields', (await line()) === 'Please fix the fields marked in red.', await line());
   t.check('nothing was saved', (await phone.all(page, 'outbox')).length === 0);
   // The shared error pattern.
-  t.check('the fields are marked aria-invalid', (await page.getAttribute('#f-peopleServed', 'aria-invalid')) === 'true' && (await page.getAttribute('#f-date', 'aria-invalid')) === 'true' && (await page.getAttribute('#f-note', 'aria-invalid')) === null);
-  t.check('the error summary has focus and the title starts with "Error:"', await page.evaluate(() => document.activeElement === document.querySelector('[data-slot="errors"]')) && (await page.title()).startsWith('Error: '), await page.title());
-  const covered = await page.evaluate(() => {
-    const box = document.querySelector('[data-slot="errors"]').getBoundingClientRect();
-    const header = document.querySelector('.app-header').getBoundingClientRect();
-    return box.top < header.bottom;
-  });
-  t.check('the summary is not under the app header', !covered);
-  await page.click('[data-slot="errors"] a[data-field="f-peopleServed"]');
-  t.check('a link in the summary moves focus to its field (and does not leave the form)', await page.evaluate(() => document.activeElement.id === 'f-peopleServed') && (await page.textContent('#screen h1')).includes('Record an entry'));
+  t.check('the fields are marked aria-invalid, with a short message each', (await page.getAttribute('#f-peopleServed', 'aria-invalid')) === 'true' && (await page.getAttribute('#f-date', 'aria-invalid')) === 'true' && (await page.getAttribute('#f-note', 'aria-invalid')) === null && (await page.getAttribute('#f-date', 'aria-describedby')) === 'f-date-err');
+  t.check('focus is on the first field with a problem and the title starts with "Error:"', await page.evaluate(() => document.activeElement.id === 'f-date') && (await page.title()).startsWith('Error: '), await page.title());
   t.check('required fields say so to screen readers', (await page.getAttribute('#f-peopleServed', 'aria-required')) === 'true' && (await page.getAttribute('#f-project', 'aria-required')) === 'true');
+  // Today on the phone's own clock (not UTC, which can already be tomorrow).
+  await page.fill('#f-date', await page.evaluate(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }));
+  t.check('changing a field clears its red state', (await page.getAttribute('#f-date', 'aria-invalid')) === null && (await line()) !== '');
   await page.fill('#f-peopleServed', '1e3');
-  await page.fill('#f-date', new Date().toISOString().slice(0, 10));
-  await page.click('[data-slot="save"]');
-  t.check('"1e3" is not accepted as a number', (await page.textContent('[data-slot="errors"]')).includes('must be a whole number'), await page.textContent('[data-slot="errors"]'));
+  await page.click('[data-slot="next"]');
+  t.check('"1e3" is not accepted as a number', (await line()).includes('must be a whole number'), await line());
+  await page.fill('#f-peopleServed', '5');
 
   // ---------------------------------------------------------------- SEC-02: at most 10 photos in the form
   const jpeg = await sharp({ create: { width: 320, height: 240, channels: 3, background: '#336699' } }).jpeg().toBuffer();
   await page.setInputFiles('#f-photos', Array.from({ length: 12 }, (_, i) => ({ name: `p${i}.jpg`, mimeType: 'image/jpeg', buffer: jpeg })));
-  await phone.until(async () => (await page.locator('.photo-card').count()) >= 10, 20);
+  await phone.until(async () => (await page.locator('.thumb-tile').count()) >= 10, 20);
   await page.waitForTimeout(500);
-  t.check('12 chosen photos become 10 in the form', (await page.locator('.photo-card').count()) === 10);
+  t.check('12 chosen photos become 10 in the form', (await page.locator('.thumb-tile').count()) === 10);
   t.check('the worker is told, and "Add photo" goes away', (await page.textContent('#toast')).includes('at most 10 photos') && !(await page.isVisible('[data-slot="photoAdd"]')) && (await page.textContent('[data-slot="photoFull"]')).includes('at most 10 photos'));
   await page.click('#toast-close');
-  await page.click('.photo-card [data-slot="remove"]');
-  t.check('removing one brings "Add photo" back', await page.isVisible('[data-slot="photoAdd"]') && (await page.locator('.photo-card').count()) === 9);
+  await page.click('.thumb-tile .thumb-remove >> nth=0');
+  t.check('removing one brings "Add photo" back', await page.isVisible('[data-slot="photoAdd"]') && (await page.locator('.thumb-tile').count()) === 9);
   await page.focus('#f-photos');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
@@ -102,8 +102,16 @@ t.run(async ({ base, launch, helpers, sql }) => {
   t.check('"Take Photo" shows a focus outline for keyboard users', outlineTake === 'solid', outlineTake);
 
   // ---------------------------------------------------------------- APP-07: nothing half-saved after a failed save
-  for (const card of await page.locator('.photo-card [data-slot="none"]').all()) await card.check();
-  await page.fill('#f-peopleServed', '5');
+  // Steps 2 and 3: nobody is in the 9 photos.
+  await page.click('[data-slot="next"]');
+  await page.click('[data-slot="next"]');
+  await page.waitForSelector('[data-slot="count"]');
+  for (let i = 0; i < 9; i += 1) {
+    await page.check('#ph-none');
+    if (i < 8) await page.click('[data-slot="nextPhoto"]');
+  }
+  await page.click('[data-slot="next"]');
+  await page.waitForSelector('[data-slot="save"]:visible');
   await page.evaluate(() => {
     // The phone "runs out of space" at the moment the entry itself is written.
     window.realPut = IDBObjectStore.prototype.put;
@@ -113,7 +121,7 @@ t.run(async ({ base, launch, helpers, sql }) => {
     };
   });
   await page.click('[data-slot="save"]');
-  await page.waitForSelector('[data-slot="errors"]:has-text("could not save")', { timeout: 10000 });
+  await page.waitForSelector('[data-slot="formError"]:has-text("could not save")', { timeout: 10000 });
   await page.evaluate(() => { IDBObjectStore.prototype.put = window.realPut; });
   const orphans = { photos: (await phone.all(page, 'photos')).length, thumbs: (await phone.all(page, 'thumbs')).filter((x) => !x.fromBefore).length, outbox: (await phone.all(page, 'outbox')).length, entries: (await phone.all(page, 'entries')).filter((e) => e.state !== 'sent').length };
   t.check('a save that fails part-way says so and leaves no photo data behind', orphans.photos === 0 && orphans.outbox === 0 && orphans.entries === 0, JSON.stringify(orphans));

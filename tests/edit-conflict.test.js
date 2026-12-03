@@ -8,6 +8,7 @@
 // Usage: node tests/edit-conflict.test.js [--keep]
 
 const { startApp, launch, signIn, knex } = require('./helpers');
+const phoneSteps = require('./regressions/phone');
 
 const PASSWORD = 'SrcaDemo-2026';
 const MARK = `[conflict test ${Date.now()}]`;
@@ -52,7 +53,7 @@ async function main() {
     await phone.check('input[name="f-type"][value="people_served"]');
     await phone.fill('#f-peopleServed', '20');
     await phone.fill('#f-note', `${MARK} original note`);
-    await phone.click('[data-slot="save"]');
+    await phoneSteps.finish(phone); // v0.6: Next, Next, Save Entry
     await phone.waitForSelector('h1:has-text("Hello")');
     const firstLeft = await waitForEmptyOutbox(phone);
     if (firstLeft) console.log(await phone.evaluate(() => self.SRCA.db.all('outbox')));

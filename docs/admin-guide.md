@@ -31,7 +31,7 @@ This guide is for Solomon Rise & Care Association (SR&C) staff who use the admin
 The admin site is at `[TBD: site address]/admin`. Field staff use the same account in the SR&C app.
 
 1. Go to the admin site. You are sent to the sign-in page.
-2. Enter your work email and password. Select **Continue**.
+2. Enter your work email and password. Select **Continue**. The eye button inside a password box shows what you typed; select it again to hide it.
 3. Check your email for a 6-digit code. It is valid for 10 minutes.
 4. Enter the code. Select **Verify and sign in**.
 
@@ -114,7 +114,7 @@ Short forms open in a pop-up over the page you are on, so you do not lose your p
 - **Save** saves and closes the pop-up. **Cancel** closes it without saving.
 - You can also close it with the **X** at the top right, the Escape key, or a click outside it.
 - If you typed something and try to close, it asks "Close without saving your changes?" first.
-- If something is wrong, for example a missing name, the message shows inside the pop-up and what you typed stays.
+- If something is wrong, for example a missing name, one short red line at the top says so, and each box with a problem turns red with a few words under it, such as "Required". The cursor goes to the first one. The red goes away as soon as you change the box. Every form on the site works this way (since version 0.6), and what you typed stays.
 
 Long forms still open as full pages: Site Management sections, stories, a Donor Newsletter draft and field entry review.
 
@@ -124,7 +124,7 @@ After you save, a message such as "Changes saved." appears at the top of the pag
 
 ## 4. Inquiries and contacts
 
-**Assigning inquiries (version 0.5).** On the Inquiries page every row has **Open**. A row with no owner also has **Assign**: it shows a short preview of the inquiry and a list of people, with the AI's suggested owner already chosen. Pick someone and press **Save**. On the **Unassigned** tab, **Assign All** lists every unassigned inquiry that matches your search and filters (the oldest 100 if there are more). Use **Set all to** to fill every row at once, change any row you like, and press **Save**. Rows left on "Leave unassigned" stay unassigned. If a colleague assigned one while you were looking, it is skipped and named in the message. Each new owner gets one email listing everything they received. A person with two unassigned inquiries appears as one row, because the owner belongs to the contact.
+**Assigning inquiries (version 0.5).** On the Inquiries page every row has **Open**. A row with no owner also has **Assign**: it shows a short preview of the inquiry and a list of people, with an owner already chosen: the one the AI suggested, or else the usual owner for that type of inquiry (the hint under the list says which). If there is neither, nobody is chosen. Pick someone and press **Save**. On the **Unassigned** tab, **Assign All** lists every unassigned inquiry that matches your search and filters (the oldest 100 if there are more). Use **Set all to** to fill every row at once, change any row you like, and press **Save**. Rows left on "Leave unassigned" stay unassigned. If a colleague assigned one while you were looking, it is skipped and named in the message. Each new owner gets one email listing everything they received. A person with two unassigned inquiries appears as one row, because the owner belongs to the contact.
 
 Everyone who sends a form on the public site becomes a **contact**. Each form they send is an **inquiry**. A person who writes twice with the same email is one contact with two inquiries.
 
@@ -156,10 +156,9 @@ To change it, select **Change status** on the inquiry or contact page. A pop-up 
 
 The owner is the staff member responsible for the contact.
 
-- A contact who already has an owner keeps them.
-- Otherwise the system assigns the owner the AI suggests.
-- If the AI suggests no one, the usual owner for that inquiry type is used. Admins set this under Inquiry types in Manage Data.
-- If there is still no owner, the inquiry shows as **Unassigned** on every editor's and admin's dashboard.
+- A contact who already has an owner keeps them. That owner gets an email when the contact sends a new inquiry.
+- Every other new inquiry starts **Unassigned** (since version 0.6). It shows on the Unassigned tab and on every editor's and admin's dashboard until someone assigns it with **Assign** or **Assign All**.
+- Nothing is assigned automatically. The AI's suggested owner, and the usual owner for the inquiry type (admins set this under Inquiry types in Manage Data), are only chosen for you in the Assign pop-ups. You can change them.
 
 The **Owner** box on the inquiry and contact pages shows the current owner. Select **Change owner**, choose a person in the pop-up and select **Save**. The new owner gets an email.
 
@@ -169,7 +168,7 @@ The **Owner** box on the inquiry and contact pages shows the current owner. Sele
 - Notes and inquiries on a contact are shown 25 at a time, with **Newer** and **Older** links.
 - Select **Reply** on the inquiry page to write to the person. A pop-up opens with a box for your message. Nothing is sent until you select **Send reply** and confirm. The question is not asked when the box is empty; the pop-up simply says to write the reply first. If you press a button twice, or twice at the same moment, the reply is sent once.
 - **Draft with AI** in the same pop-up writes a first draft for you to edit. If you have already typed something, it asks before replacing your text. Without JavaScript the page keeps your text and offers a **Replace my text with an AI draft** button.
-- If you choose **This is not spam** on a flagged inquiry, the follow-up that was skipped runs: the sender gets the automatic reply, an owner is assigned, and the owner is emailed. Doing it twice does not send anything twice.
+- If you choose **This is not spam** on a flagged inquiry, the follow-up that was skipped runs: the sender gets the automatic reply, and the contact's owner, if they have one, is emailed. No owner is assigned: the inquiry waits on the Unassigned tab like any other new inquiry. Doing it twice does not send anything twice.
 - If your session ends while a pop-up is open, you are taken to sign in. What you typed is kept in your browser for an hour, and after signing in you return to the same page with the pop-up open and your text in it.
 - When you send a reply, the system records the time. That is what clears the Overdue badge.
 - **Edit record** on either page opens the contact's details in a pop-up. **Add contact** on the contacts list does the same for a new person. A person with one name can be saved with the last name left empty.
@@ -183,7 +182,8 @@ For each new inquiry the AI suggests a type, a pillar, a likely value, whether i
 
 - **A person always decides.** You can accept or change every suggestion. Changes are recorded so SR&C can measure how accurate the AI is.
 - **Nothing is sent automatically.** A draft reply goes out only when you edit it and select Send.
-- If the AI is not available, the inquiry shows **Not triaged** with a **Retry** button. Everything else still works.
+- If the AI is not available, the inquiry shows **Not triaged** with a **Retry** button. Everything else still works: the sender still gets the automatic reply, once. The app tries the AI again by itself, up to three times, ten minutes apart. If it still fails, a note on the contact says "AI triage was unavailable; assign by hand."
+- Admins see a red line at the top of the dashboard when the AI failed in the last 24 hours, with the latest error message and a link to the AI call log.
 - Once someone has accepted or changed the suggestion, **Accept** and **Retry** are refused, so a decision is never overwritten. Use **Change** to edit it.
 
 ### Archiving and erasing
@@ -384,6 +384,7 @@ If someone else saved the same draft while you had it open, your save is not app
 **Projects & Businesses** lists every project and business, on two tabs.
 
 - Select a row to see its details in a pop-up: all its fields, its main photo and the field staff assigned to it.
+- **Manage Staff** (admins, version 0.6), under "Assigned staff" on the details pop-up and on the project's page, opens a list of everyone with the Field staff role. Tick the people who should work on this project, untick the ones who should not, and select **Save**. Only people with the Field staff role are listed; add the role on the person's page under Users & Access first. Someone who was deactivated but is still assigned is listed as "(deactivated)" and stays until you untick them. Removing someone takes the project out of their field app at the next sync; entries they already recorded are kept. The same assignments can still be changed on each person's page.
 - Admins can **Add**, **Edit**, and **Deactivate** or **Reactivate** a project or business. Add and Edit open in a pop-up. Deactivating keeps its history. To find a deactivated one again, open **Filters** and set Status to Deactivated.
 - The list shows 50 rows at a time (Previous and Next at the bottom) and the start of each description; the full text is on the project's own page.
 - A name with no Latin letters or digits still works: the web address name is made up automatically. If two projects would get the same web address, the form says so on the Name field.
@@ -413,7 +414,7 @@ To add a user:
 2. Enter the name and email. Check the roles. For field staff, check the app language and choose their assigned projects.
 3. Leave **Send an invite** chosen and save. They get an email link, valid for 72 hours, to set their own password.
 
-To set a temporary password yourself instead, choose **Set a password now** in the same form. The person must change that password at first sign-in.
+To set a temporary password yourself instead, choose **Set a password now** in the same form. The **Temporary password** box appears only then. The person must change that password at first sign-in. If you type a password and then go back to **Send an invite**, the password is thrown away.
 
 ### Choosing assigned projects
 
