@@ -104,7 +104,7 @@ The baseline SQL script creates no account (since version 0.7; it used to create
 | `npm run ai:accuracy` | Runs AI triage on the seeded inquiries and writes `docs/ai-accuracy-results.md` |
 | `npm run create-admin` | Creates an admin account from the command line: asks for the name, email and password. For the first admin of a new database |
 | `npm run check:clone` | Clones the current branch into a temporary folder, runs `npm ci` and loads the app, to prove a fresh clone works |
-| `npm run brand:build` | Rebuilds the logo, favicon and app icons in `public/brand/` from the artwork in `project-instructions/Logos/` (only needed when the artwork changes) |
+| `npm run brand:build` | Rebuilds the logo, favicon and app icons in `public/brand/` from the artwork in `brand-kit/png/` (only needed when the artwork changes) |
 
 `db:seed` and `db:setup` change data everyone on the shared development database sees. Tell the team before running them. Both refuse to run when `NODE_ENV=production`.
 

@@ -343,7 +343,7 @@ The field app updates itself. Phones download the new version in the background 
 
 The files in `public/brand/` are made from the original artwork by a script, at the sizes the pages show.
 
-1. Put the new artwork in `project-instructions/Logos/` (same file names as before; see `Logos/README.md`).
+1. Put the new artwork in `brand-kit/` (same file names as before; see `brand-kit/README.md`). The site is built from `brand-kit/png/`; replace the matching files in `svg/`, `pdf/` and `source/` too, so the kit stays one set.
 2. Run `npm run brand:build`. It rewrites the logo, favicon and app icon files in `public/brand/`.
 3. Commit the changed files and deploy. Installed field apps pick up the new icons by themselves.
 
