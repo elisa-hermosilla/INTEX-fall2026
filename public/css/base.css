@@ -703,3 +703,15 @@ th.num {
     scroll-behavior: auto !important;
   }
 }
+
+/* Several pills side by side (v0.6): one wrapper gives them the same gap across
+   and between wrapped lines, instead of relying on a space character that
+   made the Roles column's pills touch. Use it only where two or more can
+   appear together. */
+.pill-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) calc(var(--space-1) + 2px); /* 4px between lines, 6px across */
+  vertical-align: middle;
+}

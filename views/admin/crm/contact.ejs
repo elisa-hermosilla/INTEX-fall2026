@@ -14,9 +14,11 @@
     <p><%= [contact.job_title, contact.organization].filter(Boolean).join(', ') || 'Individual' %></p>
   </div>
   <div class="button-row">
-    <% if (erased) { %><span class="pill pill-closed">Erased</span><% } %>
-    <% if (contact.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
-    <span class="pill <%= pillClass(contact.status_code) %>"><%= contact.status_label %></span>
+    <span class="pill-list">
+      <% if (erased) { %><span class="pill pill-closed">Erased</span><% } %>
+      <% if (contact.archived_at) { %><span class="pill pill-closed">Archived</span><% } %>
+      <span class="pill <%= pillClass(contact.status_code) %>"><%= contact.status_label %></span>
+    </span>
     <%# One button for every status change (v0.3). It opens a pop-up with the next status in the sequence already chosen. %>
     <% if (canEdit) { %><a class="button" href="<%= here %>/status" data-modal>Change Status</a><% } %>
     <% if (canEdit && !erased) { %><a class="button button-outline" href="<%= here %>/edit" data-modal data-modal-size="wide"><%- icon('pencil') %> Edit Contact</a><% } %>

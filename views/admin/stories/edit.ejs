@@ -22,11 +22,13 @@
     <p><%= entry.project_name %> &middot; <%= entry.pillar_name %></p>
   </div>
   <div class="button-row">
+    <span class="pill-list">
     <% if (story.archived_at) { %><span class="pill pill-closed">Archived</span>
     <% } else if (!story.published_at) { %><span class="pill pill-pending">Not published</span>
     <% } else if (story.is_public) { %><span class="pill pill-success">Published</span>
     <% } else { %><span class="pill pill-danger">Hidden from the public site</span><% } %>
     <% if (draft && story.published_at) { %><span class="pill pill-pending">Draft changes &middot; saved <%= fmtDateTime(draft.created_at) %></span><% } %>
+    </span>
     <% if (canEdit) { %>
       <button class="button button-outline" type="submit" form="edit-form">Save Draft</button>
       <button class="button" type="submit" form="edit-form" formaction="<%= base %>/publish" data-confirm="<%= notPublic.length ? 'Publish this story? It will NOT appear on the public site yet: ' + notPublic.join(' ') : 'Publish this story? It appears on the public site straight away.' %>"><%- icon('check') %> Publish</button>

@@ -66,11 +66,13 @@
           </td>
           <td><%= s.project_name %><br><span class="small muted"><%= s.pillar_name %></span></td>
           <td>
+            <span class="pill-list">
             <% if (s.archived_at) { %><span class="pill pill-closed">Archived</span>
             <% } else if (!s.published_at) { %><span class="pill pill-pending">Not published</span>
             <% } else if (s.is_public) { %><span class="pill pill-success">Published</span>
             <% } else { %><span class="pill pill-danger">Hidden: consent or entry</span><% } %>
             <% if (s.hasDraft && s.published_at && !s.archived_at) { %><span class="pill pill-pending">Draft changes</span><% } %>
+            </span>
           </td>
           <td class="nowrap"><%= fmtDate(s.archived_at || s.published_at || s.updated_at) %></td>
           <td>

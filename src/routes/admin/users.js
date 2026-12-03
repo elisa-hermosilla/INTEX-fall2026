@@ -18,6 +18,7 @@ const accounts = require('../../services/accounts');
 const links = require('../../services/password-reset');
 const audit = require('../../services/audit');
 const submitOnce = require('../../services/submit-once');
+const assignments = require('../../services/assignments');
 const v = require('../../validation');
 const { requirePermission, requireAdmin, forbidden, PERMISSIONS } = require('../../middleware/auth');
 
@@ -284,7 +285,7 @@ router.post('/users', manageUsers, async (req, res) => {
           .insert({ first_name: values.first_name, last_name: values.last_name, email: values.email, preferred_language: values.preferred_language, password_hash: passwordHash, must_change_password: !usesInvite })
           .returning('*');
         await trx('user_role').insert(values.roleIds.map((role_id) => ({ user_id: row.id, role_id })));
-        if (values.projectIds.length) await trx('user_assignment').insert(values.projectIds.map((project_id) => ({ user_id: row.id, project_id })));
+        await assignments.setAssignments(trx, { userId: row.id }, values.projectIds);
         // Names, not ids, so the Audit Log can be read without a lookup (SITE-08).
         await audit.log(req, {
           action: 'create',
@@ -394,10 +395,8 @@ router.post('/users/:id', manageUsers, withPerson, async (req, res, next) => {
           // Only what was unticked is removed and only what was ticked is
           // added. An assignment to a deactivated project stays unless its
           // own box (shown as "(deactivated)") was unticked.
-          const removed = person.projectIds.filter((id) => !values.projectIds.includes(id));
-          const added = values.projectIds.filter((id) => !person.projectIds.includes(id));
-          if (removed.length) await trx('user_assignment').where({ user_id: person.id }).whereIn('project_id', removed).del();
-          if (added.length) await trx('user_assignment').insert(added.map((project_id) => ({ user_id: person.id, project_id })));
+          // (the shared function in services/assignments.js, also used by Manage Staff on a project)
+          await assignments.setAssignments(trx, { userId: person.id }, values.projectIds);
           changes.projects = [names(person.projectIds, options.projects, 'shown'), names(values.projectIds, options.projects, 'shown')];
         }
         if (Object.keys(changes).length === 0) return;

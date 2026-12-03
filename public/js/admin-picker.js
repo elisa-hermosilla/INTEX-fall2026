@@ -32,6 +32,8 @@
     var count = picker.querySelector('[data-picker-count]');
     var search = picker.querySelector('[data-picker-search]');
     var empty = picker.querySelector('[data-picker-empty]');
+    var one = picker.getAttribute('data-picker-noun') || 'project';
+    var many = picker.getAttribute('data-picker-noun-plural') || 'projects';
     var options = Array.prototype.slice.call(picker.querySelectorAll('[data-picker-options] label'));
     if (!tools || !chosen || !search || options.length === 0) return;
     picker.setAttribute('data-picker-ready', '');
@@ -68,7 +70,8 @@
         });
         chosen.appendChild(chip);
       });
-      if (count) count.textContent = picked.length === 0 ? 'No projects selected.' : picked.length === 1 ? '1 project selected.' : picked.length + ' projects selected.';
+      // The noun is project(s) by default; Manage Staff on a project sets person/people.
+      if (count) count.textContent = picked.length === 0 ? 'No ' + many + ' selected.' : picked.length === 1 ? '1 ' + one + ' selected.' : picked.length + ' ' + many + ' selected.';
       // After removing a chip, keep the keyboard somewhere sensible: the chip
       // that took its place, or the search box when none are left.
       if (focusIndex !== undefined) {
